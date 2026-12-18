@@ -164,16 +164,19 @@ export function Sidebar() {
       let savedOrder: unknown = readLocalItemOrder(storageKey);
 
       if (user?.id) {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('sidebar_order')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        try {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('sidebar_order')
+            .eq('user_id', user.id)
+            .maybeSingle();
 
-        if (error) {
-          console.warn('Kon de Grutto-menuvolgorde niet uit het profiel laden:', error);
-        } else if (Array.isArray(data?.sidebar_order)) {
-          savedOrder = data.sidebar_order;
+          if (error) throw error;
+          if (Array.isArray(data?.sidebar_order)) {
+            savedOrder = data.sidebar_order;
+          }
+        } catch (error) {
+          console.warn('Kon de Grutto-menuvolgorde niet uit het profiel laden; lokale volgorde wordt gebruikt:', error);
         }
       }
 
@@ -229,15 +232,18 @@ export function Sidebar() {
     if (user?.id) {
       const userId = user.id;
       saveOrderTimerRef.current = window.setTimeout(async () => {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ sidebar_order: itemOrderRef.current })
-          .eq('user_id', userId);
+        try {
+          const { error } = await supabase
+            .from('profiles')
+            .update({ sidebar_order: itemOrderRef.current })
+            .eq('user_id', userId);
 
-        if (error) {
-          console.warn('Kon de Grutto-menuvolgorde niet opslaan:', error);
+          if (error) throw error;
+        } catch (error) {
+          console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
+        } finally {
+          saveOrderTimerRef.current = null;
         }
-        saveOrderTimerRef.current = null;
       }, 450);
     }
   };
