@@ -3,7 +3,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  CheckCircle2,
   Coffee,
   Flame,
   Pause,
@@ -327,10 +326,8 @@ export default function PomodoroTimer() {
     <div className="mx-auto max-w-6xl space-y-7">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-5">
-            <div>
-              <p className="text-sm font-semibold text-foreground">Pomodoro</p>
-                          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-4">
+            <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
               {(["focus", "shortBreak", "longBreak"] as Phase[]).map((phase) => (
                 <button
@@ -352,16 +349,17 @@ export default function PomodoroTimer() {
             </div>
           </div>
 
-          <CardContent className="flex flex-col items-center px-5 pb-8 pt-8 sm:px-8">
-            <div className={"mb-2 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
-              {phaseIcon}
-              {PHASE_LABELS[timer.phase]}
-            </div>
-            <p className="mb-6 text-sm text-muted-foreground">
-              {PHASE_DESCRIPTIONS[timer.phase]}
-            </p>
-
-            <div className="relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72" role="timer" aria-label={timeLabel}>
+          <CardContent className="px-5 py-5 sm:px-8">
+            <div className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-10">
+              <div className="flex flex-col items-center">
+                <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
+                  {phaseIcon}
+                  {PHASE_LABELS[timer.phase]}
+                </div>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {PHASE_DESCRIPTIONS[timer.phase]}
+                </p>
+                <div className="relative flex h-52 w-52 items-center justify-center" role="timer" aria-label={timeLabel}>
               <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
                 <circle
                   cx="120"
@@ -394,11 +392,13 @@ export default function PomodoroTimer() {
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              </div>
+
+              <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
               <Button
                 size="lg"
                 onClick={toggleTimer}
-                className="h-12 min-w-40 rounded-xl px-7 text-base shadow-sm"
+                className="h-11 min-w-32 rounded-xl px-5 text-sm shadow-sm"
               >
                 {timer.isRunning ? (
                   <Pause className="mr-2 h-4 w-4" />
@@ -411,7 +411,7 @@ export default function PomodoroTimer() {
                 size="lg"
                 variant="outline"
                 onClick={resetTimer}
-                className="h-12 rounded-xl"
+                className="h-11 rounded-xl"
                 aria-label="Timer resetten"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
@@ -421,35 +421,14 @@ export default function PomodoroTimer() {
                 size="lg"
                 variant="ghost"
                 onClick={skipPhase}
-                className="h-12 rounded-xl"
+                className="h-11 rounded-xl"
               >
                 Volgende
                 <SkipForward className="ml-2 h-4 w-4" />
               </Button>
             </div>
 
-            <div className="mt-9 w-full max-w-sm border-t border-border/70 pt-6">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Focuscyclus</span>
-                <span className="text-xs font-semibold text-foreground">
-                  {timer.cycle} van 4 afgerond
-                </span>
-              </div>
-              <div className="flex gap-2">
-                {[0, 1, 2, 3].map((step) => (
-                  <div
-                    key={step}
-                    className={
-                      "h-2 flex-1 rounded-full " +
-                      (step < timer.cycle ? "bg-primary" : "bg-muted")
-                    }
-                  />
-                ))}
-              </div>
-              <p className="mt-3 text-center text-xs text-muted-foreground">
-                Na vier afgeronde focusblokken volgt automatisch een lange pauze.
-              </p>
-            </div>
+
           </CardContent>
         </Card>
 
@@ -461,7 +440,7 @@ export default function PomodoroTimer() {
                   <TimerIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-foreground">Instellingen</h2>
+                  <h2 className="text-xl font-semibold text-foreground">Instellingen</h2>
                   <p className="text-xs text-muted-foreground">Pas je blokken aan</p>
                 </div>
               </div>
@@ -505,7 +484,7 @@ export default function PomodoroTimer() {
                   <Flame className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-foreground">Jouw voortgang</h2>
+                  <h2 className="text-xl font-semibold text-foreground">Jouw voortgang</h2>
                   <p className="text-xs text-muted-foreground">Kleine stappen tellen op</p>
                 </div>
               </div>
