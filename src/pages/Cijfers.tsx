@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 import { ChevronRight, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
-import { loadYears, getConnection, autoSync, numericGrade, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
+import { loadYears, getConnection, autoSync, numericGrade, formatGradeIncrease, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
 import { useMagisterConnect } from "@/components/magister/MagisterConnectFlow";
 
 function isMagisterCode(value?: string) {
@@ -74,6 +74,11 @@ function LatestGradeCard({
         {grade.pta && (
           <span className={"mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold " + (featured ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
             PTA
+          </span>
+        )}
+        {typeof grade.grade_increase === "number" && grade.grade_increase > 0 && (
+          <span className={"mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold " + (featured ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
+            Met {formatGradeIncrease(grade.grade_increase)} verhoogd
           </span>
         )}
       </span>
