@@ -1054,6 +1054,7 @@ export type Database = {
           grutto_plus: boolean
           id: string
           study_goal_minutes: number
+          sidebar_order: string[]
           updated_at: string
           user_id: string
           username: string
@@ -1069,6 +1070,8 @@ export type Database = {
           grutto_plus?: boolean
           id?: string
           study_goal_minutes?: number
+          sidebar_order?: string[]
+          sidebar_order?: string[]
           updated_at?: string
           user_id: string
           username: string
