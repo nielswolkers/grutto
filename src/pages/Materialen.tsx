@@ -366,7 +366,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                 disabled={subjects.length === 0}
               >
                 <Plus className="w-4 h-4" />
-                Voeg studieset toe
+                Nieuw
               </Button>
             </div>
           </div>
