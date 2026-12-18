@@ -53,13 +53,11 @@ function LatestGradeCard({
   index,
   yearLabel,
   onOpen,
-  onShare,
 }: {
   grade: GradeRow;
   index: number;
   yearLabel: string;
   onOpen: (grade: GradeRow, yearLabel: string) => void;
-  onShare: (grade: GradeRow) => void;
 }) {
   const featured = index === 0;
   const course = grade.course || "Overig";
@@ -114,17 +112,6 @@ function LatestGradeCard({
             )}
           </span>
         )}
-        <button
-          type="button"
-          aria-label={"Deel cijfer voor " + course}
-          title="Cijfer delen"
-          onClick={() => onShare(grade)}
-          className={"mt-1 rounded-full p-1 transition-opacity focus-visible:opacity-100 " +
-            (featured ? "text-primary-foreground/80 hover:bg-white/15" : "text-muted-foreground hover:bg-secondary hover:text-foreground") +
-            " opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}
-        >
-          <Share2 className="h-3.5 w-3.5" />
-        </button>
       </div>
     </div>
   );
@@ -295,7 +282,6 @@ export default function Cijfers() {
                   index={index}
                   yearLabel={year.label}
                   onOpen={(selected, label) => setSelectedGrade({ grade: selected, yearLabel: label })}
-                  onShare={setGradeToShare}
                 />
               )) : (
                 <div className="flex h-full min-h-40 flex-col items-center justify-center rounded-xl bg-muted/40 px-5 text-center">
@@ -342,6 +328,18 @@ export default function Cijfers() {
                   </div>
                 ))}
               </div>
+
+              <Button
+                type="button"
+                className="w-full rounded-full"
+                onClick={() => {
+                  setGradeToShare(selectedGrade.grade);
+                  setSelectedGrade(null);
+                }}
+              >
+                <Share2 className="mr-2 h-4 w-4" />
+                Deel cijfer
+              </Button>
             </>
           )}
         </DialogContent>
