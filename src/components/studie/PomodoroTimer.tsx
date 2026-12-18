@@ -402,16 +402,16 @@ export default function PomodoroTimer({
     <div className="mx-auto max-w-6xl space-y-7">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-2">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
 
           </div>
 
-          <CardContent className="px-5 py-3 sm:px-7 sm:py-3">
+          <CardContent className="px-5 py-2 sm:px-7 sm:py-2">
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
-              className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-8"
+              className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-7"
             >
               <div
                 className="relative flex h-52 w-52 shrink-0 items-center justify-center"
@@ -469,7 +469,7 @@ export default function PomodoroTimer({
                 </div>
               </div>
 
-              <div className="flex w-full flex-col items-center justify-center gap-2 sm:w-48 sm:items-stretch">
+              <div className="flex w-full flex-col items-center justify-center gap-1.5 sm:w-44 sm:items-stretch">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={timer.phase}
@@ -507,7 +507,7 @@ export default function PomodoroTimer({
                           aria-selected={selected}
                           onClick={() => void selectPhase(targetPhase)}
                           className={
-                            "relative isolate rounded-full px-4 py-2 text-xs font-medium transition-colors duration-200 " +
+                            "relative isolate rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200 " +
                             (selected
                               ? "text-foreground"
                               : "text-muted-foreground hover:text-foreground")
@@ -529,11 +529,11 @@ export default function PomodoroTimer({
                   </div>
                 </div>
 
-                <div className="flex w-full flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
+                <div className="flex w-full flex-row flex-wrap items-center justify-center gap-1.5 sm:flex-col sm:items-stretch">
                   <Button
                     size="lg"
                     onClick={() => void toggleTimer()}
-                    className="h-10 min-w-32 rounded-xl px-5 text-sm shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                    className="h-9 min-w-32 rounded-xl px-5 text-sm shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                   >
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span
@@ -557,7 +557,7 @@ export default function PomodoroTimer({
                     size="sm"
                     variant="outline"
                     onClick={() => void resetTimer()}
-                    className="h-9 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                    className="h-8 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                     aria-label="Timer resetten"
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
