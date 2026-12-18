@@ -4,11 +4,25 @@ import { supabase } from "@/integrations/supabase/client";
 export type GradeRow = {
   course: string; title: string; grade: string; weight: string;
   subtitle?: string; date?: string; period?: string; pta?: boolean; passed?: boolean | null; column_id?: number;
+  /** Positive change from the previously stored value for this exact Magister grade. */
+  grade_increase?: number;
 };
 export type CourseAverage = { course: string; average: string };
 export type Attendance = { total_lessons: number; absent: number; sick: number; unauthorized: number; late: number; excused: number; present: number; percentage: number };
 export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; attendance: Attendance };
 export type YearInfo = { id: number; class_label: string; period: string; begin: string };
+
+export function formatGradeIncrease(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
+}
+
+function strictNumericGrade(value?: string): number | null {
+  const normalized = value?.trim().replace(",", ".");
+  if (!normalized || !/^\\d+(?:\\.\\d+)?$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 10 ? parsed : null;
+}
 
 export function numericGrade(value: string | undefined | null): number | null {
   if (!value) return null;
@@ -49,13 +63,65 @@ export async function getConnection() {
 export async function saveImport(refreshToken: string | null, yearIds: number[], years: SchoolYear[]) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Niet ingelogd");
+
+  // Read the persisted grades before replacing them. Only a unique match on
+  // Magister's column ID plus course is treated as the same grade.
+  const previousGradesByYear = new Map<number, GradeRow[]>();
+  if (years.length) {
+    const { data: previousYears, error: readError } = await supabase
+      .from("magister_years")
+      .select("year_id, grades")
+      .eq("user_id", user.id)
+      .in("year_id", years.map((year) => year.id));
+    if (readError) throw readError;
+
+    for (const previousYear of previousYears ?? []) {
+      previousGradesByYear.set(
+        Number(previousYear.year_id),
+        Array.isArray(previousYear.grades) ? previousYear.grades as GradeRow[] : [],
+      );
+    }
+  }
+
+  const yearsWithGradeChanges = years.map((year) => {
+    const previousGrades = previousGradesByYear.get(year.id) ?? [];
+    const grades = year.grades.map((grade) => {
+      if (typeof grade.column_id !== "number" || grade.column_id <= 0) return grade;
+
+      const matches = previousGrades.filter((previous) =>
+        previous.column_id === grade.column_id && previous.course === grade.course
+      );
+      // Ambiguous or missing matches are deliberately not guessed.
+      if (matches.length !== 1) return grade;
+
+      const previous = matches[0];
+      const oldValue = strictNumericGrade(previous.grade);
+      const newValue = strictNumericGrade(grade.grade);
+      if (oldValue === null || newValue === null) return grade;
+
+      if (newValue > oldValue) {
+        const increase = Math.round((newValue - oldValue) * 100) / 100;
+        return increase > 0 ? { ...grade, grade_increase: increase } : grade;
+      }
+
+      // Keep the notification after later syncs when the grade itself is unchanged.
+      if (newValue === oldValue && Number(previous.grade_increase) > 0) {
+        return { ...grade, grade_increase: Number(previous.grade_increase) };
+      }
+
+      return grade;
+    });
+
+    return { ...year, grades };
+  });
+
   const now = new Date().toISOString();
   const { error } = await supabase.from("magister_connections").upsert({
     user_id: user.id, refresh_token: refreshToken, selected_year_ids: yearIds, last_synced_at: now, updated_at: now,
   });
   if (error) throw error;
-  if (years.length) {
-    const { error: e2 } = await supabase.from("magister_years").upsert(years.map((y) => ({
+  if (yearsWithGradeChanges.length) {
+    const { error: e2 } = await supabase.from("magister_years").upsert(yearsWithGradeChanges.map((y) => ({
       user_id: user.id, year_id: y.id, label: y.label, begin_date: y.begin, end_date: y.end,
       grades: y.grades as any, course_averages: y.course_averages as any, attendance: y.attendance as any, synced_at: now,
     })), { onConflict: "user_id,year_id" });
