@@ -1,22 +1,246 @@
-import { Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen, Compass, GraduationCap, Sparkles, Layers } from 'lucide-react';
+import {
+  Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
+  Compass, GraduationCap, Sparkles, Layers, GripVertical, type LucideIcon,
+} from 'lucide-react';
+import { Reorder, useDragControls } from 'framer-motion';
 import { NavLink } from './NavLink';
 import gruttoLogo from '@/assets/grutto-logo.png';
 import gruttoIcon from '@/assets/grutto-icon.png';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useSidebarState } from '@/contexts/SidebarContext';
 import { NotificationBadge } from './NotificationBadge';
 import { useGruttoPlus } from '@/contexts/GruttoPlusContext';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+
 const EXPANDED_WIDTH = 256;
 const COLLAPSED_WIDTH = 72;
+const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
+
+interface SidebarMenuItem {
+  id: string;
+  to: string;
+  label: string;
+  Icon: LucideIcon;
+  plusOnly?: boolean;
+}
+
+const SIDEBAR_ITEMS: SidebarMenuItem[] = [
+  { id: 'home', to: '/dashboard', label: 'Home', Icon: Home },
+  { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: Calendar },
+  { id: 'study', to: '/studie', label: 'Studie', Icon: GraduationCap },
+  { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3, plusOnly: true },
+  { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare, plusOnly: true },
+  { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
+  { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
+  { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen, plusOnly: true },
+  { id: 'communities', to: '/communities', label: 'Communities', Icon: Compass, plusOnly: true },
+  { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles, plusOnly: true },
+];
+
+const DEFAULT_ITEM_ORDER = SIDEBAR_ITEMS.map((item) => item.id);
+const VALID_ITEM_IDS = new Set(DEFAULT_ITEM_ORDER);
+
+function normalizeItemOrder(value: unknown): string[] {
+  const saved = Array.isArray(value)
+    ? value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id))
+    : [];
+  const uniqueSaved = [...new Set(saved)];
+  return [...uniqueSaved, ...DEFAULT_ITEM_ORDER.filter((id) => !uniqueSaved.includes(id))];
+}
+
+function readLocalItemOrder(storageKey: string): unknown {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function SidebarReorderItem({
+  item,
+  textOpacity,
+  isDraggingSidebar,
+  canReorder,
+}: {
+  item: SidebarMenuItem;
+  textOpacity: number;
+  isDraggingSidebar: boolean;
+  canReorder: boolean;
+}) {
+  const controls = useDragControls();
+  const Icon = item.Icon;
+
+  return (
+    <Reorder.Item
+      as="div"
+      value={item.id}
+      drag="y"
+      dragListener={false}
+      dragControls={controls}
+      dragMomentum={false}
+      dragElastic={0.04}
+      whileDrag={{
+        scale: 1.015,
+        zIndex: 30,
+        backgroundColor: 'hsl(var(--sidebar-accent))',
+        boxShadow: '0 10px 24px rgba(15, 23, 42, 0.16)',
+      }}
+      transition={{
+        layout: { type: 'spring', stiffness: 520, damping: 42, mass: 0.75 },
+      }}
+      className="relative list-none rounded-lg"
+      style={{ borderRadius: 10 }}
+    >
+      <NavLink
+        to={item.to}
+        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 pr-7 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+        activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+      >
+        <Icon className="h-5 w-5 flex-shrink-0" />
+        <span
+          className="whitespace-nowrap overflow-hidden"
+          style={{
+            opacity: textOpacity,
+            transition: isDraggingSidebar ? 'none' : 'opacity 0.3s ease-out',
+          }}
+        >
+          {item.label}
+        </span>
+      </NavLink>
+
+      <button
+        type="button"
+        aria-label={`Verplaats ${item.label}`}
+        title="Sleep om te verplaatsen"
+        data-sidebar-reorder-handle
+        disabled={!canReorder}
+        onPointerDown={(event) => {
+          if (!canReorder) return;
+          controls.start(event);
+        }}
+        className="absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground hover:opacity-100 focus:opacity-100 active:cursor-grabbing disabled:cursor-default"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+    </Reorder.Item>
+  );
+}
 
 export function Sidebar() {
   const { isCollapsed, setIsCollapsed } = useSidebarState();
   const { enabled: plusEnabled } = useGruttoPlus();
+  const { user, loading: authLoading } = useAuth();
   const [isDragging, setIsDragging] = useState(false);
   const [currentWidth, setCurrentWidth] = useState(isCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH);
+  const [itemOrder, setItemOrder] = useState<string[]>(DEFAULT_ITEM_ORDER);
+  const [orderLoaded, setOrderLoaded] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const dragStartXRef = useRef(0);
   const dragStartWidthRef = useRef(EXPANDED_WIDTH);
+  const itemOrderRef = useRef<string[]>(DEFAULT_ITEM_ORDER);
+  const saveOrderTimerRef = useRef<number | null>(null);
+
+  const storageKey = user?.id
+    ? `${SIDEBAR_ORDER_STORAGE_KEY}:${user.id}`
+    : `${SIDEBAR_ORDER_STORAGE_KEY}:guest`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (saveOrderTimerRef.current !== null) {
+      window.clearTimeout(saveOrderTimerRef.current);
+      saveOrderTimerRef.current = null;
+    }
+
+    if (authLoading) {
+      setOrderLoaded(false);
+      return;
+    }
+
+    setOrderLoaded(false);
+    const loadOrder = async () => {
+      let savedOrder: unknown = readLocalItemOrder(storageKey);
+
+      if (user?.id) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('sidebar_order')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        if (error) {
+          console.warn('Kon de Grutto-menuvolgorde niet uit het profiel laden:', error);
+        } else if (Array.isArray(data?.sidebar_order)) {
+          savedOrder = data.sidebar_order;
+        }
+      }
+
+      if (cancelled) return;
+      const nextOrder = normalizeItemOrder(savedOrder);
+      itemOrderRef.current = nextOrder;
+      setItemOrder(nextOrder);
+      setOrderLoaded(true);
+    };
+
+    void loadOrder();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user?.id, storageKey]);
+
+  useEffect(() => {
+    return () => {
+      if (saveOrderTimerRef.current !== null) {
+        window.clearTimeout(saveOrderTimerRef.current);
+      }
+    };
+  }, []);
+
+  const visibleItems = useMemo(
+    () => itemOrder
+      .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
+      .filter((item): item is SidebarMenuItem => !!item && (!item.plusOnly || plusEnabled)),
+    [itemOrder, plusEnabled],
+  );
+
+  const handleReorder = (newVisibleOrder: string[]) => {
+    const visibleIds = new Set(visibleItems.map((item) => item.id));
+    let visibleIndex = 0;
+    const mergedOrder = itemOrderRef.current.map((id) =>
+      visibleIds.has(id) ? (newVisibleOrder[visibleIndex++] ?? id) : id,
+    );
+    const nextOrder = normalizeItemOrder(mergedOrder);
+
+    itemOrderRef.current = nextOrder;
+    setItemOrder(nextOrder);
+
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextOrder));
+    } catch (error) {
+      console.warn('Kon de Grutto-menuvolgorde niet lokaal bewaren:', error);
+    }
+
+    if (saveOrderTimerRef.current !== null) {
+      window.clearTimeout(saveOrderTimerRef.current);
+    }
+
+    if (user?.id) {
+      const userId = user.id;
+      saveOrderTimerRef.current = window.setTimeout(async () => {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ sidebar_order: itemOrderRef.current })
+          .eq('user_id', userId);
+
+        if (error) {
+          console.warn('Kon de Grutto-menuvolgorde niet opslaan:', error);
+        }
+        saveOrderTimerRef.current = null;
+      }, 450);
+    }
+  };
 
   // Sync currentWidth with isCollapsed state
   useEffect(() => {
@@ -26,12 +250,9 @@ export function Sidebar() {
   }, [isCollapsed, isDragging]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    // Check if click is on a nav link - if so, don't start dragging
     const target = e.target as HTMLElement;
-    if (target.closest('a')) {
-      return;
-    }
-    
+    if (target.closest('a, [data-sidebar-reorder-handle]')) return;
+
     setIsDragging(true);
     dragStartXRef.current = e.clientX;
     dragStartWidthRef.current = currentWidth;
@@ -49,20 +270,16 @@ export function Sidebar() {
     const handleMouseUp = () => {
       if (!isDragging) return;
       setIsDragging(false);
-      // Snap to collapsed or expanded based on drag direction and threshold
       const dragDelta = dragStartWidthRef.current - currentWidth;
-      const threshold = 30; // pixels of drag needed to trigger snap
-      
+      const threshold = 30;
+
       if (dragDelta > threshold) {
-        // Dragging to collapse
         setCurrentWidth(COLLAPSED_WIDTH);
         setIsCollapsed(true);
       } else if (dragDelta < -threshold) {
-        // Dragging to expand
         setCurrentWidth(EXPANDED_WIDTH);
         setIsCollapsed(false);
       } else {
-        // Not enough movement, return to original state
         setCurrentWidth(dragStartWidthRef.current);
       }
     };
@@ -79,263 +296,119 @@ export function Sidebar() {
   }, [isDragging, currentWidth, setIsCollapsed]);
 
   const handleClick = (e: React.MouseEvent) => {
-    // Only toggle if not clicking on a nav link and not dragging
     const target = e.target as HTMLElement;
-    if (target.closest('a') || isDragging) {
-      return;
-    }
-    
-    // Toggle collapsed state
+    if (target.closest('a, button') || isDragging) return;
+
     setIsCollapsed(!isCollapsed);
     setCurrentWidth(isCollapsed ? EXPANDED_WIDTH : COLLAPSED_WIDTH);
   };
 
-  // Calculate opacity for text elements (1 when expanded, 0 when collapsed)
   const textOpacity = Math.max(0, (currentWidth - COLLAPSED_WIDTH) / (EXPANDED_WIDTH - COLLAPSED_WIDTH));
-  // Inverse opacity for collapsed icon
   const iconOpacity = 1 - textOpacity;
 
   return (
-    <aside 
+    <aside
       ref={sidebarRef}
-      className="hidden md:flex bg-sidebar border-r border-sidebar-border flex-col h-screen sticky top-0 overflow-hidden cursor-ew-resize select-none"
-      style={{ 
+      className="hidden md:flex h-screen sticky top-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar cursor-ew-resize select-none"
+      style={{
         width: currentWidth,
-        transition: isDragging ? 'none' : 'width 0.3s ease-out'
+        transition: isDragging ? 'none' : 'width 0.3s ease-out',
       }}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
     >
       {/* Logo */}
-      <div className="p-6 pl-[22px] relative h-[68px]">
-        {/* Full logo - fades out when collapsed */}
-        <img 
-          src={gruttoLogo} 
-          alt="Grutto" 
-          className="h-8 w-auto absolute"
-          style={{ 
+      <div className="relative h-[68px] p-6 pl-[22px]">
+        <img
+          src={gruttoLogo}
+          alt="Grutto"
+          className="absolute h-8 w-auto"
+          style={{
             opacity: textOpacity,
-            transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+            transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
         />
-        {/* Icon logo - fades in when collapsed */}
-        <img 
-          src={gruttoIcon} 
-          alt="Grutto" 
-          className="h-8 w-auto absolute"
-          style={{ 
+        <img
+          src={gruttoIcon}
+          alt="Grutto"
+          className="absolute h-8 w-auto"
+          style={{
             opacity: iconOpacity,
-            transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+            transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
         />
       </div>
 
-      {/* Menu */}
-      <nav className="flex-1 px-3">
-        {/* Menu label removed - space preserved */}
-        <div className="h-6 mb-2"></div>
-        <div className="space-y-1">
-          <NavLink 
-            to="/dashboard" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <Home className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Home</span>
-          </NavLink>
-          
-          <NavLink 
-            to="/agenda" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <Calendar className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Agenda</span>
-          </NavLink>
-          
-          <NavLink 
-            to="/studie" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <GraduationCap className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Studie</span>
-          </NavLink>
-          
-          {plusEnabled && (
-          <NavLink 
-            to="/cijfers" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <BarChart3 className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Cijfers</span>
-          </NavLink>
-          )}
-          
-          {plusEnabled && (
-          <NavLink 
-            to="/taken" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <CheckSquare className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Taken</span>
-          </NavLink>
-          )}
-          
-          <NavLink 
-            to="/studiesets" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <Layers className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Flashcards</span>
-          </NavLink>
-
-          <NavLink 
-            to="/bestanden" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <FileText className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Bestanden</span>
-          </NavLink>
-          
-          {plusEnabled && (
-          <NavLink 
-            to="/notities" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <BookOpen className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ 
-                opacity: textOpacity,
-                transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
-              }}
-            >Notities</span>
-          </NavLink>
-          )}
-          
-          {plusEnabled && (
-          <NavLink 
-            to="/communities" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <Compass className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ opacity: textOpacity, transition: isDragging ? 'none' : 'opacity 0.3s ease-out' }}
-            >Communities</span>
-          </NavLink>
-          )}
-
-          {plusEnabled && (
-          <NavLink 
-            to="/grutto-ai" 
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-            activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          >
-            <Sparkles className="w-5 h-5 flex-shrink-0" />
-            <span 
-              className="whitespace-nowrap overflow-hidden"
-              style={{ opacity: textOpacity, transition: isDragging ? 'none' : 'opacity 0.3s ease-out' }}
-            >Grutto AI</span>
-          </NavLink>
-          )}
-        </div>
+      {/* Main menu: items slide into their new position instead of swapping places. */}
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3">
+        <div className="mb-2 h-6" />
+        <Reorder.Group
+          axis="y"
+          as="div"
+          values={visibleItems.map((item) => item.id)}
+          onReorder={handleReorder}
+          className="space-y-1"
+        >
+          {visibleItems.map((item) => (
+            <SidebarReorderItem
+              key={item.id}
+              item={item}
+              textOpacity={textOpacity}
+              isDraggingSidebar={isDragging}
+              canReorder={orderLoaded}
+            />
+          ))}
+        </Reorder.Group>
       </nav>
 
-      {/* Bottom Section */}
-      <div className="p-3 border-t border-sidebar-border space-y-1">
-        <NavLink 
-          to="/meldingen" 
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors relative"
+      {/* Bottom Section stays fixed, separate from the reorderable main menu. */}
+      <div className="space-y-1 border-t border-sidebar-border p-3">
+        <NavLink
+          to="/meldingen"
+          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
           activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         >
           <div className="relative flex-shrink-0">
-            <Bell className="w-5 h-5" />
-            {/* Collapsed state dot */}
-            <div style={{ 
+            <Bell className="h-5 w-5" />
+            <div style={{
               opacity: iconOpacity,
-              transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+              transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
             }}>
               <NotificationBadge collapsed />
             </div>
           </div>
-          <span 
+          <span
             className="whitespace-nowrap overflow-hidden"
-            style={{ 
+            style={{
               opacity: textOpacity,
-              transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+              transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
             }}
-          >Meldingen</span>
-          <div style={{ 
+          >
+            Meldingen
+          </span>
+          <div style={{
             opacity: textOpacity,
-            transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+            transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}>
             <NotificationBadge />
           </div>
         </NavLink>
-        
-        <NavLink 
-          to="/account" 
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+
+        <NavLink
+          to="/account"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
           activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         >
-          <User className="w-5 h-5 flex-shrink-0" />
-          <span 
+          <User className="h-5 w-5 flex-shrink-0" />
+          <span
             className="whitespace-nowrap overflow-hidden"
-            style={{ 
+            style={{
               opacity: textOpacity,
-              transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
+              transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
             }}
-          >Account</span>
+          >
+            Account
+          </span>
         </NavLink>
       </div>
     </aside>
