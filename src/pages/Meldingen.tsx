@@ -751,7 +751,7 @@ const Meldingen = () => {
                       <>
                         <span className="font-semibold">{senderFullName}</span>
                         {' '}
-                        {shareMessage?.match(/^heeft\\b/i)
+                        {shareMessage?.match(/^heeft\b/i)
                           ? shareMessage
                           : notification.type === 'file_shared'
                             ? 'heeft een bestand met je gedeeld.'
