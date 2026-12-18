@@ -211,6 +211,7 @@ export default function Studie() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [activeSessions, setActiveSessions] = useState<Map<string, StudySession>>(new Map());
+  const [liveStudyingUsers, setLiveStudyingUsers] = useState<Set<string>>(new Set());
   const [todayStudyTimes, setTodayStudyTimes] = useState<Map<string, number>>(new Map());
   const [myTodayStudyMinutes, setMyTodayStudyMinutes] = useState(0);
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
@@ -219,6 +220,42 @@ export default function Studie() {
 
   // Confetti for first visit
   const [showConfetti, setShowConfetti] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const presenceChannel = supabase.channel("study-timer-live-presence", {
+      config: { presence: { key: user.id } },
+    });
+
+    presenceChannel.on("presence", { event: "sync" }, () => {
+      const presence = presenceChannel.presenceState();
+      const studyingUsers = new Set<string>();
+
+      Object.entries(presence).forEach(([userId, entries]) => {
+        if ((entries as Array<{ studying?: boolean }>).some((entry) => entry.studying === true)) {
+          studyingUsers.add(userId);
+        }
+      });
+
+      setLiveStudyingUsers(studyingUsers);
+    });
+
+    const updatePresence = async () => {
+      const status = await presenceChannel.subscribe();
+      if (status === "SUBSCRIBED" && isStudying && !isPaused) {
+        await presenceChannel.track({ studying: true, since: new Date().toISOString() });
+      } else if (status === "SUBSCRIBED") {
+        await presenceChannel.untrack();
+      }
+    };
+
+    void updatePresence();
+    return () => {
+      void presenceChannel.untrack();
+      void supabase.removeChannel(presenceChannel);
+    };
+  }, [user, isStudying, isPaused]);
 
   useEffect(() => {
     if (user) {
@@ -1678,7 +1715,7 @@ export default function Studie() {
                     <p className="text-xs text-muted-foreground font-medium">Leden</p>
                     <div className="flex flex-wrap gap-1">
                       {group.members.slice(0, 5).map((member) => {
-                        const memberIsStudying = activeSessions.has(member.user_id);
+                        const memberIsStudying = liveStudyingUsers.has(member.user_id);
                         return (
                           <span
                             key={member.id}
