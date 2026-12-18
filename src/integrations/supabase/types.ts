@@ -268,6 +268,30 @@ export type Database = {
           },
         ]
       }
+      follow_requests: {
+        Row: {
+          created_at: string
+          id: string
+          requester_id: string
+          status: string
+          target_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          requester_id: string
+          status?: string
+          target_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          requester_id?: string
+          status?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
       follows: {
         Row: {
           created_at: string
@@ -1053,6 +1077,7 @@ export type Database = {
           full_name: string
           grutto_plus: boolean
           id: string
+          is_private: boolean
           study_goal_minutes: number
           sidebar_order: string[]
           updated_at: string
@@ -1069,6 +1094,7 @@ export type Database = {
           full_name: string
           grutto_plus?: boolean
           id?: string
+          is_private?: boolean
           study_goal_minutes?: number
           sidebar_order?: string[]
           sidebar_order?: string[]
@@ -1085,6 +1111,7 @@ export type Database = {
           full_name?: string
           grutto_plus?: boolean
           id?: string
+          is_private?: boolean
           study_goal_minutes?: number
           updated_at?: string
           user_id?: string
