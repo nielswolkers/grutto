@@ -7,6 +7,10 @@ import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { loadYears, getConnection, autoSync, numericGrade, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
 import { useMagisterConnect } from "@/components/magister/MagisterConnectFlow";
 
+function isMagisterCode(value?: string) {
+  return !!value && /^[a-z]{2,6}\\d{2,8}$/i.test(value.trim());
+}
+
 function formatGradeDate(value?: string) {
   if (!value) return "Datum onbekend";
   const date = new Date(value);
@@ -43,7 +47,9 @@ function LatestGradeCard({
 }) {
   const featured = index === 0;
   const course = grade.course || "Overig";
-  const secondary = grade.subtitle || grade.title || "Cijfer";
+  const secondaryValue = grade.subtitle || grade.title || "Cijfer";
+  const showCourse = !isMagisterCode(course);
+  const secondary = isMagisterCode(secondaryValue) ? "" : secondaryValue;
   return (
     <button
       type="button"
@@ -57,11 +63,13 @@ function LatestGradeCard({
       }
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold leading-5">{course}</span>
-        <span className={"mt-1 block truncate text-sm " + (featured ? "text-primary-foreground/85" : "text-muted-foreground")}>
-          {secondary}
-        </span>
-        <span className={"mt-1 block text-xs " + (featured ? "text-primary-foreground/80" : "text-muted-foreground")}>
+        {showCourse && <span className="block truncate text-[15px] font-semibold leading-5">{course}</span>}
+        {secondary && (
+          <span className={"mt-1 block truncate text-sm " + (featured ? "text-primary-foreground/85" : "text-muted-foreground")}>
+            {secondary}
+          </span>
+        )}
+        <span className={(showCourse || secondary ? "mt-1 " : "") + "block text-xs " + (featured ? "text-primary-foreground/80" : "text-muted-foreground")}>
           {formatGradeDate(grade.date)}
         </span>
         {grade.pta && (
@@ -189,10 +197,7 @@ export default function Cijfers() {
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold">Gemiddelde per vak</h2>
-              <span className="text-xs text-muted-foreground">{courses.length} vakken</span>
-            </div>
+            <h2 className="mb-3 text-xl font-semibold">Gemiddelde per vak</h2>
             {courses.length ? (
               <div className="divide-y divide-border">
                 {courses.map(({ course, average }) => {
@@ -211,10 +216,7 @@ export default function Cijfers() {
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="mb-5">
-              <h2 className="text-xl font-semibold">Aanwezigheid</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Dit schooljaar</p>
-            </div>
+            <h2 className="mb-5 text-xl font-semibold">Aanwezigheid</h2>
             {attendance && attendance.total_lessons > 0 ? (
               <>
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
