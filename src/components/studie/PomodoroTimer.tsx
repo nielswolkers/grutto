@@ -282,6 +282,7 @@ export default function PomodoroTimer({
   useEffect(() => {
     if (settingsRequest <= 0) return;
     setDraftSettings({ ...timerRef.current.settings });
+    setSelectedFavoriteId(null);
     setSettingsMode("start");
     setSettingsOpen(true);
     onSettingsRequestHandled();
