@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Coffee,
   Flame,
@@ -9,7 +10,7 @@ import {
   Play,
   RotateCcw,
   SkipForward,
-  Timer as TimerIcon,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
@@ -24,6 +25,8 @@ interface TimerState {
   phaseDurationSeconds: number;
   endAt: number | null;
   isRunning: boolean;
+  focusStartElapsedSeconds: number | null;
+  focusStartRemainingSeconds: number;
   completedFocusSessions: number;
   cycle: number;
 }
@@ -61,6 +64,8 @@ function loadTimerState(): TimerState {
     phaseDurationSeconds: 25 * 60,
     endAt: null,
     isRunning: false,
+    focusStartElapsedSeconds: null,
+    focusStartRemainingSeconds: 25 * 60,
     completedFocusSessions: 0,
     cycle: 0,
   };
@@ -108,6 +113,14 @@ function loadTimerState(): TimerState {
           : settings[phase] * 60,
       endAt,
       isRunning,
+      focusStartElapsedSeconds:
+        typeof saved.focusStartElapsedSeconds === "number" && Number.isFinite(saved.focusStartElapsedSeconds)
+          ? Math.max(0, Math.floor(saved.focusStartElapsedSeconds))
+          : null,
+      focusStartRemainingSeconds:
+        typeof saved.focusStartRemainingSeconds === "number" && Number.isFinite(saved.focusStartRemainingSeconds)
+          ? Math.max(0, Math.floor(saved.focusStartRemainingSeconds))
+          : savedRemaining,
       completedFocusSessions:
         saved.dateKey === localDayKey() &&
         typeof saved.completedFocusSessions === "number"
@@ -136,12 +149,19 @@ const PHASE_LABELS: Record<Phase, string> = {
 };
 
 interface PomodoroTimerProps {
-  onFocusStart: () => Promise<number | null>;
+  onFocusStart: () => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
   onFocusPause: (pausedAt: number) => Promise<void>;
+  studyElapsedSeconds: number;
 }
 
-export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTimerProps) {
+export default function PomodoroTimer({
+  onFocusStart,
+  onFocusPause,
+  studyElapsedSeconds,
+}: PomodoroTimerProps) {
   const [timer, setTimer] = useState<TimerState>(loadTimerState);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draftSettings, setDraftSettings] = useState<Settings>(() => ({ ...timer.settings }));
   const timerRef = useRef(timer);
   const onFocusPauseRef = useRef(onFocusPause);
   const completedDeadlineRef = useRef<number | null>(null);
@@ -206,6 +226,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
             phase: nextPhase,
             remainingSeconds: nextDuration,
             phaseDurationSeconds: nextDuration,
+            focusStartElapsedSeconds: null,
+            focusStartRemainingSeconds: nextDuration,
             endAt: null,
             isRunning: false,
             cycle: nextCycle >= 4 ? 0 : nextCycle,
@@ -219,6 +241,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
           phase: "focus",
           remainingSeconds: nextDuration,
           phaseDurationSeconds: nextDuration,
+          focusStartElapsedSeconds: null,
+          focusStartRemainingSeconds: nextDuration,
           endAt: null,
           isRunning: false,
         };
@@ -246,15 +270,26 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
     return () => window.clearInterval(intervalId);
   }, [timer.isRunning, timer.endAt]);
 
+  const displayRemainingSeconds =
+    timer.phase === "focus" &&
+    timer.isRunning &&
+    timer.focusStartElapsedSeconds !== null
+      ? Math.max(
+          0,
+          timer.focusStartRemainingSeconds -
+            Math.max(0, studyElapsedSeconds - timer.focusStartElapsedSeconds),
+        )
+      : timer.remainingSeconds;
+
   const progress = useMemo(() => {
     if (timer.phaseDurationSeconds <= 0) return 0;
     return Math.min(
       1,
-      Math.max(0, (timer.phaseDurationSeconds - timer.remainingSeconds) / timer.phaseDurationSeconds),
+      Math.max(0, (timer.phaseDurationSeconds - displayRemainingSeconds) / timer.phaseDurationSeconds),
     );
-  }, [timer.phaseDurationSeconds, timer.remainingSeconds]);
+  }, [timer.phaseDurationSeconds, displayRemainingSeconds]);
 
-  const timeLabel = formatTime(timer.remainingSeconds);
+  const timeLabel = formatTime(displayRemainingSeconds);
   const circumference = 2 * Math.PI * 112;
   const phaseColor = timer.phase === "focus" ? "stroke-green-500" : "stroke-amber-500";
   const phaseTextColor = timer.phase === "focus" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400";
@@ -274,16 +309,22 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
     }
 
     if (timer.remainingSeconds <= 0) return;
-    const focusStartedAt =
-      timer.phase === "focus" ? await onFocusStart() : Date.now();
-    if (focusStartedAt === null) return;
+    const focusStart =
+      timer.phase === "focus"
+        ? await onFocusStart()
+        : { startedAt: Date.now(), elapsedSeconds: studyElapsedSeconds };
+    if (focusStart === null) return;
 
     completedDeadlineRef.current = null;
     setTimer((current) => ({
       ...current,
       isRunning: true,
-      // Use the same timestamp as the combined Study timer to prevent drift.
-      endAt: focusStartedAt + current.remainingSeconds * 1000,
+      // Both clocks use the same start timestamp and shared elapsed baseline.
+      endAt: focusStart.startedAt + current.remainingSeconds * 1000,
+      focusStartElapsedSeconds:
+        timer.phase === "focus" ? focusStart.elapsedSeconds : null,
+      focusStartRemainingSeconds:
+        timer.phase === "focus" ? current.remainingSeconds : current.focusStartRemainingSeconds,
     }));
   };
 
@@ -298,6 +339,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
       endAt: null,
       remainingSeconds: seconds,
       phaseDurationSeconds: seconds,
+      focusStartElapsedSeconds: null,
+      focusStartRemainingSeconds: seconds,
     }));
   };
 
@@ -313,6 +356,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
       endAt: null,
       remainingSeconds: seconds,
       phaseDurationSeconds: seconds,
+      focusStartElapsedSeconds: null,
+      focusStartRemainingSeconds: seconds,
     }));
   };
 
@@ -326,10 +371,21 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
     const minutes = Number.isFinite(parsed)
       ? Math.min(120, Math.max(1, Math.round(parsed)))
       : 1;
+    setDraftSettings((current) => ({ ...current, [phase]: minutes }));
+  };
+
+  const openSettings = () => {
+    setDraftSettings({ ...timer.settings });
+    setSettingsOpen(true);
+  };
+
+  const saveSettings = () => {
     setTimer((current) => ({
       ...current,
-      settings: { ...current.settings, [phase]: minutes },
+      settings: { ...draftSettings },
     }));
+    setSettingsOpen(false);
+    toast.success("Pomodoro-instellingen opgeslagen");
   };
 
   const phaseIcon =
@@ -341,11 +397,60 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
 
   return (
     <div className="mx-auto max-w-6xl space-y-7">
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
-        <Card className="h-fit self-start overflow-hidden rounded-3xl border-border/80 shadow-sm">
+      <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
+        <Card className="h-full overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-1 sm:px-5">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
-            <div className="inline-flex rounded-full bg-muted p-1.5" role="tablist" aria-label="Timerfase">
+            <div className="flex items-center gap-2">
+              <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+                <Button type="button" variant="outline" size="sm" onClick={openSettings} className="h-9 rounded-full px-3">
+                  <Pencil className="mr-2 h-3.5 w-3.5" />
+                  Bewerken
+                </Button>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Pomodoro-instellingen</DialogTitle>
+                    <DialogDescription>
+                      Stel de duur van je focus- en pauzeblokken in. De wijzigingen worden opgeslagen voor volgende rondes.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-2">
+                    {([
+                      ["focus", "Focusduur"],
+                      ["shortBreak", "Korte pauze"],
+                      ["longBreak", "Lange pauze"],
+                    ] as [Phase, string][]).map(([phase, label]) => (
+                      <div key={phase} className="flex items-center justify-between gap-4">
+                        <label htmlFor={"pomodoro-" + phase} className="text-sm font-medium text-foreground">
+                          {label}
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id={"pomodoro-" + phase}
+                            type="number"
+                            min={1}
+                            max={120}
+                            step={1}
+                            value={draftSettings[phase]}
+                            onChange={(event) => updateDuration(phase, event.target.value)}
+                            className="h-9 w-20 text-right tabular-nums"
+                          />
+                          <span className="w-7 text-sm text-muted-foreground">min</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>
+                      Annuleren
+                    </Button>
+                    <Button type="button" onClick={saveSettings}>
+                      Opslaan
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+              <div className="inline-flex rounded-full bg-muted p-1.5" role="tablist" aria-label="Timerfase">
               {(["focus", "shortBreak"] as Phase[]).map((phase) => {
                 const selected = phase === "focus" ? timer.phase === "focus" : timer.phase !== "focus";
                 return (
@@ -362,6 +467,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>
 
@@ -494,53 +600,9 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card className="rounded-3xl border-border/80 shadow-sm">
-            <CardContent className="p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <TimerIcon className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Instellingen</h2>
-                  <p className="text-xs text-muted-foreground">Pas je blokken aan</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {([
-                  ["focus", "Focusduur"],
-                  ["shortBreak", "Korte pauze"],
-                  ["longBreak", "Lange pauze"],
-                ] as [Phase, string][]).map(([phase, label]) => (
-                  <div key={phase} className="flex items-center justify-between gap-4">
-                    <label htmlFor={"pomodoro-" + phase} className="text-sm font-medium text-foreground">
-                      {label}
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id={"pomodoro-" + phase}
-                        type="number"
-                        min={1}
-                        max={120}
-                        step={1}
-                        value={timer.settings[phase]}
-                        onChange={(event) => updateDuration(phase, event.target.value)}
-                        className="h-9 w-20 text-right tabular-nums"
-                      />
-                      <span className="w-7 text-sm text-muted-foreground">min</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-5 border-t border-border/70 pt-4 text-xs leading-relaxed text-muted-foreground">
-                Tijden zijn instelbaar van 1 tot 120 minuten. Een wijziging geldt voor de volgende ronde.
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-3xl border-border/80 shadow-sm">
-            <CardContent className="p-6">
+        <div className="h-full">
+          <Card className="h-full rounded-3xl border-border/80 shadow-sm">
+            <CardContent className="flex h-full flex-col p-6">
               <div className="mb-4 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                   <Flame className="h-5 w-5" />
@@ -572,7 +634,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
                   transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-auto pt-4 text-xs leading-relaxed text-muted-foreground">
                 {timer.completedFocusSessions >= 4
                   ? "Je hebt je dagdoel gehaald. Lekker bezig!"
                   : "Rond vier focusblokken af om je dagdoel te behalen."}

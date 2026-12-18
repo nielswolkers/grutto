@@ -715,7 +715,7 @@ export default function Studie() {
     }
   };
 
-  const startPomodoroStudySession = async (): Promise<number | null> => {
+  const startPomodoroStudySession = async (): Promise<{ startedAt: number; elapsedSeconds: number } | null> => {
     if (isStudying && !isPaused && !isPomodoroRunning) {
       toast.error("De gewone studietimer is al actief. Pauzeer of stop die eerst.");
       return null;
@@ -726,8 +726,9 @@ export default function Studie() {
       if (resumedAt !== null) {
         setIsPomodoroSession(true);
         setIsPomodoroRunning(true);
+        return { startedAt: resumedAt, elapsedSeconds: pausedElapsedTime };
       }
-      return resumedAt;
+      return null;
     }
 
     if (!isStudying) {
@@ -735,14 +736,15 @@ export default function Studie() {
       if (startedAt !== null) {
         setIsPomodoroSession(true);
         setIsPomodoroRunning(true);
+        return { startedAt, elapsedSeconds: 0 };
       }
-      return startedAt;
+      return null;
     }
 
     const sharedStartAt = Date.now();
     setIsPomodoroSession(true);
     setIsPomodoroRunning(true);
-    return sharedStartAt;
+    return { startedAt: sharedStartAt, elapsedSeconds: elapsedTime };
   };
 
   const pausePomodoroStudySession = async (pausedAt: number) => {
@@ -1955,7 +1957,7 @@ export default function Studie() {
         aria-hidden={!showPomodoro}
         style={{ pointerEvents: showPomodoro ? "auto" : "none" }}
       >
-        <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} />
+        <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} studyElapsedSeconds={elapsedTime} />
       </motion.div>
 
       {loading ? (
