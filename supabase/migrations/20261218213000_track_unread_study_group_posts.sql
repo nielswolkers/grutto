@@ -110,11 +110,27 @@ REVOKE ALL ON FUNCTION public.mark_study_group_posts_read(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_unread_study_group_post_groups() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_study_group_posts_read(UUID) TO authenticated;
 
--- Keep read indicators in sync across open sessions/devices where realtime is enabled.
-DO $$
+-- Keep the feed, polls, and read indicators in sync across open sessions/devices.
+DO $
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.group_messages;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END;
+$;
+
+DO $
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.polls;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END;
+$;
+
+DO $
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.study_group_post_reads;
 EXCEPTION
   WHEN duplicate_object THEN NULL;
 END;
-$$;
+$;
