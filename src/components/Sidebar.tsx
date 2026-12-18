@@ -1,8 +1,8 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
-  Compass, GraduationCap, Sparkles, Layers, type LucideIcon,
+  Compass, GraduationCap, Sparkles, Layers, GripVertical, type LucideIcon,
 } from 'lucide-react';
-import { Reorder } from 'framer-motion';
+import { Reorder, useDragControls } from 'framer-motion';
 import { NavLink } from './NavLink';
 import gruttoLogo from '@/assets/grutto-logo.png';
 import gruttoIcon from '@/assets/grutto-icon.png';
@@ -71,13 +71,16 @@ function SidebarReorderItem({
   canReorder: boolean;
   onDragEnd: () => void;
 }) {
+  const controls = useDragControls();
   const Icon = item.Icon;
 
   return (
     <Reorder.Item
       as="div"
       value={item.id}
-      drag={canReorder ? "y" : false}
+      drag="y"
+      dragListener={false}
+      dragControls={controls}
       dragMomentum={false}
       dragElastic={0.04}
       onDragEnd={onDragEnd}
@@ -95,7 +98,7 @@ function SidebarReorderItem({
     >
       <NavLink
         to={item.to}
-        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 pr-7 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
         activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
       >
         <Icon className="h-5 w-5 flex-shrink-0" />
@@ -110,6 +113,20 @@ function SidebarReorderItem({
         </span>
       </NavLink>
 
+      <button
+        type="button"
+        aria-label={`Verplaats ${item.label}`}
+        title="Sleep om te verplaatsen"
+        data-sidebar-reorder-handle
+        disabled={!canReorder}
+        onPointerDown={(event) => {
+          if (!canReorder) return;
+          controls.start(event);
+        }}
+        className="absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground hover:opacity-100 focus:opacity-100 active:cursor-grabbing disabled:cursor-default"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
     </Reorder.Item>
   );
 }
@@ -265,7 +282,7 @@ export function Sidebar() {
 
   const handleMouseDown = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('a')) return;
+    if (target.closest('a, [data-sidebar-reorder-handle]')) return;
 
     setIsDragging(true);
     dragStartXRef.current = e.clientX;
