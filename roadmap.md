@@ -1,9 +1,4 @@
-- [ ] Search all calendars for upcoming tests, sorted by date.
-- [ ] Default studiesets to the unfiltered overview.
-- [ ] Link shared-item notifications and calendar invitation details.
-- [ ] Return back arrows to the previous page/activity.
-- [ ] Verify rules and affected flows.
-- [ ] Remove search from Bestanden/Studiesets and position the study title bar at page top.
-- [ ] Show full sender names and clickable shared items/calendar invitation details.
-- [ ] Add secure username/email sign-in and email password recovery, preserving profiles.
-- [ ] Verify the newly requested flows.
+- [ ] Geef de Studiesets-vakkenselector het Cijfers-ontwerp, flexibele breedte en een onzichtbare horizontale schuifbalk.
+- [ ] Voer de eerdere Flashcards-specificaties volledig uit: bediening, voortgang, animaties, samenvatting en herhaling.
+- [ ] Werk het Flashdeck-geïnspireerde overzicht en de set-/kaarteditors in Grutto-stijl af.
+- [ ] Controleer de build en de gewijzigde Studiesets-/Flashcards-flows.

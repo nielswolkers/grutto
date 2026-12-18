@@ -226,7 +226,7 @@ export function Sidebar() {
                 opacity: textOpacity,
                 transition: isDragging ? 'none' : 'opacity 0.3s ease-out'
               }}
-            >Studiesets</span>
+            >Flashcards</span>
           </NavLink>
 
           <NavLink 

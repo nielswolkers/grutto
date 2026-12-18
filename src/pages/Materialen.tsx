@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -346,40 +346,36 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div>
           {/* Vakken selector bar + Voeg toe button */}
-          <div className="flex items-center justify-between mb-6">
-            <LayoutGroup id="vakken-toggle">
-              <div className="flex items-center gap-1 overflow-x-auto flex-1 pb-1 pr-4 relative">
-                {subjects.map((subject) => {
-                  const active = selectedSubjectId === subject.id;
-                  return (
-                    <button
-                      key={subject.id}
-                      onClick={() =>
-                        setSelectedSubjectId((prev) => (prev === subject.id ? null : subject.id))
-                      }
-                      className={`relative flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
-                        active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="vak-active-pill"
-                          className="absolute inset-0 rounded-full bg-muted border border-border"
-                          transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                        />
-                      )}
-                      <span className="relative">{subject.emoji}</span>
-                      <span className="relative">{subject.name}</span>
-                    </button>
-                  );
-                })}
-                {subjects.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
-                )}
-              </div>
-            </LayoutGroup>
+          <div className="mb-6 flex min-w-0 items-center gap-3">
+            <div
+              className="flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              data-testid="studieset-subject-selector"
+            >
+              {subjects.map((subject) => {
+                const active = selectedSubjectId === subject.id;
+                return (
+                  <button
+                    key={subject.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setSelectedSubjectId((prev) => (prev === subject.id ? null : subject.id))
+                    }
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition ${
+                      active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                    }`}
+                  >
+                    <span>{subject.emoji}</span>
+                    <span>{subject.name}</span>
+                  </button>
+                );
+              })}
+              {subjects.length === 0 && (
+                <p className="whitespace-nowrap px-3 py-1.5 text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
+              )}
+            </div>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex flex-shrink-0 items-center gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button className="rounded-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-5">

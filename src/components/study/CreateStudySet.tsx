@@ -3,10 +3,11 @@ import { Flashcard } from "@/types/study";
 import { createStudySet } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Save, ArrowLeft } from "lucide-react";
+import { Plus, Save, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import StudySetCardsEditor from "./StudySetCardsEditor";
 
 const EMOJIS = ["📚", "🧬", "🌍", "🇪🇸", "🔢", "⚛️", "🎨", "💡", "🏛️", "🌱", "🎵", "💻"];
 const genId = () => Math.random().toString(36).slice(2, 9);
@@ -31,6 +32,8 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
     { id: genId(), term: "", definition: "" },
   ]);
 
+  const addCard = () => setCards((current) => [...current, { id: genId(), term: "", definition: "" }]);
+
   async function handleSave() {
     if (!title.trim()) { toast.error("Voeg een titel toe"); return; }
     if (!subjectId) { toast.error("Kies een vak"); return; }
@@ -50,27 +53,43 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
   }
 
   return (
-    <div className="space-y-6">
+    <div className="animate-rise space-y-6">
       <Button variant="ghost" size="sm" onClick={onBack} className="rounded-full gap-2">
         <ArrowLeft className="w-4 h-4" /> Terug
       </Button>
-      <h2 className="text-xl font-bold">Nieuwe Studieset</h2>
 
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl font-bold">Nieuwe studieset</h2>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={addCard} className="rounded-full gap-2">
+            <Plus className="h-4 w-4" /> Kaart toevoegen
+          </Button>
+          <Button onClick={handleSave} disabled={saving} className="rounded-full gap-2">
+            <Save className="h-4 w-4" /> {saving ? "Aanmaken..." : "Set aanmaken"}
+          </Button>
+        </div>
+      </div>
+
+      <div>
+        <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
+        <div className="mb-4 flex flex-wrap gap-1">
           {EMOJIS.map(e => (
-            <button key={e} onClick={() => setEmoji(e)} className={cn("w-8 h-8 rounded-lg flex items-center justify-center text-lg", emoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
+            <button key={e} type="button" onClick={() => setEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", emoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
               {e}
             </button>
           ))}
         </div>
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titel van je set" className="text-lg font-semibold" />
-        <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Beschrijving (optioneel)" />
-
-        <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Vak</label>
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder='Titel, bijvoorbeeld "Biologie – Hoofdstuk 22"' className="mb-3 border-2 px-4 py-3 text-lg font-semibold" />
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_240px]">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Voeg een beschrijving toe…"
+            rows={2}
+            className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
+          />
           <Select value={subjectId} onValueChange={setSubjectId}>
-            <SelectTrigger className="rounded-xl"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
+            <SelectTrigger className="h-full min-h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
             <SelectContent>
               {subjects.length === 0 ? (
                 <SelectItem value="__none" disabled>Geen vakken — maak er eerst een aan</SelectItem>
@@ -80,27 +99,13 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
             </SelectContent>
           </Select>
         </div>
+      </div>
 
-        <div className="space-y-3">
-          <Button variant="outline" onClick={() => setCards([{ id: genId(), term: "", definition: "" }, ...cards])} className="rounded-full gap-2">
-            <Plus className="w-4 h-4" /> Kaart toevoegen
-          </Button>
-          {cards.map((card, i) => (
-            <div key={card.id} className="flex gap-2 items-start">
-              <span className="text-xs text-muted-foreground mt-3 w-5">{i + 1}</span>
-              <Input value={card.term} onChange={(e) => { const n = [...cards]; n[i] = { ...card, term: e.target.value }; setCards(n); }} placeholder="Term" className="flex-1" />
-              <Input value={card.definition} onChange={(e) => { const n = [...cards]; n[i] = { ...card, definition: e.target.value }; setCards(n); }} placeholder="Definitie" className="flex-1" />
-              {cards.length > 2 && (
-                <Button variant="ghost" size="icon" className="shrink-0" onClick={() => setCards(cards.filter((_, idx) => idx !== i))}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+      <StudySetCardsEditor cards={cards} onChange={setCards} />
 
+      <div className="flex justify-end">
         <Button onClick={handleSave} disabled={saving} className="rounded-full gap-2">
-          <Save className="w-4 h-4" /> {saving ? "Aanmaken..." : "Set Aanmaken"}
+          <Save className="h-4 w-4" /> {saving ? "Aanmaken..." : "Set aanmaken"}
         </Button>
       </div>
     </div>

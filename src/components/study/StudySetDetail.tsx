@@ -10,7 +10,7 @@ import {
 } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, ArrowRight, RotateCcw, Plus, Save, Share2, Bookmark, Loader2 } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, Bookmark, Loader2, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Kaarten, Leren, Oefentoets } from "./StudyModes";
 import MatchMode from "./MatchMode";
@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import StudySetCardsEditor from "./StudySetCardsEditor";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
@@ -153,74 +154,87 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   }
 
   const modes = [
-    { label: "Kaarten", icon: BookOpen, onClick: startFlashcards },
+    { label: "Flashcards", icon: BookOpen, onClick: startFlashcards },
     { label: "Leren", icon: GraduationCap, onClick: () => startMode("learn") },
     { label: "Oefentoets", icon: Zap, onClick: () => startMode("quiz") },
     { label: "Combineren", icon: Grid3X3, onClick: () => startMode("match") },
   ];
 
-  // Detail view
+  // Detail view — Flashdeck layout with Grutto styling.
   if (viewMode === "detail") {
+    const openEditor = () => {
+      setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
+      setEditSubjectId(set.subjectId || ""); setEditCards(set.cards); setViewMode("edit");
+    };
+    const exportCards = async () => {
+      try {
+        await navigator.clipboard.writeText(set.cards.map((card) => `${card.term}\t${card.definition}`).join("\n"));
+        toast.success("Kaarten gekopieerd");
+      } catch {
+        toast.error("Kopiëren mislukt");
+      }
+    };
+
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <Button variant="ghost" size="sm" onClick={onBack} className="rounded-full gap-2">
           <ArrowLeft className="w-4 h-4" /> Terug
         </Button>
 
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
-              <span className="text-xs bg-muted px-2.5 py-1 rounded-full">{set.cards.length} kaarten</span>
+              <h1 className="text-4xl font-bold">{set.title}</h1>
+              <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
             </div>
-            <h2 className="text-2xl font-bold">{set.title}</h2>
-            <p className="text-sm text-muted-foreground mt-1">{set.description}</p>
+            {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
           </div>
-          <div className="flex gap-2 shrink-0">
-            <Button variant="outline" size="icon" className="rounded-full" onClick={() => setShowShare(true)} title="Delen">
-              <Share2 className="w-4 h-4" />
+          {!set.isOwner && !inLibrary && (
+            <Button variant="default" size="sm" className="shrink-0 rounded-full gap-2" onClick={handleSaveToLibrary} disabled={savingToLib}>
+              <Bookmark className="w-4 h-4" /> Bewaar
             </Button>
-            {!set.isOwner && !inLibrary && (
-              <Button variant="default" size="sm" className="rounded-full gap-2" onClick={handleSaveToLibrary} disabled={savingToLib}>
-                <Bookmark className="w-4 h-4" /> Bewaar
-              </Button>
-            )}
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {modes.map(({ label, icon: Icon, onClick }) => (
+            <button key={label} onClick={onClick} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:text-primary hover:shadow-md">
+              <Icon className="w-5 h-5 shrink-0 text-primary" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {cards.length > 0 && <Kaarten key={`preview-${set.id}`} cards={cards} onBack={() => {}} compact />}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+          <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
+              <Share2 className="w-4 h-4" /> Delen
+            </Button>
+            <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={exportCards}>
+              <Download className="w-4 h-4" /> Exporteren
+            </Button>
             {set.isOwner && (
-              <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => {
-                setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
-                setEditSubjectId(set.subjectId || ""); setEditCards(set.cards); setViewMode("edit");
-              }}>
+              <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={openEditor}>
                 <Pencil className="w-4 h-4" /> Bewerken
               </Button>
             )}
-            <Button variant="outline" size="sm" className="rounded-full text-destructive hover:text-destructive gap-2" onClick={() => setShowDeleteDialog(true)}>
+            <Button variant="outline" size="sm" className="rounded-full gap-2 text-destructive hover:text-destructive" onClick={() => setShowDeleteDialog(true)}>
               <Trash2 className="w-4 h-4" /> Verwijderen
             </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          {modes.map(({ label, icon: Icon, onClick }) => (
-            <button key={label} onClick={onClick} className="flex items-center gap-3 p-4 rounded-xl border bg-card hover:shadow-md transition-all text-left">
-              <Icon className="w-5 h-5 text-primary shrink-0" />
-              <p className="font-medium text-sm">{label}</p>
-            </button>
+        <div className="space-y-2">
+          {set.cards.map((card) => (
+            <div key={card.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
+              <p className="border-r pr-4 text-sm font-semibold">{card.term}</p>
+              <p className="text-sm text-muted-foreground">{card.definition}</p>
+            </div>
           ))}
-        </div>
-
-        <div>
-          <h3 className="font-semibold text-sm text-muted-foreground mb-3">Kaarten ({set.cards.length})</h3>
-          <div className="space-y-2">
-            {set.cards.map((card, i) => (
-              <div key={card.id} className="flex items-start gap-3 p-3 bg-muted/50 rounded-xl">
-                <span className="text-xs text-muted-foreground mt-1 w-5">{i + 1}</span>
-                <div className="flex-1 grid grid-cols-2 gap-4">
-                  <p className="text-sm font-medium">{card.term}</p>
-                  <p className="text-sm text-muted-foreground">{card.definition}</p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
 
         <StudySetShareDialog setId={set.id} setTitle={set.title} open={showShare} onClose={() => setShowShare(false)} />
@@ -247,36 +261,45 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
 
   // Edit view
   if (viewMode === "edit") {
+    const addCard = () => setEditCards((current) => [...current, { id: genId(), term: "", definition: "" }]);
     return (
-      <div className="space-y-6">
+      <div className="animate-rise space-y-6">
         <Button variant="ghost" size="sm" onClick={() => setViewMode("detail")} className="rounded-full gap-2">
           <ArrowLeft className="w-4 h-4" /> Annuleren
         </Button>
-        <div className="flex items-start justify-between gap-4">
-          <h2 className="text-xl font-bold">Set Bewerken</h2>
-          <Button onClick={handleSaveEdit} size="sm" disabled={saving} className="rounded-full gap-2 shrink-0">
-            <Save className="w-4 h-4" /> {saving ? "Opslaan..." : "Opslaan"}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-3xl font-bold">Set bewerken</h2>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={addCard} className="rounded-full gap-2">
+              <Plus className="w-4 h-4" /> Kaart toevoegen
+            </Button>
+            <Button onClick={handleSaveEdit} disabled={saving} className="rounded-full gap-2">
+              <Save className="w-4 h-4" /> {saving ? "Opslaan..." : "Opslaan"}
+            </Button>
+          </div>
         </div>
 
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">Emoji</label>
-            <div className="flex flex-wrap gap-1">
-              {EMOJIS.map(e => (
-                <button key={e} onClick={() => setEditEmoji(e)} className={cn("w-8 h-8 rounded-lg flex items-center justify-center text-lg", editEmoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
-                  {e}
-                </button>
-              ))}
-            </div>
+        <div>
+          <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
+          <div className="mb-4 flex flex-wrap gap-1">
+            {EMOJIS.map(e => (
+              <button key={e} type="button" onClick={() => setEditEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", editEmoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
+                {e}
+              </button>
+            ))}
           </div>
-          <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel van je set" className="text-lg font-semibold" />
-
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_240px] gap-3 items-start">
-            <Input value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Beschrijving" />
+          <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel van je set" className="mb-3 border-2 px-4 py-3 text-lg font-semibold" />
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_240px]">
+            <textarea
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              placeholder="Voeg een beschrijving toe…"
+              rows={2}
+              className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
+            />
             {subjects.length > 0 && (
               <Select value={editSubjectId} onValueChange={setEditSubjectId}>
-                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
+                <SelectTrigger className="h-full min-h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
                 <SelectContent>
                   {subjects.map((s) => (
                     <SelectItem key={s.id} value={s.id}><span className="mr-2">{s.emoji}</span>{s.name}</SelectItem>
@@ -285,22 +308,14 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
               </Select>
             )}
           </div>
+        </div>
 
-          <div className="space-y-3">
-            <Button variant="outline" onClick={() => setEditCards([{ id: genId(), term: "", definition: "" }, ...editCards])} className="rounded-full gap-2">
-              <Plus className="w-4 h-4" /> Kaart toevoegen
-            </Button>
-            {editCards.map((card, i) => (
-              <div key={card.id} className="flex gap-2 items-start">
-                <span className="text-xs text-muted-foreground mt-3 w-5">{i + 1}</span>
-                <Input value={card.term} onChange={(e) => { const n = [...editCards]; n[i] = { ...card, term: e.target.value }; setEditCards(n); }} placeholder="Term" className="flex-1" />
-                <Input value={card.definition} onChange={(e) => { const n = [...editCards]; n[i] = { ...card, definition: e.target.value }; setEditCards(n); }} placeholder="Definitie" className="flex-1" />
-                <Button variant="ghost" size="icon" className="shrink-0" onClick={() => setEditCards(editCards.filter((_, idx) => idx !== i))}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
+        <StudySetCardsEditor cards={editCards} onChange={setEditCards} />
+
+        <div className="flex justify-end">
+          <Button onClick={handleSaveEdit} disabled={saving} className="rounded-full gap-2">
+            <Save className="w-4 h-4" /> {saving ? "Opslaan..." : "Opslaan"}
+          </Button>
         </div>
       </div>
     );

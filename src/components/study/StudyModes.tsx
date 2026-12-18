@@ -1,8 +1,9 @@
 // Kaarten / Leren / Oefentoets — logic ported 1:1 from flip-flash-study-club, styled for Grutto.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Shuffle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, RotateCcw, Shuffle, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getFlashcardSummary, getRetryCardIds, type FlashcardResult } from "@/lib/flashcards";
 import type { Flashcard as Card } from "@/types/study";
 
 /* ---------- helpers (from repo store) ---------- */
@@ -71,88 +72,206 @@ function Done({ title, sub, onRestart, onBack }: { title: string; sub: string; o
   );
 }
 
-/* ---------------- Kaarten ---------------- */
-export function Kaarten({ cards, onBack }: { cards: Card[]; onBack: () => void }) {
+/* ---------------- Flashcards ---------------- */
+function FlashcardProgress({ good, repeat, total }: { good: number; repeat: number; total: number }) {
+  const reviewed = good + repeat;
+  return (
+    <div
+      className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-label="Beoordeelde flashcards"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={reviewed}
+      data-testid="flashcard-progress"
+    >
+      <div className="h-full bg-primary transition-all duration-500" style={{ width: `${total ? (good / total) * 100 : 0}%` }} />
+      <div className="h-full bg-[hsl(var(--warning))] transition-all duration-500" style={{ width: `${total ? (repeat / total) * 100 : 0}%` }} />
+    </div>
+  );
+}
+
+function FlashcardSummary({ good, repeat, onRetry, onRestart, onBack }: {
+  good: number;
+  repeat: number;
+  onRetry: () => void;
+  onRestart: () => void;
+  onBack?: () => void;
+}) {
+  return (
+    <div className="animate-rise rounded-3xl border bg-card p-8 text-center shadow-sm">
+      <h2 className="text-2xl font-bold">Ronde afgerond</h2>
+      <div className="mt-5 flex justify-center gap-8">
+        <div><p className="text-3xl font-bold text-primary">{good}</p><p className="text-sm text-muted-foreground">geleerd</p></div>
+        <div><p className="text-3xl font-bold text-[hsl(var(--warning))]">{repeat}</p><p className="text-sm text-muted-foreground">te herhalen</p></div>
+      </div>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {repeat > 0 && (
+          <Button className="rounded-full bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.22)]" onClick={onRetry}>
+            <RotateCcw className="mr-2 h-4 w-4" /> Oefen lastige kaarten opnieuw
+          </Button>
+        )}
+        <Button variant="outline" className="rounded-full" onClick={onRestart}>Alles opnieuw</Button>
+        {onBack && <Button variant="ghost" className="rounded-full" onClick={onBack}>Terug naar set</Button>}
+      </div>
+    </div>
+  );
+}
+
+export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onBack: () => void; compact?: boolean }) {
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [anim, setAnim] = useState<"" | "left" | "right">("");
+  const [glow, setGlow] = useState<FlashcardResult | null>(null);
+  const [results, setResults] = useState<Record<string, FlashcardResult>>({});
   const [full, setFull] = useState(false);
+  const transitionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const deck = order.map((id) => byId.get(id)).filter((c): c is Card => !!c);
   const card = deck[i];
   const done = i >= deck.length;
+  const summary = useMemo(() => getFlashcardSummary(results), [results]);
+
+  const transition = useCallback((nextIndex: number, direction: "left" | "right", tint: FlashcardResult | null = null) => {
+    if (anim) return;
+    if (transitionRef.current) clearTimeout(transitionRef.current);
+    setGlow(tint);
+    setAnim(direction);
+    transitionRef.current = setTimeout(() => {
+      setFlipped(false);
+      setI(Math.max(0, Math.min(deck.length, nextIndex)));
+      setAnim("");
+      setGlow(null);
+    }, 180);
+  }, [anim, deck.length]);
 
   const go = useCallback((delta: number) => {
-    setAnim(delta > 0 ? "left" : "right");
-    setTimeout(() => {
-      setFlipped(false);
-      setI((x) => Math.max(0, Math.min(deck.length, x + delta)));
-      setAnim("");
-    }, 180);
-  }, [deck.length]);
+    transition(i + delta, delta > 0 ? "left" : "right");
+  }, [i, transition]);
+
+  const review = useCallback((result: FlashcardResult) => {
+    if (!card || anim) return;
+    setResults((current) => ({ ...current, [card.id]: result }));
+    transition(i + 1, result === "repeat" ? "left" : "right", result);
+  }, [anim, card, i, transition]);
+
+  const restart = (ids: string[]) => {
+    if (transitionRef.current) clearTimeout(transitionRef.current);
+    setOrder(ids);
+    setResults({});
+    setI(0);
+    setFlipped(false);
+    setAnim("");
+    setGlow(null);
+  };
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.code === "Space") { e.preventDefault(); setFlipped((f) => !f); }
-      if (e.key === "ArrowRight") go(1);
+      const element = e.target as HTMLElement | null;
+      const tag = element?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const control = element?.closest("button");
+      const isCardSurface = control?.hasAttribute("data-flashcard-surface");
+      if (control && !isCardSurface && (e.code === "Space" || e.key === "Enter")) return;
+      if (e.code === "Space" && card) { e.preventDefault(); if (!anim) setFlipped((f) => !f); }
+      if (e.key === "Enter" && card) { e.preventDefault(); review("good"); }
+      if (e.key === "Backspace" && card) { e.preventDefault(); review("repeat"); }
+      if (e.key === "ArrowRight" && card) go(1);
       if (e.key === "ArrowLeft" && i > 0) go(-1);
       if (e.key === "Escape" && full) exitFull();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+  });
 
   useEffect(() => {
     const onChange = () => { if (!document.fullscreenElement) setFull(false); };
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      if (transitionRef.current) clearTimeout(transitionRef.current);
+    };
   }, []);
 
   const enterFull = () => { setFull(true); document.documentElement.requestFullscreen?.().catch(() => {}); };
   function exitFull() { setFull(false); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }
 
   const body = done ? (
-    <Done title="Je hebt alle kaarten bekeken" sub="Goed bezig. Nog een rondje?" onRestart={() => setI(0)} onBack={() => { exitFull(); onBack(); }} />
+    <FlashcardSummary
+      good={summary.good}
+      repeat={summary.repeat}
+      onRetry={() => restart(getRetryCardIds(order, results))}
+      onRestart={() => restart(order)}
+      onBack={compact ? undefined : () => { exitFull(); onBack(); }}
+    />
   ) : (
-    <div>
+    <div className="select-none">
+      <div className="mb-6"><FlashcardProgress good={summary.good} repeat={summary.repeat} total={deck.length} /></div>
       <div className="perspective">
         <button
-          onClick={() => setFlipped((f) => !f)}
-          className={cn("relative block w-full preserve-3d transition-all duration-500", full ? "h-[60vh]" : "h-96",
+          type="button"
+          data-flashcard-surface
+          aria-label="Flashcard omdraaien"
+          onClick={() => { if (!anim) setFlipped((f) => !f); }}
+          className={cn(
+            "relative block w-full select-none preserve-3d outline-none transition-all duration-500 focus:outline-none focus-visible:outline-none focus-visible:ring-0",
+            full ? "h-[60vh]" : compact ? "h-72" : "h-96",
             flipped && "rotate-y-180",
-            anim === "left" && "-translate-x-16 opacity-0", anim === "right" && "translate-x-16 opacity-0")}
+            anim === "left" && "-translate-x-16 opacity-0",
+            anim === "right" && "translate-x-16 opacity-0",
+            glow === "good" && "shadow-[0_18px_50px_hsl(var(--primary)/0.25)]",
+            glow === "repeat" && "shadow-[0_18px_50px_hsl(var(--warning)/0.25)]",
+          )}
           style={{ transformStyle: "preserve-3d" }}
         >
           {[card.term, card.definition].map((text, side) => (
-            <div key={side} className={cn("absolute inset-0 grid place-items-center rounded-3xl border bg-card p-8 shadow-sm backface-hidden", side === 1 && "rotate-y-180")}>
+            <div
+              key={side}
+              className={cn(
+                "absolute inset-0 grid select-none place-items-center rounded-3xl border bg-card p-8 pb-12 shadow-sm backface-hidden",
+                side === 1 && "rotate-y-180",
+                glow === "good" && "border-primary/50 bg-primary/5",
+                glow === "repeat" && "border-[hsl(var(--warning)/0.45)] bg-[hsl(var(--warning)/0.07)]",
+              )}
+            >
               <span className="absolute left-5 top-4 text-xs font-semibold uppercase text-muted-foreground">{side === 0 ? "Term" : "Definitie"}</span>
-              <span className="text-center text-3xl font-semibold md:text-4xl whitespace-pre-wrap">{text}</span>
+              <span className="select-none whitespace-pre-wrap text-center text-3xl font-semibold md:text-4xl">{text}</span>
+              {i === 0 && <span className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground">Spatie om te draaien</span>}
             </div>
           ))}
         </button>
       </div>
-      <div className="mt-5 flex items-center justify-between">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => { setOrder(shuffle(order)); setI(0); setFlipped(false); }}>
+          <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => restart(shuffle(order))} disabled={!!anim}>
             <Shuffle className="w-4 h-4" /> Shuffle
           </Button>
-          {!full && (
+          {!full && !compact && (
             <Button variant="outline" size="sm" className="rounded-full px-2.5" onClick={enterFull} aria-label="Volledig scherm" title="Volledig scherm">
               <Maximize2 className="w-4 h-4" />
             </Button>
           )}
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(-1)} disabled={i === 0}><ArrowLeft className="w-4 h-4" /></Button>
+          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(-1)} disabled={i === 0 || !!anim} aria-label="Vorige kaart"><ArrowLeft className="w-4 h-4" /></Button>
           <span className="font-semibold tabular-nums">{i + 1} / {deck.length}</span>
-          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(1)}><ArrowRight className="w-4 h-4" /></Button>
+          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(1)} disabled={!!anim} aria-label="Volgende kaart"><ArrowRight className="w-4 h-4" /></Button>
         </div>
-        <span className="hidden text-xs text-muted-foreground md:block">Spatie om te draaien · ← →</span>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            className="rounded-full gap-2 bg-[hsl(var(--warning)/0.12)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.2)]"
+            onClick={() => review("repeat")}
+            disabled={!!anim}
+          >
+            <RotateCcw className="w-4 h-4" /> Herhalen
+          </Button>
+          <Button size="sm" className="rounded-full gap-2 bg-primary/10 text-primary hover:bg-primary/20" onClick={() => review("good")} disabled={!!anim}>
+            <ThumbsUp className="w-4 h-4" /> Goed
+          </Button>
+        </div>
       </div>
-      <Progress className="mt-4" value={(i + 1) / deck.length} />
     </div>
   );
 
