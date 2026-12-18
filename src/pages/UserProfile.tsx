@@ -91,7 +91,7 @@ export default function UserProfile() {
           ]);
 
           setIsFollowing(!!followResult.data);
-          setHasPendingRequest(data.is_private && requestResult.data?.status === "pending");
+          setHasPendingRequest(requestResult.data?.status === "pending");
           mayViewPublications = !data.is_private || (!!followResult.data && !!reciprocalResult.data);
         } else {
           setIsFollowing(false);
