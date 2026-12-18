@@ -345,36 +345,3 @@
     animation: none !important;
   }
 }
-
-/* Apple-inspired squircle corners throughout fullscreen Pomodoro.
-   The modest radii keep controls crisp; corner-shape upgrades them to
-   continuous squircle corners where the browser supports it. */
-body:has(.pomodoro-winter-scene) :where([class*="rounded-3xl"]) {
-  border-radius: 16px !important;
-  corner-shape: squircle;
-}
-body:has(.pomodoro-winter-scene) :where([class*="rounded-2xl"]) {
-  border-radius: 14px !important;
-  corner-shape: squircle;
-}
-body:has(.pomodoro-winter-scene) :where([class*="rounded-xl"]) {
-  border-radius: 12px !important;
-  corner-shape: squircle;
-}
-body:has(.pomodoro-winter-scene) :where([class*="rounded-lg"]) {
-  border-radius: 10px !important;
-  corner-shape: squircle;
-}
-body:has(.pomodoro-winter-scene) :where([class*="rounded-md"]) {
-  border-radius: 8px !important;
-  corner-shape: squircle;
-}
-body:has(.pomodoro-winter-scene) :where([class*="rounded-sm"]) {
-  border-radius: 6px !important;
-  corner-shape: squircle;
-}
-/* Pills and circular utility buttons become compact squircle controls. */
-body:has(.pomodoro-winter-scene) :where([class*="rounded-full"]) {
-  border-radius: 12px !important;
-  corner-shape: squircle;
-}
