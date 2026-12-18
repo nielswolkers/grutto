@@ -666,7 +666,7 @@ export default function Studie() {
     if (error) {
       console.error("Failed to resume session:", error);
       toast.error("Kon studiesessie niet hervatten");
-      return;
+      return false;
     }
     toast.success("Studiesessie hervat");
     return true;
