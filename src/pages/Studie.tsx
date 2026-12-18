@@ -22,6 +22,7 @@ import { MemberStatsGrid } from "@/components/studie/MemberStatsGrid";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedGroups } from "@/hooks/useVerifiedStatus";
 import { fireConfetti } from "@/components/ConfettiOverlay";
+import PomodoroTimer from "@/components/studie/PomodoroTimer";
 import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
 
 interface StudyGroup {
@@ -1865,6 +1866,11 @@ export default function Studie() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Pomodoro focus timer */}
+      <div className="mt-8">
+        <PomodoroTimer />
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
