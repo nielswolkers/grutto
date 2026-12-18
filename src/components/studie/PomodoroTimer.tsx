@@ -399,15 +399,14 @@ export default function PomodoroTimer() {
                   strokeWidth="7.5"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
+                  className={phaseColor + " transition-colors duration-500"}
                   initial={false}
                   animate={{
                     strokeDashoffset: circumference * (1 - progress),
-                    stroke: timer.phase === "focus" ? "hsl(var(--primary))" : "hsl(38 92% 50%)",
                     opacity: timer.isRunning ? 1 : 0.9,
                   }}
                   transition={{
                     strokeDashoffset: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
-                    stroke: { duration: 0.55, ease: "easeInOut" },
                     opacity: { duration: 0.35, ease: "easeOut" },
                   }}
                 />
@@ -479,8 +478,7 @@ export default function PomodoroTimer() {
                 <SkipForward className="ml-2 h-4 w-4" />
               </Button>
             </div>
-
-
+            </motion.div>
           </CardContent>
         </Card>
 
