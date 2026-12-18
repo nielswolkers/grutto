@@ -12,6 +12,7 @@ import { NotificationBadge } from './NotificationBadge';
 import { useGruttoPlus } from '@/contexts/GruttoPlusContext';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { useUnreadStudyGroupPosts } from '@/hooks/useUnreadStudyGroupPosts';
 
 const EXPANDED_WIDTH = 256;
 const COLLAPSED_WIDTH = 72;
@@ -63,12 +64,14 @@ function SidebarReorderItem({
   textOpacity,
   isDraggingSidebar,
   canReorder,
+  hasUnreadGroupPosts,
   onDragEnd,
 }: {
   item: SidebarMenuItem;
   textOpacity: number;
   isDraggingSidebar: boolean;
   canReorder: boolean;
+  hasUnreadGroupPosts: boolean;
   onDragEnd: () => void;
 }) {
   const controls = useDragControls();
@@ -122,7 +125,15 @@ function SidebarReorderItem({
         className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 pr-7 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
         activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
       >
-        <Icon className="h-5 w-5 flex-shrink-0" />
+        <span className="relative flex-shrink-0">
+          <Icon className="h-5 w-5" />
+          {item.id === 'study' && hasUnreadGroupPosts && (
+            <span
+              className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-sidebar"
+              style={{ opacity: 1 - textOpacity }}
+            />
+          )}
+        </span>
         <span
           className="whitespace-nowrap overflow-hidden"
           style={{
@@ -131,6 +142,9 @@ function SidebarReorderItem({
           }}
         >
           {item.label}
+          {item.id === 'study' && hasUnreadGroupPosts && (
+            <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-500 align-middle" />
+          )}
         </span>
       </NavLink>
 
@@ -163,6 +177,7 @@ export function Sidebar() {
   const { isCollapsed, setIsCollapsed } = useSidebarState();
   const { enabled: plusEnabled } = useGruttoPlus();
   const { user, loading: authLoading } = useAuth();
+  const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
   const [isDragging, setIsDragging] = useState(false);
   const [currentWidth, setCurrentWidth] = useState(isCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH);
   const [itemOrder, setItemOrder] = useState<string[]>(DEFAULT_ITEM_ORDER);
@@ -416,6 +431,7 @@ export function Sidebar() {
                 textOpacity={textOpacity}
                 isDraggingSidebar={isDragging}
                 canReorder={orderLoaded && !isCollapsed}
+                hasUnreadGroupPosts={item.id === 'study' && unreadGroupIds.size > 0}
                 onDragEnd={persistCurrentOrder}
               />
             ))}
