@@ -575,17 +575,25 @@ export default function Studie() {
     return created.id;
   };
 
-  const startStudySession = async (courseName: string) => {
-    if (!user) return;
+  const startStudySession = async (courseName: string): Promise<boolean> => {
+    if (!user) return false;
 
     setStartingSubject(courseName);
     try {
-      // Defensive: clean any lingering active session for this user before starting a new one
-      await supabase
+      // Never replace an active session: both timer modes share this one Study session.
+      const { data: activeSession, error: activeSessionError } = await supabase
         .from("study_sessions")
-        .update({ is_active: false, ended_at: new Date().toISOString() })
+        .select("id")
         .eq("user_id", user.id)
-        .eq("is_active", true);
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (activeSessionError) throw activeSessionError;
+      if (activeSession) {
+        await checkActiveSession();
+        toast.error("Er is al een actieve studiesessie. Beëindig die eerst.");
+        return false;
+      }
 
       const subjectId = await ensureSubject(courseName);
 
@@ -616,41 +624,46 @@ export default function Studie() {
       setPausedElapsedTime(0);
       setSubjectDialogOpen(false);
       toast.success(`Studiesessie gestart: ${courseName}`);
+      return true;
     } catch (error: any) {
       console.error("Failed to start session:", error);
       toast.error(error?.message || "Kon studiesessie niet starten");
+      return false;
     } finally {
       setStartingSubject(null);
     }
   };
 
 
-  const pauseStudySession = async () => {
-    if (!isStudying || isPaused || !currentSessionId) return;
+  const pauseStudySession = async (): Promise<boolean> => {
+    if (!isStudying || isPaused || !currentSessionId) return false;
 
-    setPausedElapsedTime(elapsedTime);
-    setIsPaused(true);
+    const finalElapsedSeconds = studyStartTime
+      ? Math.max(elapsedTime, Math.floor((Date.now() - studyStartTime.getTime()) / 1000))
+      : elapsedTime;
 
     const { error } = await supabase
       .from("study_sessions")
-      .update({ is_paused: true, elapsed_seconds: elapsedTime })
+      .update({ is_paused: true, elapsed_seconds: finalElapsedSeconds })
       .eq("id", currentSessionId);
 
     if (error) {
       console.error("Failed to pause session:", error);
       toast.error("Kon studiesessie niet pauzeren");
-      return;
+      return false;
     }
+
+    setPausedElapsedTime(finalElapsedSeconds);
+    setElapsedTime(finalElapsedSeconds);
+    setIsPaused(true);
     toast.success("Studiesessie gepauzeerd");
+    return true;
   };
 
-  const resumeStudySession = async () => {
-    if (!isPaused || !currentSessionId) return;
+  const resumeStudySession = async (): Promise<boolean> => {
+    if (!isPaused || !currentSessionId) return false;
 
     const resumedAt = new Date();
-    setStudyStartTime(new Date(resumedAt.getTime() - pausedElapsedTime * 1000));
-    setIsPaused(false);
-
     const { error } = await supabase
       .from("study_sessions")
       .update({
@@ -663,25 +676,38 @@ export default function Studie() {
     if (error) {
       console.error("Failed to resume session:", error);
       toast.error("Kon studiesessie niet hervatten");
-      return;
+      return false;
     }
+
+    setStudyStartTime(new Date(resumedAt.getTime() - pausedElapsedTime * 1000));
+    setIsPaused(false);
     toast.success("Studiesessie hervat");
+    return true;
   };
 
-  const stopStudySession = async () => {
-    if (!user || !currentSessionId) return;
+  const stopStudySession = async (showSuccessToast = true): Promise<boolean> => {
+    if (!user || !currentSessionId) return true;
 
     try {
-      const durationMinutes = Math.floor(elapsedTime / 60);
+      const finalElapsedSeconds = isPaused
+        ? pausedElapsedTime
+        : studyStartTime
+          ? Math.max(elapsedTime, Math.floor((Date.now() - studyStartTime.getTime()) / 1000))
+          : elapsedTime;
+      const durationMinutes = Math.floor(finalElapsedSeconds / 60);
 
-      await supabase
+      const { error } = await supabase
         .from("study_sessions")
         .update({
           is_active: false,
+          is_paused: false,
           ended_at: new Date().toISOString(),
+          elapsed_seconds: finalElapsedSeconds,
           duration_minutes: durationMinutes,
         })
         .eq("id", currentSessionId);
+
+      if (error) throw error;
 
       setIsStudying(false);
       setIsPaused(false);
@@ -690,15 +716,41 @@ export default function Studie() {
       setCurrentSubjectName(null);
       setElapsedTime(0);
       setPausedElapsedTime(0);
-      
-      // Update today's study time immediately after stopping
-      setMyTodayStudyMinutes(prev => prev + durationMinutes);
-      
-      toast.success(`Studiesessie beëindigd (${formatTime(elapsedTime)})`);
+
+      // Update today's total immediately; Pomodoro focus blocks use this same counter.
+      setMyTodayStudyMinutes((previous) => previous + durationMinutes);
+
+      if (showSuccessToast) {
+        toast.success(`Studiesessie beëindigd (${formatTime(finalElapsedSeconds)})`);
+      }
+      return true;
     } catch (error) {
       console.error("Failed to stop session:", error);
       toast.error("Kon studiesessie niet stoppen");
+      return false;
     }
+  };
+
+  const startPomodoroStudySession = async (): Promise<boolean> => {
+    if (isStudying) {
+      if (currentSubjectName !== "Pomodoro") {
+        toast.error("Beëindig eerst de gewone studietimer voordat je Pomodoro start.");
+        return false;
+      }
+      return isPaused ? resumeStudySession() : true;
+    }
+
+    return startStudySession("Pomodoro");
+  };
+
+  const pausePomodoroStudySession = async (): Promise<boolean> => {
+    if (!isStudying || currentSubjectName !== "Pomodoro" || isPaused) return true;
+    return pauseStudySession();
+  };
+
+  const stopPomodoroStudySession = async (): Promise<boolean> => {
+    if (!isStudying || currentSubjectName !== "Pomodoro") return true;
+    return stopStudySession(false);
   };
 
   const formatTime = (seconds: number) => {
@@ -1814,22 +1866,24 @@ export default function Studie() {
             <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
               {isStudying ? (
                 <div className="flex items-center gap-2">
+                  {currentSubjectName !== "Pomodoro" && (
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      onClick={isPaused ? resumeStudySession : pauseStudySession}
+                      className="h-12 rounded-xl px-5"
+                    >
+                      {isPaused ? (
+                        <Play className="mr-2 h-4 w-4" />
+                      ) : (
+                        <Pause className="mr-2 h-4 w-4" />
+                      )}
+                      {isPaused ? "Hervatten" : "Pauzeren"}
+                    </Button>
+                  )}
                   <Button
                     size="lg"
-                    variant="outline"
-                    onClick={isPaused ? resumeStudySession : pauseStudySession}
-                    className="h-12 rounded-xl px-5"
-                  >
-                    {isPaused ? (
-                      <Play className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Pause className="mr-2 h-4 w-4" />
-                    )}
-                    {isPaused ? "Hervatten" : "Pauzeren"}
-                  </Button>
-                  <Button
-                    size="lg"
-                    onClick={stopStudySession}
+                    onClick={() => void stopStudySession()}
                     className="h-12 rounded-xl bg-destructive px-5 hover:bg-destructive/90"
                   >
                     <Square className="mr-2 h-4 w-4" />
@@ -1896,7 +1950,14 @@ export default function Studie() {
             }}
             className="mt-8 overflow-hidden"
           >
-            <PomodoroTimer />
+            <PomodoroTimer
+              studySessionActive={isStudying}
+              studySessionPaused={isPaused}
+              studySessionIsPomodoro={currentSubjectName === "Pomodoro"}
+              onFocusStart={startPomodoroStudySession}
+              onFocusPause={pausePomodoroStudySession}
+              onFocusStop={stopPomodoroStudySession}
+            />
           </motion.div>
         )}
       </AnimatePresence>
