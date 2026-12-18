@@ -574,7 +574,7 @@ const Agenda = () => {
               status: 'pending',
             }));
             const { error: invitationError } = await supabase.from("event_invitations").insert(invitations);
-          if (invitationError) throw invitationError;
+            if (invitationError) throw invitationError;
 
             // Send notifications
             const notifications = meetingInvitees.map(inviteeId => ({
@@ -584,7 +584,7 @@ const Agenda = () => {
               message: `Je bent uitgenodigd voor "${meetingTitle.trim()}"`,
             }));
             const { error: notificationError } = await supabase.from("notifications").insert(notifications);
-          if (notificationError) throw notificationError;
+            if (notificationError) throw notificationError;
           }
         }
       }
