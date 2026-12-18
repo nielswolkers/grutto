@@ -210,7 +210,6 @@ export default function Studie() {
   const [pausedElapsedTime, setPausedElapsedTime] = useState(0);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  const [activeSessions, setActiveSessions] = useState<Map<string, StudySession>>(new Map());
   const [liveStudyingUsers, setLiveStudyingUsers] = useState<Set<string>>(new Set());
   const [todayStudyTimes, setTodayStudyTimes] = useState<Map<string, number>>(new Map());
   const [myTodayStudyMinutes, setMyTodayStudyMinutes] = useState(0);
@@ -412,36 +411,11 @@ export default function Studie() {
     });
 
     if (groupMemberIds.size === 0) {
-      setActiveSessions(new Map());
       setTodayStudyTimes(new Map());
       return;
     }
 
     const memberIdsArray = Array.from(groupMemberIds);
-
-    const { data: activeSess } = await supabase
-      .from("study_sessions")
-      .select("id, user_id, started_at, is_active, is_paused, duration_minutes")
-      .in("user_id", memberIdsArray)
-      .eq("is_active", true)
-      .order("started_at", { ascending: false });
-
-    // A paused session remains is_active in the database, but does not mean the user is studying.
-    // Use only each member's newest active session so an older running row cannot override a newer pause.
-    const latestSessions = new Map<string, StudySession>();
-    activeSess?.forEach(session => {
-      if (!latestSessions.has(session.user_id)) {
-        latestSessions.set(session.user_id, session);
-      }
-    });
-
-    const sessionsMap = new Map<string, StudySession>();
-    latestSessions.forEach((session, userId) => {
-      if (session.is_paused !== true) {
-        sessionsMap.set(userId, session);
-      }
-    });
-    setActiveSessions(sessionsMap);
 
     const today = new Date();
     const dayStart = startOfDay(today).toISOString();
