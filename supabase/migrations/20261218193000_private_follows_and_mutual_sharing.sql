@@ -23,6 +23,9 @@ INSERT INTO public.follow_requests (requester_id, target_id, status, created_at)
 SELECT f.follower_id, f.following_id, 'pending', now()
 FROM public.follows f
 JOIN public.profiles target_profile ON target_profile.user_id = f.following_id
+-- Ignore legacy follow rows whose user accounts were deleted from auth.users.
+JOIN auth.users requester_account ON requester_account.id = f.follower_id
+JOIN auth.users target_account ON target_account.id = f.following_id
 WHERE target_profile.is_private = true
   AND NOT EXISTS (
     SELECT 1 FROM public.follows reciprocal
