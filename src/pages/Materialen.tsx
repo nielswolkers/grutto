@@ -346,9 +346,9 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div className="ml-6">
           {/* Vakken selector bar + Voeg toe button */}
-          <div className="mt-6 mb-6 flex min-w-0 w-full items-center gap-3">
+          <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
             <div
-              className="flex min-w-0 max-w-[85%] flex-1 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="flex h-10 w-[85%] min-w-0 max-w-[min(85%,calc(100%-176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               data-testid="studieset-subject-selector"
             >
               {subjects.map((subject) => {
@@ -375,7 +375,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               )}
             </div>
 
-            <div className="ml-auto flex flex-shrink-0 items-center gap-2">
+            <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button className="rounded-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-5">
@@ -412,7 +412,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           </div>
 
           {/* Sorting + label */}
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex w-full items-center justify-between mb-4">
             <h2 className="text-[0.8rem] font-semibold text-muted-foreground">
               {selectedSubjectId ? "Studiesets" : "Alle Studiesets"}
             </h2>
