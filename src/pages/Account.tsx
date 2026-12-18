@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles } from "lucide-react";
+import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useGruttoPlus } from "@/contexts/GruttoPlusContext";
 import { getStoredAccessToken, logout as spotifyLogout, refreshAccessToken, redirectToSpotifyAuth } from "@/auth/spotifyAuth";
@@ -27,6 +27,7 @@ interface ProfileData {
   bio: string | null;
   banner_url: string | null;
   study_goal_minutes: number;
+  is_private: boolean;
 }
 
 const Account = () => {
@@ -66,7 +67,7 @@ const Account = () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('full_name, username, display_name, avatar_url, bio, banner_url, study_goal_minutes')
+        .select('full_name, username, display_name, avatar_url, bio, banner_url, study_goal_minutes, is_private')
         .eq('user_id', user.id)
         .single();
       if (error) throw error;
@@ -281,6 +282,20 @@ const Account = () => {
       toast.error("Kon studiedoel niet opslaan");
     } finally {
       setSavingGoal(false);
+    }
+  };
+
+  const handlePrivacyChange = async (value: boolean) => {
+    if (!user || !profile) return;
+    const previous = profile.is_private;
+    setProfile(current => current ? { ...current, is_private: value } : current);
+    try {
+      const { error } = await supabase.from("profiles").update({ is_private: value }).eq("user_id", user.id);
+      if (error) throw error;
+      toast.success(value ? "Je account is nu privé" : "Je account is nu openbaar");
+    } catch (error) {
+      setProfile(current => current ? { ...current, is_private: previous } : current);
+      toast.error("Kon privacy-instelling niet opslaan");
     }
   };
 
@@ -510,6 +525,18 @@ const Account = () => {
           <CardTitle className="text-xl font-semibold">Voorkeuren</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="flex items-center gap-3 rounded-xl border border-border p-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+              <Lock className="h-5 w-5 text-primary" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Privéaccount</p>
+              <p className="text-sm text-muted-foreground">
+                Volgverzoeken moeten worden geaccepteerd. Rechtstreeks delen kan alleen met wederzijdse volgers.
+              </p>
+            </div>
+            <Switch checked={profile?.is_private ?? true} onCheckedChange={handlePrivacyChange} />
+          </div>
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
