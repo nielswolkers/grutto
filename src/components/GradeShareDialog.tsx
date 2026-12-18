@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { GradeRow } from "@/lib/magister";
+import type { GradeRow } from "@/lib/magister";
 import { toast } from "sonner";
 
 interface Props {
