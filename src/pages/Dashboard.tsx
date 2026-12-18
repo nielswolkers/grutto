@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { getStoredAccessToken } from '@/auth/spotifyAuth';
 import { MusicRecommendations } from '@/components/MusicRecommendations';
@@ -11,6 +11,7 @@ import { nl } from 'date-fns/locale';
 import { BookOpen, FileText, GraduationCap } from 'lucide-react';
 import { selectUpcomingTests } from '@/lib/upcomingTests';
 import { loadImportedCalendarTests } from '@/lib/importedCalendars';
+import { loadYears } from '@/lib/magister';
 
 type TimeFilter = 'dag' | 'week' | 'maand';
 
@@ -33,6 +34,15 @@ interface UpcomingTest {
   color: string;
 }
 
+interface RecentGrade {
+  id: string;
+  course: string;
+  title: string;
+  grade: string;
+  weight: string;
+  date?: string;
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -45,7 +55,53 @@ export default function Dashboard() {
   const [todayStudyMinutes, setTodayStudyMinutes] = useState(0);
   const [upcomingTests, setUpcomingTests] = useState<UpcomingTest[]>([]);
   const [loadingTests, setLoadingTests] = useState(true);
+  const [recentGrades, setRecentGrades] = useState<RecentGrade[]>([]);
+  const [loadingGrades, setLoadingGrades] = useState(true);
   const [sessionStatus, setSessionStatus] = useState<'none' | 'running' | 'paused'>('none');
+
+  const loadRecentGrades = useCallback(async () => {
+    setLoadingGrades(true);
+    try {
+      const years = await loadYears();
+      const grades: RecentGrade[] = years.flatMap((year) =>
+        (year.grades ?? []).map((grade, index) => ({
+          id: `${year.id}-${grade.column_id ?? `${grade.course}-${grade.title}-${index}`}`,
+          course: grade.course || 'Overig',
+          title: grade.title || 'Cijfer',
+          grade: grade.grade,
+          weight: grade.weight,
+          date: grade.date,
+        }))
+      ).filter((grade) => grade.grade?.trim());
+
+      const timestamp = (date?: string) => {
+        if (!date) return 0;
+        const parsed = Date.parse(date);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      };
+
+      grades.sort((a, b) => timestamp(b.date) - timestamp(a.date));
+      setRecentGrades(grades.slice(0, 3));
+    } catch (error) {
+      console.error('Kon recente cijfers niet laden:', error);
+      setRecentGrades([]);
+    } finally {
+      setLoadingGrades(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setRecentGrades([]);
+      setLoadingGrades(false);
+      return;
+    }
+
+    void loadRecentGrades();
+    const handleMagisterUpdated = () => void loadRecentGrades();
+    window.addEventListener('magister-updated', handleMagisterUpdated);
+    return () => window.removeEventListener('magister-updated', handleMagisterUpdated);
+  }, [user, loadRecentGrades]);
 
   useEffect(() => {
     if (!user) return;
@@ -212,7 +268,38 @@ export default function Dashboard() {
               )}
             </CardContent>
           </Card>
-          <Card><CardContent className="p-6"><h3 className="text-lg font-semibold text-foreground mb-4">Je laatste cijfers</h3><p className="text-sm text-muted-foreground">Nog geen cijfers toegevoegd</p></CardContent></Card>
+          <Card>
+            <CardContent className="p-6">
+              <h3 className="text-lg font-semibold text-foreground mb-4">Je laatste cijfers</h3>
+              {loadingGrades ? (
+                <p className="text-sm text-muted-foreground">Cijfers laden…</p>
+              ) : recentGrades.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nog geen cijfers beschikbaar. Synchroniseer Magister om je cijfers te laden.</p>
+              ) : (
+                <div className="space-y-3">
+                  {recentGrades.map((grade) => (
+                    <div key={grade.id} className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold tabular-nums text-primary">
+                        {grade.grade}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">{grade.course}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {grade.title}
+                          {grade.date && !Number.isNaN(Date.parse(grade.date))
+                            ? ` · ${format(new Date(grade.date), "d MMM", { locale: nl })}`
+                            : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        Weging {grade.weight || '—'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         <Card>

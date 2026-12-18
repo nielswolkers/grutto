@@ -60,6 +60,7 @@ interface StudySession {
   user_id: string;
   started_at: string;
   is_active: boolean;
+  is_paused?: boolean | null;
   duration_minutes?: number;
 }
 
@@ -161,6 +162,8 @@ export default function Studie() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const groupsRef = useRef<StudyGroup[]>([]);
+  groupsRef.current = groups;
   const [loading, setLoading] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -363,7 +366,7 @@ export default function Studie() {
     if (!user) return;
 
     const groupMemberIds = new Set<string>();
-    groups.forEach(group => {
+    groupsRef.current.forEach(group => {
       groupMemberIds.add(group.owner_id);
       group.members?.forEach(member => {
         if (member.status === 'accepted') {
@@ -372,19 +375,35 @@ export default function Studie() {
       });
     });
 
-    if (groupMemberIds.size === 0) return;
+    if (groupMemberIds.size === 0) {
+      setActiveSessions(new Map());
+      setTodayStudyTimes(new Map());
+      return;
+    }
 
     const memberIdsArray = Array.from(groupMemberIds);
 
     const { data: activeSess } = await supabase
       .from("study_sessions")
-      .select("*")
+      .select("id, user_id, started_at, is_active, is_paused, duration_minutes")
       .in("user_id", memberIdsArray)
-      .eq("is_active", true);
+      .eq("is_active", true)
+      .order("started_at", { ascending: false });
+
+    // A paused session remains is_active in the database, but does not mean the user is studying.
+    // Use only each member's newest active session so an older running row cannot override a newer pause.
+    const latestSessions = new Map<string, StudySession>();
+    activeSess?.forEach(session => {
+      if (!latestSessions.has(session.user_id)) {
+        latestSessions.set(session.user_id, session);
+      }
+    });
 
     const sessionsMap = new Map<string, StudySession>();
-    activeSess?.forEach(session => {
-      sessionsMap.set(session.user_id, session);
+    latestSessions.forEach((session, userId) => {
+      if (session.is_paused !== true) {
+        sessionsMap.set(userId, session);
+      }
     });
     setActiveSessions(sessionsMap);
 
