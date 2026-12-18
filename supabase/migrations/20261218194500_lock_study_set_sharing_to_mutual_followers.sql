@@ -92,26 +92,3 @@ CREATE POLICY "study_cards_require_access_to_parent_set"
       WHERE s.id = study_cards.set_id
     )
   );
-
--- Preserve old shared URLs where the original sender and recipient still
--- mutually follow each other.
-INSERT INTO public.study_set_shares (set_id, shared_by_user_id, shared_with_user_id)
-SELECT DISTINCT s.id, n.sender_id, n.recipient_id
-FROM public.notifications n
-JOIN public.study_sets s
-  ON position('/studieset/' || s.id::text in n.message) > 0
--- Ignore legacy notifications whose sender or recipient account was deleted.
-JOIN auth.users sender_account ON sender_account.id = n.sender_id
-JOIN auth.users recipient_account ON recipient_account.id = n.recipient_id
-WHERE n.type = 'studyset_share'
-  AND EXISTS (
-    SELECT 1 FROM public.follows f1
-    WHERE f1.follower_id = n.sender_id
-      AND f1.following_id = n.recipient_id
-  )
-  AND EXISTS (
-    SELECT 1 FROM public.follows f2
-    WHERE f2.follower_id = n.recipient_id
-      AND f2.following_id = n.sender_id
-  )
-ON CONFLICT (set_id, shared_by_user_id, shared_with_user_id) DO NOTHING;
