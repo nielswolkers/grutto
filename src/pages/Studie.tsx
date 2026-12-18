@@ -576,8 +576,8 @@ export default function Studie() {
     return created.id;
   };
 
-  const startStudySession = async (courseName: string): Promise<boolean> => {
-    if (!user) return false;
+  const startStudySession = async (courseName: string): Promise<number | null> => {
+    if (!user) return null;
 
     setStartingSubject(courseName);
     try {
@@ -610,18 +610,19 @@ export default function Studie() {
 
       setIsStudying(true);
       setIsPaused(false);
-      setStudyStartTime(new Date(data.started_at));
+      const sharedStartAt = new Date(data.started_at).getTime();
+      setStudyStartTime(new Date(sharedStartAt));
       setCurrentSessionId(data.id);
       setCurrentSubjectName(courseName);
       setElapsedTime(0);
       setPausedElapsedTime(0);
       setSubjectDialogOpen(false);
       toast.success(`Studiesessie gestart: ${courseName}`);
-      return true;
+      return sharedStartAt;
     } catch (error: any) {
       console.error("Failed to start session:", error);
       toast.error(error?.message || "Kon studiesessie niet starten");
-      return false;
+      return null;
     } finally {
       setStartingSubject(null);
     }
@@ -631,12 +632,17 @@ export default function Studie() {
   const pauseStudySession = async () => {
     if (!isStudying || isPaused || !currentSessionId) return;
 
-    setPausedElapsedTime(elapsedTime);
+    const pausedAt = Date.now();
+    const exactElapsedTime = studyStartTime
+      ? Math.max(0, Math.floor((pausedAt - studyStartTime.getTime()) / 1000))
+      : elapsedTime;
+    setElapsedTime(exactElapsedTime);
+    setPausedElapsedTime(exactElapsedTime);
     setIsPaused(true);
 
     const { error } = await supabase
       .from("study_sessions")
-      .update({ is_paused: true, elapsed_seconds: elapsedTime })
+      .update({ is_paused: true, elapsed_seconds: exactElapsedTime })
       .eq("id", currentSessionId);
 
     if (error) {
@@ -647,13 +653,10 @@ export default function Studie() {
     toast.success("Studiesessie gepauzeerd");
   };
 
-  const resumeStudySession = async (): Promise<boolean> => {
-    if (!isPaused || !currentSessionId) return false;
+  const resumeStudySession = async (): Promise<number | null> => {
+    if (!isPaused || !currentSessionId) return null;
 
     const resumedAt = new Date();
-    setStudyStartTime(new Date(resumedAt.getTime() - pausedElapsedTime * 1000));
-    setIsPaused(false);
-
     const { error } = await supabase
       .from("study_sessions")
       .update({
@@ -666,10 +669,14 @@ export default function Studie() {
     if (error) {
       console.error("Failed to resume session:", error);
       toast.error("Kon studiesessie niet hervatten");
-      return false;
+      return null;
     }
+
+    // Resume both timers from the exact same moment.
+    setStudyStartTime(new Date(resumedAt.getTime() - pausedElapsedTime * 1000));
+    setIsPaused(false);
     toast.success("Studiesessie hervat");
-    return true;
+    return resumedAt.getTime();
   };
 
   const stopStudySession = async () => {
@@ -705,26 +712,27 @@ export default function Studie() {
     }
   };
 
-  const startPomodoroStudySession = async (): Promise<boolean> => {
+  const startPomodoroStudySession = async (): Promise<number | null> => {
     if (isStudying && !isPaused && !isPomodoroRunning) {
       toast.error("De gewone studietimer is al actief. Pauzeer of stop die eerst.");
-      return false;
+      return null;
     }
 
     if (isPaused) {
-      const resumed = await resumeStudySession();
-      if (resumed) setIsPomodoroRunning(true);
-      return resumed;
+      const resumedAt = await resumeStudySession();
+      if (resumedAt !== null) setIsPomodoroRunning(true);
+      return resumedAt;
     }
 
     if (!isStudying) {
-      const started = await startStudySession("Pomodoro");
-      if (started) setIsPomodoroRunning(true);
-      return started;
+      const startedAt = await startStudySession("Pomodoro");
+      if (startedAt !== null) setIsPomodoroRunning(true);
+      return startedAt;
     }
 
+    const sharedStartAt = Date.now();
     setIsPomodoroRunning(true);
-    return true;
+    return sharedStartAt;
   };
 
   const pausePomodoroStudySession = async () => {
@@ -1927,7 +1935,7 @@ export default function Studie() {
               opacity: { duration: 0.3, ease: "easeOut" },
               y: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
             }}
-            className="mt-8 overflow-hidden"
+            className="mt-8 mb-16 overflow-hidden"
           >
             <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} />
           </motion.div>

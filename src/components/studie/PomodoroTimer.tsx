@@ -135,14 +135,8 @@ const PHASE_LABELS: Record<Phase, string> = {
   longBreak: "Pauze",
 };
 
-const PHASE_DESCRIPTIONS: Record<Phase, string> = {
-  focus: "Eén taak. Volledige aandacht.",
-  shortBreak: "Even loskomen en opladen.",
-  longBreak: "Goed gewerkt. Neem wat meer rust.",
-};
-
 interface PomodoroTimerProps {
-  onFocusStart: () => Promise<boolean>;
+  onFocusStart: () => Promise<number | null>;
   onFocusPause: () => Promise<void>;
 }
 
@@ -279,12 +273,16 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
     }
 
     if (timer.remainingSeconds <= 0) return;
-    if (timer.phase === "focus" && !(await onFocusStart())) return;
+    const focusStartedAt =
+      timer.phase === "focus" ? await onFocusStart() : Date.now();
+    if (focusStartedAt === null) return;
+
     completedDeadlineRef.current = null;
     setTimer((current) => ({
       ...current,
       isRunning: true,
-      endAt: Date.now() + current.remainingSeconds * 1000,
+      // Use the same timestamp as the combined Study timer to prevent drift.
+      endAt: focusStartedAt + current.remainingSeconds * 1000,
     }));
   };
 
@@ -342,7 +340,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
     <div className="mx-auto max-w-6xl space-y-7">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-3 sm:px-6">
+          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2 sm:px-5">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
               {(["focus", "shortBreak"] as Phase[]).map((phase) => {
@@ -364,124 +362,129 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
             </div>
           </div>
 
-          <CardContent className="px-4 py-3 sm:px-6 sm:py-3">
-            <motion.div layout transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }} className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-8">
-              <div className="flex shrink-0 flex-col items-center">
-                <div className="relative flex h-52 w-52 items-center justify-center" role="timer" aria-label={timeLabel}>
-              <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
-                <circle
-                  cx="120"
-                  cy="120"
-                  r="112"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="10"
-                  className="text-muted"
-                />
-                <motion.circle
-                  cx="120"
-                  cy="120"
-                  r="112"
-                  fill="none"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  className={phaseColor + " transition-colors duration-500"}
-                  initial={false}
-                  animate={{
-                    strokeDashoffset: circumference * (1 - progress),
-                    opacity: timer.isRunning ? 1 : 0.9,
-                  }}
-                  transition={{
-                    strokeDashoffset: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
-                    opacity: { duration: 0.35, ease: "easeOut" },
-                  }}
-                />
-              </svg>
-              <div className="relative flex flex-col items-center">
-                <span className="text-[42px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[50px]">
-                  {timeLabel}
-                </span>
-                <span className="mt-3 grid min-h-4 place-items-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span
-                      key={timer.isRunning ? "running" : "paused"}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="col-start-1 row-start-1"
-                    >
-                      {timer.isRunning ? "Bezig" : "Gepauzeerd"}
-                    </motion.span>
-                  </AnimatePresence>
-                </span>
+          <CardContent className="px-3 py-2 sm:px-5 sm:py-2">
+            <motion.div
+              layout
+              transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
+              className="grid w-full grid-cols-[10rem_minmax(0,1fr)] items-center justify-start gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-5"
+            >
+              <div className="flex shrink-0 items-center justify-start">
+                <div
+                  className="relative flex h-40 w-40 items-center justify-center sm:h-44 sm:w-44"
+                  role="timer"
+                  aria-label={timeLabel}
+                >
+                  <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r="112"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="13"
+                      className="text-muted"
+                    />
+                    <motion.circle
+                      cx="120"
+                      cy="120"
+                      r="112"
+                      fill="none"
+                      strokeWidth="15.6"
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      className={phaseColor + " transition-colors duration-500"}
+                      initial={false}
+                      animate={{
+                        strokeDashoffset: circumference * (1 - progress),
+                        opacity: timer.isRunning ? 1 : 0.9,
+                      }}
+                      transition={{
+                        strokeDashoffset: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
+                        opacity: { duration: 0.35, ease: "easeOut" },
+                      }}
+                    />
+                  </svg>
+
+                  <div className="relative flex flex-col items-center justify-center gap-1">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={timer.phase}
+                        initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                        exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        className={"flex items-center justify-center gap-2 text-sm font-semibold " + phaseTextColor}
+                      >
+                        {phaseIcon}
+                        {PHASE_LABELS[timer.phase]}
+                      </motion.div>
+                    </AnimatePresence>
+
+                    <span className="text-[36px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[44px]">
+                      {timeLabel}
+                    </span>
+                    <span className="grid min-h-4 place-items-center text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={timer.isRunning ? "running" : "paused"}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.2, ease: "easeOut" }}
+                          className="col-start-1 row-start-1"
+                        >
+                          {timer.isRunning ? "Bezig" : "Gepauzeerd"}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
 
-              </div>
-
-              <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-48 sm:items-stretch sm:gap-4">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={timer.phase}
-                    initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
-                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                    className={"flex min-h-[58px] flex-col items-center text-center sm:items-start sm:text-left " + phaseTextColor}
+              <div className="flex min-w-0 flex-col items-stretch justify-center gap-3 sm:max-w-48">
+                <div className="flex flex-row flex-wrap items-center justify-start gap-2 sm:flex-col sm:items-stretch">
+                  <Button
+                    size="lg"
+                    onClick={toggleTimer}
+                    className="h-11 min-w-32 rounded-xl px-5 text-sm shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                   >
-                    <div className="mb-1 flex items-center gap-2 text-sm font-semibold">
-                      {phaseIcon}
-                      {PHASE_LABELS[timer.phase]}
-                    </div>
-                    <p className="text-xs text-muted-foreground">{PHASE_DESCRIPTIONS[timer.phase]}</p>
-                  </motion.div>
-                </AnimatePresence>
-
-                <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
-              <Button
-                size="lg"
-                onClick={toggleTimer}
-                className="h-11 min-w-32 rounded-xl px-5 text-sm shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={timer.isRunning ? "pause" : "start"}
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                    className="inline-flex items-center"
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={timer.isRunning ? "pause" : "start"}
+                        initial={{ opacity: 0, y: 5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -5 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="inline-flex items-center"
+                      >
+                        {timer.isRunning ? (
+                          <Pause className="mr-2 h-4 w-4" />
+                        ) : (
+                          <Play className="mr-2 h-4 w-4" />
+                        )}
+                        {timer.isRunning ? "Pauzeren" : "Start"}
+                      </motion.span>
+                    </AnimatePresence>
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={resetTimer}
+                    className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                    aria-label="Timer resetten"
                   >
-                    {timer.isRunning ? (
-                      <Pause className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Play className="mr-2 h-4 w-4" />
-                    )}
-                    {timer.isRunning ? "Pauzeren" : "Start"}
-                  </motion.span>
-                </AnimatePresence>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={resetTimer}
-                className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
-                aria-label="Timer resetten"
-              >
-                <RotateCcw className="mr-2 h-4 w-4" />
-                Reset
-              </Button>
-              <Button
-                size="lg"
-                variant="ghost"
-                onClick={skipPhase}
-                className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
-              >
-                Volgende
-                <SkipForward className="ml-2 h-4 w-4" />
-              </Button>
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    Reset
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    onClick={skipPhase}
+                    className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                  >
+                    Volgende
+                    <SkipForward className="ml-2 h-4 w-4" />
+                  </Button>
                 </div>
               </div>
             </motion.div>
