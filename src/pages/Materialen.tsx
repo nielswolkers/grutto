@@ -348,7 +348,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           {/* Vakken selector bar + Voeg toe button */}
           <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
             <div
-              className="flex h-10 w-[85%] min-w-0 max-w-[min(85%,calc(100%-176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="flex h-10 w-[85%] min-w-0 max-w-[min(85%,calc(100%_-_176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               data-testid="studieset-subject-selector"
             >
               {subjects.map((subject) => {
