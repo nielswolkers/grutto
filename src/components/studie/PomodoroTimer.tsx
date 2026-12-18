@@ -314,7 +314,6 @@ export default function PomodoroTimer({
             isRunning: false,
             cycle: nextCompletedBlocks,
             sessionFocusBlocksCompleted: nextCompletedBlocks,
-            completedLongBreaks: previous.completedLongBreaks + (useLongBreak ? 1 : 0),
             completedFocusSessions: previous.completedFocusSessions + 1,
           };
         }
