@@ -23,6 +23,7 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedGroups } from "@/hooks/useVerifiedStatus";
 import { fireConfetti } from "@/components/ConfettiOverlay";
 import PomodoroTimer from "@/components/studie/PomodoroTimer";
+import { AnimatePresence, motion } from "framer-motion";
 import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
 
 interface StudyGroup {
@@ -212,6 +213,7 @@ export default function Studie() {
   const [isInviting, setIsInviting] = useState(false);
 
   // Study timer state
+  const [showPomodoro, setShowPomodoro] = useState(false);
   const [isStudying, setIsStudying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [studyStartTime, setStudyStartTime] = useState<Date | null>(null);
@@ -1809,37 +1811,37 @@ export default function Studie() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
               {isStudying ? (
                 <div className="flex items-center gap-2">
-                  {/* Pause/Resume button */}
                   <Button
                     size="lg"
                     variant="outline"
                     onClick={isPaused ? resumeStudySession : pauseStudySession}
-                    className="rounded-full w-14 h-14 p-0"
+                    className="h-12 rounded-xl px-5"
                   >
                     {isPaused ? (
-                      <Play className="w-6 h-6 ml-1" />
+                      <Play className="mr-2 h-4 w-4" />
                     ) : (
-                      <Pause className="w-6 h-6" />
+                      <Pause className="mr-2 h-4 w-4" />
                     )}
+                    {isPaused ? "Hervatten" : "Pauzeren"}
                   </Button>
-                  {/* Stop button */}
                   <Button
                     size="lg"
                     onClick={stopStudySession}
-                    className="rounded-full w-14 h-14 p-0 bg-destructive hover:bg-destructive/90"
+                    className="h-12 rounded-xl bg-destructive px-5 hover:bg-destructive/90"
                   >
-                    <Square className="w-5 h-5" />
+                    <Square className="mr-2 h-4 w-4" />
+                    Stoppen
                   </Button>
                 </div>
               ) : (
                 <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
                   <DialogTrigger asChild>
-                    <Button size="lg" className="rounded-full w-14 h-14 p-0">
-                      <Play className="w-6 h-6 ml-1" />
+                    <Button size="lg" className="h-12 rounded-xl px-5">
+                      <Play className="mr-2 h-4 w-4" />
+                      Timer starten
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-w-lg">
@@ -1862,15 +1864,42 @@ export default function Studie() {
                   </DialogContent>
                 </Dialog>
               )}
+
+              <Button
+                size="lg"
+                variant={showPomodoro ? "outline" : "default"}
+                onClick={() => setShowPomodoro((visible) => !visible)}
+                className="h-12 rounded-xl px-5"
+                aria-expanded={showPomodoro}
+                aria-controls="study-pomodoro-panel"
+              >
+                <Clock className="mr-2 h-4 w-4" />
+                {showPomodoro ? "Pomodoro verbergen" : "Pomodoro starten"}
+              </Button>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Pomodoro focus timer */}
-      <div className="mt-8">
-        <PomodoroTimer />
-      </div>
+      <AnimatePresence initial={false}>
+        {showPomodoro && (
+          <motion.div
+            id="study-pomodoro-panel"
+            key="study-pomodoro-panel"
+            initial={{ opacity: 0, height: 0, y: -14 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -10 }}
+            transition={{
+              height: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.3, ease: "easeOut" },
+              y: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+            }}
+            className="mt-8 overflow-hidden"
+          >
+            <PomodoroTimer />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
