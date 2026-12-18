@@ -190,8 +190,11 @@ const Taken = () => {
     repeatType: RepeatType;
     repeatInterval: number;
     repeatEndDate: Date | null;
-  }) => {
-    if (!user) return;
+  }): Promise<boolean> => {
+    if (!user) {
+      toast.error("Je bent niet ingelogd. Meld je opnieuw aan om taken toe te voegen.");
+      return false;
+    }
 
     // Truncate title to max 25 words and description to max 200 words
     const truncatedTitle = truncateWords(taskData.title, 25);
@@ -214,10 +217,16 @@ const Taken = () => {
       if (error) throw error;
 
       toast.success("Taak toegevoegd");
-      loadTasks();
+      await loadTasks();
+      return true;
     } catch (error) {
       console.error("Failed to add task:", error);
-      toast.error("Kon taak niet toevoegen");
+      const message =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Onbekende databasefout";
+      toast.error(`Kon taak niet toevoegen: ${message}`);
+      return false;
     }
   };
 
