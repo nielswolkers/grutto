@@ -1515,6 +1515,38 @@ export type Database = {
           },
         ]
       }
+      study_set_shares: {
+        Row: {
+          id: string
+          set_id: string
+          shared_by_user_id: string
+          shared_with_user_id: string
+          shared_at: string
+        }
+        Insert: {
+          id?: string
+          set_id: string
+          shared_by_user_id: string
+          shared_with_user_id: string
+          shared_at?: string
+        }
+        Update: {
+          id?: string
+          set_id?: string
+          shared_by_user_id?: string
+          shared_with_user_id?: string
+          shared_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_set_shares_set_id_fkey"
+            columns: ["set_id"]
+            isOneToOne: false
+            referencedRelation: "study_sets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       study_sets: {
         Row: {
           color: string | null
