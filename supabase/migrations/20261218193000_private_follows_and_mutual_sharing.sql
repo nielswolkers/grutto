@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS follow_requests_target_pending_idx
 -- Convert legacy one-way follows to pending requests for private accounts.
 -- Existing mutual relationships remain accepted in both directions.
 INSERT INTO public.follow_requests (requester_id, target_id, status, created_at)
-SELECT f.follower_id, f.following_id, 'pending', f.created_at
+SELECT f.follower_id, f.following_id, 'pending', now()
 FROM public.follows f
 JOIN public.profiles target_profile ON target_profile.user_id = f.following_id
 WHERE target_profile.is_private = true
