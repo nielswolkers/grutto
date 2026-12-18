@@ -59,12 +59,12 @@ WHERE target_profile.user_id = f.following_id
 ALTER TABLE public.follow_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, DELETE ON public.follow_requests TO authenticated;
 
-CREATE POLICY "follow_requests_select_participants"
-  ON public.follow_requests FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "follow_requests_select_participants" ON public.follow_requests;
+CREATE POLICY "follow_requests_select_participants" ON public.follow_requests FOR SELECT TO authenticated
   USING (auth.uid() = requester_id OR auth.uid() = target_id);
 
-CREATE POLICY "follow_requests_insert_private_targets"
-  ON public.follow_requests FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "follow_requests_insert_private_targets" ON public.follow_requests;
+CREATE POLICY "follow_requests_insert_private_targets" ON public.follow_requests FOR INSERT TO authenticated
   WITH CHECK (
     auth.uid() = requester_id
     AND status = 'pending'
@@ -74,8 +74,8 @@ CREATE POLICY "follow_requests_insert_private_targets"
     )
   );
 
-CREATE POLICY "follow_requests_delete_requester"
-  ON public.follow_requests FOR DELETE TO authenticated
+DROP POLICY IF EXISTS "follow_requests_delete_requester" ON public.follow_requests;
+CREATE POLICY "follow_requests_delete_requester" ON public.follow_requests FOR DELETE TO authenticated
   USING (auth.uid() = requester_id);
 
 -- Keep a single active relationship per direction.
@@ -90,22 +90,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS follows_unique_relationship_idx
 
 ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "follow_relationship_select_participants"
-  ON public.follows FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "follow_relationship_select_participants" ON public.follows;
+CREATE POLICY "follow_relationship_select_participants" ON public.follows FOR SELECT TO authenticated
   USING (auth.uid() = follower_id OR auth.uid() = following_id);
 
-CREATE POLICY "follow_relationship_insert_self"
-  ON public.follows FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "follow_relationship_insert_self" ON public.follows;
+CREATE POLICY "follow_relationship_insert_self" ON public.follows FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = follower_id);
 
-CREATE POLICY "follow_relationship_delete_self"
-  ON public.follows FOR DELETE TO authenticated
+DROP POLICY IF EXISTS "follow_relationship_delete_self" ON public.follows;
+CREATE POLICY "follow_relationship_delete_self" ON public.follows FOR DELETE TO authenticated
   USING (auth.uid() = follower_id);
 
 -- A client may directly follow only public profiles. Private-profile follows
 -- are created atomically by the acceptance function below.
-CREATE POLICY "follow_public_profile_insert_only"
-  ON public.follows AS RESTRICTIVE FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "follow_public_profile_insert_only" ON public.follows;
+CREATE POLICY "follow_public_profile_insert_only" ON public.follows AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     follower_id = auth.uid()
     AND EXISTS (
@@ -164,8 +164,8 @@ GRANT EXECUTE ON FUNCTION public.respond_to_follow_request(uuid, boolean) TO aut
 -- Every direct share is available only while both directions of the follow
 -- relationship exist. Restrictive policies also narrow any older permissive
 -- policies that may still exist in the database.
-CREATE POLICY "file_shares_mutual_visibility"
-  ON public.file_shares AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "file_shares_mutual_visibility" ON public.file_shares;
+CREATE POLICY "file_shares_mutual_visibility" ON public.file_shares AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.follows f1
@@ -179,8 +179,8 @@ CREATE POLICY "file_shares_mutual_visibility"
     )
   );
 
-CREATE POLICY "file_shares_mutual_insert"
-  ON public.file_shares AS RESTRICTIVE FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "file_shares_mutual_insert" ON public.file_shares;
+CREATE POLICY "file_shares_mutual_insert" ON public.file_shares AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     shared_by_user_id = auth.uid()
     AND EXISTS (
@@ -195,8 +195,8 @@ CREATE POLICY "file_shares_mutual_insert"
     )
   );
 
-CREATE POLICY "files_shared_only_while_mutual"
-  ON public.files AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "files_shared_only_while_mutual" ON public.files;
+CREATE POLICY "files_shared_only_while_mutual" ON public.files AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     owner_id = auth.uid()
     OR EXISTS (
@@ -217,8 +217,8 @@ CREATE POLICY "files_shared_only_while_mutual"
     )
   );
 
-CREATE POLICY "notifications_shared_only_while_mutual"
-  ON public.notifications AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "notifications_shared_only_while_mutual" ON public.notifications;
+CREATE POLICY "notifications_shared_only_while_mutual" ON public.notifications AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share', 'meeting_invite')
     OR (
@@ -233,8 +233,8 @@ CREATE POLICY "notifications_shared_only_while_mutual"
     )
   );
 
-CREATE POLICY "notifications_share_insert_requires_mutual"
-  ON public.notifications AS RESTRICTIVE FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "notifications_share_insert_requires_mutual" ON public.notifications;
+CREATE POLICY "notifications_share_insert_requires_mutual" ON public.notifications AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     (
       type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share', 'meeting_invite')
@@ -260,8 +260,8 @@ CREATE POLICY "notifications_share_insert_requires_mutual"
     )
   );
 
-CREATE POLICY "publications_private_profile_visibility"
-  ON public.publications AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "publications_private_profile_visibility" ON public.publications;
+CREATE POLICY "publications_private_profile_visibility" ON public.publications AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     user_id = auth.uid()
     OR EXISTS (
@@ -281,8 +281,8 @@ CREATE POLICY "publications_private_profile_visibility"
   );
 
 -- Meeting invitations are direct sharing, so they also require mutual follows.
-CREATE POLICY "event_invitations_mutual_visibility"
-  ON public.event_invitations AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "event_invitations_mutual_visibility" ON public.event_invitations;
+CREATE POLICY "event_invitations_mutual_visibility" ON public.event_invitations AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.follows f1
@@ -294,8 +294,8 @@ CREATE POLICY "event_invitations_mutual_visibility"
     )
   );
 
-CREATE POLICY "event_invitations_mutual_insert"
-  ON public.event_invitations AS RESTRICTIVE FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "event_invitations_mutual_insert" ON public.event_invitations;
+CREATE POLICY "event_invitations_mutual_insert" ON public.event_invitations AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     inviter_id = auth.uid()
     AND EXISTS (
@@ -308,8 +308,8 @@ CREATE POLICY "event_invitations_mutual_insert"
     )
   );
 
-CREATE POLICY "event_invitations_mutual_update"
-  ON public.event_invitations AS RESTRICTIVE FOR UPDATE TO authenticated
+DROP POLICY IF EXISTS "event_invitations_mutual_update" ON public.event_invitations;
+CREATE POLICY "event_invitations_mutual_update" ON public.event_invitations AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (
     invitee_id = auth.uid()
     AND EXISTS (
@@ -334,8 +334,8 @@ CREATE POLICY "event_invitations_mutual_update"
   );
 
 -- Comments on private publications follow the visibility of their parent post.
-CREATE POLICY "publication_comments_follow_parent_visibility"
-  ON public.publication_comments AS RESTRICTIVE FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "publication_comments_follow_parent_visibility" ON public.publication_comments;
+CREATE POLICY "publication_comments_follow_parent_visibility" ON public.publication_comments AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.publications p
@@ -343,8 +343,8 @@ CREATE POLICY "publication_comments_follow_parent_visibility"
     )
   );
 
-CREATE POLICY "publication_comments_require_parent_visibility"
-  ON public.publication_comments AS RESTRICTIVE FOR INSERT TO authenticated
+DROP POLICY IF EXISTS "publication_comments_require_parent_visibility" ON public.publication_comments;
+CREATE POLICY "publication_comments_require_parent_visibility" ON public.publication_comments AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     user_id = auth.uid()
     AND EXISTS (
