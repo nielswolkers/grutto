@@ -100,6 +100,9 @@ SELECT DISTINCT s.id, n.sender_id, n.recipient_id
 FROM public.notifications n
 JOIN public.study_sets s
   ON position('/studieset/' || s.id::text in n.message) > 0
+-- Ignore legacy notifications whose sender or recipient account was deleted.
+JOIN auth.users sender_account ON sender_account.id = n.sender_id
+JOIN auth.users recipient_account ON recipient_account.id = n.recipient_id
 WHERE n.type = 'studyset_share'
   AND EXISTS (
     SELECT 1 FROM public.follows f1
