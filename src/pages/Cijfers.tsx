@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronRight, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { loadYears, getConnection, autoSync, numericGrade, classOf, type SchoolYear } from "@/lib/magister";
 import { useMagisterConnect } from "@/components/magister/MagisterConnectFlow";
 
@@ -56,14 +57,14 @@ export default function Cijfers() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-6">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <HorizontalScrollFade className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {years.map((y) => (
             <button key={y.id} onClick={() => setParams({ jaar: String(y.id) })}
               className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${y.id === year?.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {classOf(y.label)}
             </button>
           ))}
-        </div>
+        </HorizontalScrollFade>
         <button aria-label="Synchroniseren" onClick={sync} disabled={syncing} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
           <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
         </button>
