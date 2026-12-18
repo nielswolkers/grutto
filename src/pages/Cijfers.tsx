@@ -8,7 +8,7 @@ import { loadYears, getConnection, autoSync, numericGrade, classOf, type SchoolY
 import { useMagisterConnect } from "@/components/magister/MagisterConnectFlow";
 
 function isMagisterCode(value?: string) {
-  return !!value && /^[a-z]{2,6}\\d{2,8}$/i.test(value.trim());
+  return !!value && /^[a-z]{2,6}\d{2,8}$/i.test(value.trim());
 }
 
 function formatGradeDate(value?: string) {
