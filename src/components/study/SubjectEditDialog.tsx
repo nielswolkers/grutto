@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface Subject {
@@ -17,11 +17,15 @@ interface Props {
   open: boolean;
   onClose: () => void;
   subjects: Subject[];
-  onChanged: () => void;
+  userId: string;
+  onChanged: (newSubjectId?: string) => void | Promise<void>;
 }
 
-export default function SubjectEditDialog({ open, onClose, subjects, onChanged }: Props) {
+export default function SubjectEditDialog({ open, onClose, subjects, userId, onChanged }: Props) {
   const [editing, setEditing] = useState<Record<string, { name: string; emoji: string }>>({});
+  const [newSubjectName, setNewSubjectName] = useState("");
+  const [newSubjectEmoji, setNewSubjectEmoji] = useState("📚");
+  const [addingSubject, setAddingSubject] = useState(false);
 
   useEffect(() => {
     const init: Record<string, { name: string; emoji: string }> = {};
@@ -49,16 +53,44 @@ export default function SubjectEditDialog({ open, onClose, subjects, onChanged }
     onChanged();
   }
 
+  async function addSubject() {
+    if (!newSubjectName.trim()) return;
+    setAddingSubject(true);
+    try {
+      const { data, error } = await supabase
+        .from("subjects")
+        .insert({
+          user_id: userId,
+          name: newSubjectName.trim(),
+          emoji: newSubjectEmoji || "📚",
+          sort_order: subjects.length,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+
+      setNewSubjectName("");
+      setNewSubjectEmoji("📚");
+      toast.success("Vak toegevoegd");
+      await onChanged(data.id);
+    } catch (error) {
+      console.error("Kon vak niet toevoegen:", error);
+      toast.error("Kon vak niet toevoegen");
+    } finally {
+      setAddingSubject(false);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Vakken bewerken</DialogTitle>
-          <DialogDescription>Hernoem, verander de emoji of verwijder vakken.</DialogDescription>
+          <DialogTitle>Vakken beheren</DialogTitle>
+          <DialogDescription>Bewerk bestaande vakken of voeg een nieuw vak toe.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 max-h-[60vh] overflow-y-auto">
           {subjects.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nog geen vakken.</p>
+            <p className="text-sm text-muted-foreground">Nog geen vakken. Voeg hieronder je eerste vak toe.</p>
           )}
           {subjects.map((s) => {
             const v = editing[s.id] ?? { name: s.name, emoji: s.emoji };
@@ -98,6 +130,38 @@ export default function SubjectEditDialog({ open, onClose, subjects, onChanged }
               </div>
             );
           })}
+          <div className="border-t pt-4 space-y-3">
+            <p className="text-sm font-medium">Nieuw vak toevoegen</p>
+            <div className="flex items-end gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs">Emoji</Label>
+                <Input
+                  value={newSubjectEmoji}
+                  onChange={(e) => setNewSubjectEmoji(e.target.value)}
+                  maxLength={4}
+                  className="w-16 text-center text-xl"
+                />
+              </div>
+              <div className="space-y-1 flex-1 min-w-0">
+                <Label className="text-xs">Vaknaam</Label>
+                <Input
+                  placeholder="bijv. Frans, Wiskunde..."
+                  value={newSubjectName}
+                  onChange={(e) => setNewSubjectName(e.target.value)}
+                  maxLength={50}
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={addSubject}
+                disabled={!newSubjectName.trim() || addingSubject}
+                className="rounded-full gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                {addingSubject ? "Toevoegen..." : "Toevoegen"}
+              </Button>
+            </div>
+          </div>
         </div>
         <div className="flex justify-end pt-2">
           <Button variant="outline" onClick={onClose} className="rounded-full">
