@@ -325,41 +325,12 @@ export default function PomodoroTimer() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-7">
-      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            <TimerIcon className="h-4 w-4" />
-            Grutto Focus
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Pomodoro</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Werk in gerichte blokken, neem op tijd pauze en houd je voortgang bij.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Vandaag afgerond</p>
-            <p className="text-lg font-semibold tabular-nums">
-              {timer.completedFocusSessions}{" "}
-              <span className="text-sm font-normal text-muted-foreground">
-                {timer.completedFocusSessions === 1 ? "focusblok" : "focusblokken"}
-              </span>
-            </p>
-          </div>
-        </div>
-      </header>
-
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-5">
             <div>
-              <p className="text-sm font-semibold text-foreground">Focus timer</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">Jouw ritme, jouw tempo</p>
-            </div>
+              <p className="text-sm font-semibold text-foreground">Pomodoro</p>
+                          </div>
             <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
               {(["focus", "shortBreak", "longBreak"] as Phase[]).map((phase) => (
                 <button
