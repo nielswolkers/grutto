@@ -21,6 +21,7 @@ import { MemberStatsGrid } from "@/components/studie/MemberStatsGrid";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedGroups } from "@/hooks/useVerifiedStatus";
 import { fireConfetti } from "@/components/ConfettiOverlay";
+import Pomodoro from "./Pomodoro";
 
 interface StudyGroup {
   id: string;
@@ -1600,6 +1601,10 @@ export default function Studie() {
           </div>
         </CardContent>
       </Card>
+
+      <div className="mt-8">
+        <Pomodoro />
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
