@@ -497,7 +497,7 @@ export default function Studie() {
 
     setIsStudying(true);
     setIsPaused(paused);
-    const activeIsPomodoro = active.subject_name === "Pomodoro";
+    const activeIsPomodoro = Boolean(active.is_pomodoro || active.subject_name === "Pomodoro");
     setIsPomodoroSession(activeIsPomodoro);
     setIsPomodoroRunning(activeIsPomodoro && !paused);
     setStudyStartTime(new Date(Date.now() - total * 1000));
@@ -580,10 +580,9 @@ export default function Studie() {
     return created.id;
   };
 
-  const startStudySession = async (courseName: string): Promise<number | null> => {
+  const startStudySession = async (courseName: string, isPomodoro = false): Promise<number | null> => {
     if (!user) return null;
 
-    if (courseName !== "Pomodoro") setIsPomodoroSession(false);
     setStartingSubject(courseName);
     try {
       // Defensive: clean any lingering active session for this user before starting a new one
@@ -607,6 +606,7 @@ export default function Studie() {
           last_resumed_at: nowIso,
           subject_id: subjectId,
           subject_name: courseName,
+          is_pomodoro: isPomodoro,
         })
         .select()
         .single();
@@ -615,6 +615,8 @@ export default function Studie() {
 
       setIsStudying(true);
       setIsPaused(false);
+      setIsPomodoroSession(isPomodoro);
+      setIsPomodoroRunning(isPomodoro);
       const sharedStartAt = new Date(data.started_at).getTime();
       setStudyStartTime(new Date(sharedStartAt));
       setCurrentSessionId(data.id);
@@ -721,13 +723,13 @@ export default function Studie() {
     }
   };
 
-  const startPomodoroStudySession = async (): Promise<{ startedAt: number; elapsedSeconds: number } | null> => {
+  const startPomodoroStudySession = async (courseName: string): Promise<{ startedAt: number; elapsedSeconds: number } | null> => {
     if (isStudying) {
       toast.error("Beëindig eerst je huidige studiesessie voordat je een nieuwe Pomodoro-sessie start.");
       return null;
     }
 
-    const startedAt = await startStudySession("Pomodoro");
+    const startedAt = await startStudySession(courseName, true);
     if (startedAt === null) return null;
     setIsPomodoroSession(true);
     setIsPomodoroRunning(true);
@@ -1948,6 +1950,7 @@ export default function Studie() {
           onFocusPause={pausePomodoroStudySession}
           onStartSession={startPomodoroStudySession}
           onEndSession={stopStudySession}
+          courses={COURSES}
           settingsRequest={pomodoroSettingsRequest}
           studyElapsedSeconds={elapsedTime}
         />

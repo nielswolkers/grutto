@@ -1442,6 +1442,7 @@ export type Database = {
           id: string
           is_active: boolean
           is_paused: boolean
+          is_pomodoro: boolean
           last_resumed_at: string | null
           started_at: string
           subject_id: string | null
@@ -1457,6 +1458,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_paused?: boolean
+          is_pomodoro?: boolean
           last_resumed_at?: string | null
           started_at?: string
           subject_id?: string | null
@@ -1471,6 +1473,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_paused?: boolean
+          is_pomodoro?: boolean
           last_resumed_at?: string | null
           started_at?: string
           subject_id?: string | null

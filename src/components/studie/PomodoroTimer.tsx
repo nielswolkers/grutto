@@ -181,8 +181,9 @@ const PHASE_LABELS: Record<Phase, string> = {
 interface PomodoroTimerProps {
   onFocusStart: () => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
   onFocusPause: (pausedAt: number) => Promise<void>;
-  onStartSession: () => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
+  onStartSession: (subjectName: string) => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
   onEndSession: () => Promise<void>;
+  courses: string[];
   settingsRequest: number;
   studyElapsedSeconds: number;
 }
@@ -192,6 +193,7 @@ export default function PomodoroTimer({
   onFocusPause,
   onStartSession,
   onEndSession,
+  courses,
   settingsRequest,
   studyElapsedSeconds,
 }: PomodoroTimerProps) {
@@ -199,6 +201,7 @@ export default function PomodoroTimer({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsMode, setSettingsMode] = useState<"start" | "edit">("edit");
   const [isStartingSession, setIsStartingSession] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [draftSettings, setDraftSettings] = useState<Settings>(() => ({ ...timer.settings }));
   const timerRef = useRef(timer);
@@ -495,7 +498,7 @@ export default function PomodoroTimer({
     if (settingsMode === "start") {
       setIsStartingSession(true);
       try {
-        const session = await onStartSession();
+        const session = await onStartSession(selectedSubject);
         if (!session) return;
         const seconds = normalizedSettings.focus * 60;
         completedDeadlineRef.current = null;
@@ -561,7 +564,7 @@ export default function PomodoroTimer({
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="flex items-center gap-2">
               <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-                <Button type="button" variant="outline" size="sm" onClick={openSettings} className="h-12 rounded-full px-3">
+                <Button type="button" variant="outline" size="sm" onClick={openSettings} className="h-10 rounded-full px-3">
                   <Pencil className="mr-2 h-3.5 w-3.5" />
                   Bewerken
                 </Button>
@@ -572,6 +575,24 @@ export default function PomodoroTimer({
                       Stel de duur en opbouw van je Pomodoro-sessie in. De instellingen worden bewaard voor volgende sessies.
                     </DialogDescription>
                   </DialogHeader>
+                  {settingsMode === "start" && (
+                    <div className="space-y-2">
+                      <label htmlFor="pomodoro-subject" className="text-sm font-medium text-foreground">
+                        Welk vak ga je studeren?
+                      </label>
+                      <select
+                        id="pomodoro-subject"
+                        value={selectedSubject}
+                        onChange={(event) => setSelectedSubject(event.target.value)}
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <option value="" disabled>Kies een vak</option>
+                        {courses.map((course) => (
+                          <option key={course} value={course}>{course}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <div className="space-y-4 py-2">
                     {([
                       ["focus", "Focusduur"],
@@ -616,7 +637,7 @@ export default function PomodoroTimer({
                     <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)} disabled={isStartingSession}>
                       Annuleren
                     </Button>
-                    <Button type="button" onClick={saveSettings} disabled={isStartingSession}>
+                    <Button type="button" onClick={saveSettings} disabled={isStartingSession || (settingsMode === "start" && !selectedSubject)}>
                       {isStartingSession ? "Starten..." : settingsMode === "start" ? "Start Pomodoro" : "Opslaan"}
                     </Button>
                   </div>
