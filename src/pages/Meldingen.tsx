@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X } from "lucide-react";
+import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight } from "lucide-react";
+import { notificationDestination } from "@/lib/notificationLinks";
 import { toast } from "sonner";
 import { formatRelativeDate } from "@/lib/dateUtils";
 import { useAuth } from "@/hooks/useAuth";
@@ -845,6 +846,11 @@ const Meldingen = () => {
               'Onbekende afzender';
             const shareMessage = notification.message?.trim();
             const canOpenFile = notification.file_id && notification.files && !notification.files.deleted_at;
+            const studySetDestination = notification.type === 'studyset_share'
+              ? notificationDestination(notification)
+              : null;
+            const studySetTitle = shareMessage?.match(/de studieset "([\s\S]*?)" met je gedeeld/i)?.[1]
+              || "Gedeelde studieset";
 
             return (
               <div 
@@ -857,11 +863,13 @@ const Meldingen = () => {
                       <>
                         <span className="font-semibold">{senderFullName}</span>
                         {' '}
-                        {shareMessage?.match(/^heeft\b/i)
-                          ? shareMessage
-                          : notification.type === 'file_shared'
-                            ? 'heeft een bestand met je gedeeld.'
-                            : shareMessage}
+                        {notification.type === 'studyset_share'
+                          ? 'heeft een studieset met je gedeeld.'
+                          : shareMessage?.match(/^heeft\b/i)
+                            ? shareMessage
+                            : notification.type === 'file_shared'
+                              ? 'heeft een bestand met je gedeeld.'
+                              : shareMessage}
                       </>
                     ) : (
                       notification.message
@@ -876,6 +884,26 @@ const Meldingen = () => {
                     Wis
                   </Button>
                 </div>
+
+                {studySetDestination && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(studySetDestination)}
+                    className="w-full text-left bg-secondary/50 rounded-xl p-4 mb-3 hover:bg-secondary/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`Open studieset ${studySetTitle}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+                        <BookOpen className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-sm truncate">{studySetTitle}</p>
+                        <p className="text-xs text-muted-foreground">Studieset · Openen in Grutto</p>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+                    </div>
+                  </button>
+                )}
 
                 {notification.files && (
                   <div 
