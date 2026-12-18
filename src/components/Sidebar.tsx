@@ -63,11 +63,13 @@ function SidebarReorderItem({
   textOpacity,
   isDraggingSidebar,
   canReorder,
+  onDragEnd,
 }: {
   item: SidebarMenuItem;
   textOpacity: number;
   isDraggingSidebar: boolean;
   canReorder: boolean;
+  onDragEnd: () => void;
 }) {
   const controls = useDragControls();
   const Icon = item.Icon;
@@ -81,6 +83,7 @@ function SidebarReorderItem({
       dragControls={controls}
       dragMomentum={false}
       dragElastic={0.04}
+      onDragEnd={onDragEnd}
       whileDrag={{
         scale: 1.015,
         zIndex: 30,
@@ -207,6 +210,26 @@ export function Sidebar() {
       .filter((item): item is SidebarMenuItem => !!item && (!item.plusOnly || plusEnabled)),
     [itemOrder, plusEnabled],
   );
+
+  const persistCurrentOrder = () => {
+    if (saveOrderTimerRef.current !== null) {
+      window.clearTimeout(saveOrderTimerRef.current);
+      saveOrderTimerRef.current = null;
+    }
+    if (!user?.id) return;
+
+    const orderToSave = [...itemOrderRef.current];
+    void supabase
+      .from('profiles')
+      .update({ sidebar_order: orderToSave })
+      .eq('user_id', user.id)
+      .then(({ error }) => {
+        if (error) console.warn('Kon de Grutto-menuvolgorde niet opslaan:', error);
+      })
+      .catch((error) => {
+        console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
+      });
+  };
 
   const handleReorder = (newVisibleOrder: string[]) => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
@@ -362,6 +385,7 @@ export function Sidebar() {
               textOpacity={textOpacity}
               isDraggingSidebar={isDragging}
               canReorder={orderLoaded}
+              onDragEnd={persistCurrentOrder}
             />
           ))}
         </Reorder.Group>
