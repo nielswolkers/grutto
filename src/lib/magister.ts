@@ -19,7 +19,7 @@ export function formatGradeIncrease(value: number): string {
 
 function strictNumericGrade(value?: string): number | null {
   const normalized = value?.trim().replace(",", ".");
-  if (!normalized || !/^\\d+(?:\\.\\d+)?$/.test(normalized)) return null;
+  if (!normalized || !/^\d+(?:\.\d+)?$/.test(normalized)) return null;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) && parsed >= 0 && parsed <= 10 ? parsed : null;
 }
