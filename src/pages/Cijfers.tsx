@@ -13,6 +13,18 @@ function isMagisterCode(value?: string) {
   return !!value && /^[a-z]{2,6}\d{2,8}$/i.test(value.trim());
 }
 
+function formatFullGradeDate(value?: string) {
+  if (!value) return "Niet beschikbaar";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("nl-NL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 function formatGradeDate(value?: string) {
   if (!value) return "Datum onbekend";
   const date = new Date(value);
@@ -318,12 +330,7 @@ export default function Cijfers() {
                 {([
                   ["Ondertitel", selectedGrade.grade.subtitle?.trim() || "Niet beschikbaar"],
                   ["Weging", selectedGrade.grade.weight ? selectedGrade.grade.weight + "x" : "Niet beschikbaar"],
-                  ["Datum", selectedGrade.grade.date ? (() => {
-                    const date = new Date(selectedGrade.grade.date);
-                    return Number.isNaN(date.getTime())
-                      ? selectedGrade.grade.date
-                      : date.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-                  })() : "Niet beschikbaar"],
+                  ["Datum", formatFullGradeDate(selectedGrade.grade.date)],
                   ["Periode", selectedGrade.grade.period || "Niet beschikbaar"],
                   ["PTA", selectedGrade.grade.pta ? "Ja" : "Nee"],
                   ["Voldoende", selectedGrade.grade.passed == null ? "Onbekend" : selectedGrade.grade.passed ? "Ja" : "Nee"],
