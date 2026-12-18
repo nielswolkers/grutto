@@ -54,7 +54,7 @@ export function HorizontalScrollFade({
   const hasOverflow = fadeLeft || fadeRight;
   const mask = hasOverflow
     ? "linear-gradient(to right, " + (fadeLeft ? "transparent" : "#000") +
-      " 0, #000 18px, #000 calc(100% - 18px), " +
+      " 0, #000 28px, #000 calc(100% - 28px), " +
       (fadeRight ? "transparent" : "#000") + " 100%)"
     : undefined;
 
