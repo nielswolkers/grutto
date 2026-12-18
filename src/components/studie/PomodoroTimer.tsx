@@ -403,7 +403,7 @@ export default function PomodoroTimer({
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="flex items-center gap-2">
               <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-                <Button type="button" variant="outline" size="sm" onClick={openSettings} className="h-9 rounded-full px-3">
+                <Button type="button" variant="outline" size="sm" onClick={openSettings} className="h-12 rounded-full px-3">
                   <Pencil className="mr-2 h-3.5 w-3.5" />
                   Bewerken
                 </Button>
@@ -471,7 +471,7 @@ export default function PomodoroTimer({
             </div>
           </div>
 
-          <CardContent className="px-2 py-0 sm:px-4 sm:py-0">
+          <CardContent className="px-2 py-3 sm:px-4 sm:py-3">
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
