@@ -329,3 +329,23 @@ CREATE POLICY "event_invitations_mutual_update"
       WHERE f2.follower_id = invitee_id AND f2.following_id = inviter_id
     )
   );
+
+-- Comments on private publications follow the visibility of their parent post.
+CREATE POLICY "publication_comments_follow_parent_visibility"
+  ON public.publication_comments AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.publications p
+      WHERE p.id = publication_id
+    )
+  );
+
+CREATE POLICY "publication_comments_require_parent_visibility"
+  ON public.publication_comments AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.publications p
+      WHERE p.id = publication_id
+    )
+  );
