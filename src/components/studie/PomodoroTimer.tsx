@@ -407,7 +407,7 @@ export default function PomodoroTimer() {
 
               </div>
 
-              <div className="flex w-full flex-col items-center justify-center gap-2 sm:w-40 sm:items-stretch sm:gap-3">
+              <div className="flex w-full flex-col items-center justify-center gap-2 sm:w-44 sm:items-stretch sm:gap-3">
                 <div className="flex w-full items-center justify-center sm:justify-start">
                             <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
                               {(["focus", "shortBreak", "longBreak"] as Phase[]).map((phase) => (
@@ -439,9 +439,6 @@ export default function PomodoroTimer() {
                             </div>
                 </div>
 
-                <div className="flex min-h-[42px] w-full items-center justify-center sm:justify-start">
-                  
-                </div>
                 <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
               <Button
                 size="lg"
