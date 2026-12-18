@@ -31,15 +31,26 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
     try {
       const { data: session } = await supabase.auth.getSession();
       const uid = session.session?.user.id!;
-      const shareInserts = selected.map((u) => ({
-        set_id: setId,
-        shared_by_user_id: uid,
-        shared_with_user_id: u.id,
-      }));
-      const { error: shareError } = await supabase
+      const { data: existingShares, error: existingSharesError } = await supabase
         .from("study_set_shares")
-        .upsert(shareInserts, { onConflict: "set_id,shared_by_user_id,shared_with_user_id" });
-      if (shareError) throw shareError;
+        .select("shared_with_user_id")
+        .eq("set_id", setId)
+        .eq("shared_by_user_id", uid)
+        .in("shared_with_user_id", selected.map((u) => u.id));
+      if (existingSharesError) throw existingSharesError;
+
+      const existingRecipientIds = new Set((existingShares || []).map((share) => share.shared_with_user_id));
+      const shareInserts = selected
+        .filter((u) => !existingRecipientIds.has(u.id))
+        .map((u) => ({
+          set_id: setId,
+          shared_by_user_id: uid,
+          shared_with_user_id: u.id,
+        }));
+      if (shareInserts.length > 0) {
+        const { error: shareError } = await supabase.from("study_set_shares").insert(shareInserts);
+        if (shareError) throw shareError;
+      }
 
       const notificationInserts = selected.map((u) => ({
         recipient_id: u.id,
