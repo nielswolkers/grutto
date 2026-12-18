@@ -124,7 +124,7 @@ export default function UserProfile() {
         created_at: detailsResult.data?.created_at ?? null,
         // Fail closed: never assume an account is public when its privacy
         // setting cannot be read.
-        is_private: hasPrivacySettings ? privacyResult.data.is_private : true,
+        is_private: privacyResult.data?.is_private ?? true,
       };
       setPrivacySettingsAvailable(hasPrivacySettings);
       setProfile(data);
