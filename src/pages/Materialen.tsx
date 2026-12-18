@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronDown, Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
+import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
 import { StudySet } from "@/types/study";
 import StudySetDetail from "@/components/study/StudySetDetail";
@@ -19,12 +19,6 @@ import { FolderCard } from "@/components/files/FolderCard";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -89,10 +83,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
   const [sortBy, setSortBy] = useState<"name" | "date">("date");
 
   // Create dialogs
-  const [showCreateSubject, setShowCreateSubject] = useState(false);
   const [showCreateLesson, setShowCreateLesson] = useState(false);
-  const [newSubjectName, setNewSubjectName] = useState("");
-  const [newSubjectEmoji, setNewSubjectEmoji] = useState("📚");
   const [newLessonName, setNewLessonName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -253,34 +244,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
     }
   };
 
-  const createSubject = async () => {
-    if (!user || !newSubjectName.trim()) return;
-    setIsCreating(true);
-    try {
-      const { data, error } = await supabase
-        .from("subjects")
-        .insert({
-          user_id: user.id,
-          name: newSubjectName.trim(),
-          emoji: newSubjectEmoji || "📚",
-          sort_order: subjects.length,
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      toast.success("Vak aangemaakt!");
-      setNewSubjectName("");
-      setNewSubjectEmoji("📚");
-      setShowCreateSubject(false);
-      await loadSubjects();
-      if (data) setSelectedSubjectId(data.id);
-    } catch (error) {
-      toast.error("Kon vak niet aanmaken");
-    } finally {
-      setIsCreating(false);
-    }
-  };
-
   const createLesson = async () => {
     if (!user || !newLessonName.trim() || !selectedSubjectId) return;
     setIsCreating(true);
@@ -376,37 +339,34 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
             </div>
 
             <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button className="rounded-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-5">
-                    Voeg toe
-                    <ChevronDown className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setShowCreateSubject(true)}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Voeg vak toe
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setShowCreateStudySet(true)} disabled={subjects.length === 0}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Voeg studieset toe
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setShowImportStudySet(true)} disabled={subjects.length === 0}>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Importeer
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
               <Button
                 variant="outline"
                 size="icon"
                 className="rounded-full h-10 w-10"
                 onClick={() => setShowEditSubjects(true)}
-                title="Vakken bewerken"
-                disabled={subjects.length === 0}
+                title="Vakken bewerken of toevoegen"
+                aria-label="Vakken bewerken of toevoegen"
               >
                 <Pencil className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="rounded-full h-10 w-10"
+                onClick={() => setShowImportStudySet(true)}
+                title="Importeer studieset met AI"
+                aria-label="Importeer studieset met AI"
+                disabled={subjects.length === 0}
+              >
+                <Sparkles className="w-4 h-4" />
+              </Button>
+              <Button
+                className="rounded-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-5"
+                onClick={() => setShowCreateStudySet(true)}
+                disabled={subjects.length === 0}
+              >
+                <Plus className="w-4 h-4" />
+                Voeg studieset toe
               </Button>
             </div>
           </div>
@@ -631,41 +591,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       )}
 
       {/* Dialogs */}
-      <Dialog open={showCreateSubject} onOpenChange={setShowCreateSubject}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Nieuw Vak Aanmaken</DialogTitle>
-            <DialogDescription>Voeg een nieuw schoolvak toe.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Emoji</Label>
-              <Input
-                value={newSubjectEmoji}
-                onChange={(e) => setNewSubjectEmoji(e.target.value)}
-                maxLength={4}
-                className="w-20 text-center text-2xl"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Vaknaam</Label>
-              <Input
-                placeholder="bijv. Frans, Wiskunde..."
-                value={newSubjectName}
-                onChange={(e) => setNewSubjectName(e.target.value)}
-                maxLength={50}
-              />
-            </div>
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" onClick={() => setShowCreateSubject(false)} className="flex-1">Annuleren</Button>
-              <Button onClick={createSubject} disabled={!newSubjectName.trim() || isCreating} className="flex-1">
-                {isCreating ? "Aanmaken..." : "Vak Aanmaken"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={showCreateLesson} onOpenChange={setShowCreateLesson}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -703,8 +628,10 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         open={showEditSubjects}
         onClose={() => setShowEditSubjects(false)}
         subjects={subjects}
-        onChanged={async () => {
+        userId={user.id}
+        onChanged={async (newSubjectId) => {
           await loadSubjects();
+          if (newSubjectId) setSelectedSubjectId(newSubjectId);
         }}
       />
 
