@@ -10,12 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Users, X, UserPlus, Play, Pause, Clock, ChevronLeft, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square } from "lucide-react";
+import { Plus, Users, X, UserPlus, Play, Pause, Clock, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { format, startOfDay, endOfDay } from "date-fns";
+import { format, startOfDay, endOfDay, addDays, subDays, addWeeks, subWeeks, addMonths, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { nl } from "date-fns/locale";
 import { GroupPosts } from "@/components/studie/GroupPosts";
 import { MemberStatsGrid } from "@/components/studie/MemberStatsGrid";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -182,6 +183,10 @@ export default function Studie() {
   // Selected group for detail view
   const [selectedGroup, setSelectedGroup] = useState<StudyGroup | null>(null);
   const [activeTab, setActiveTab] = useState("members");
+  const [rankingPeriod, setRankingPeriod] = useState<"dag" | "week" | "maand">("week");
+  const [rankingDate, setRankingDate] = useState(new Date());
+  const [rankingEntries, setRankingEntries] = useState<Array<{ userId: string; name: string; username: string; avatarUrl: string | null; seconds: number }>>([]);
+  const [rankingLoading, setRankingLoading] = useState(false);
   const { verifiedGroupIds } = useVerifiedGroups();
 
   // Group editing
@@ -283,6 +288,101 @@ export default function Studie() {
       };
     }
   }, [user]);
+
+
+  // Load the study leaderboard for the selected group and period.
+  useEffect(() => {
+    if (!user || !selectedGroup || activeTab !== "ranking") return;
+
+    let cancelled = false;
+    const loadRanking = async () => {
+      setRankingLoading(true);
+
+      const periodStart = rankingPeriod === "dag"
+        ? startOfDay(rankingDate)
+        : rankingPeriod === "week"
+          ? startOfWeek(rankingDate, { weekStartsOn: 1 })
+          : startOfMonth(rankingDate);
+      const periodEnd = rankingPeriod === "dag"
+        ? endOfDay(rankingDate)
+        : rankingPeriod === "week"
+          ? endOfWeek(rankingDate, { weekStartsOn: 1 })
+          : endOfMonth(rankingDate);
+
+      const participantIds = Array.from(new Set([
+        selectedGroup.owner_id,
+        ...(selectedGroup.members || [])
+          .filter((member) => member.status === "accepted")
+          .map((member) => member.user_id),
+      ]));
+
+      const [profilesResult, sessionsResult] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("user_id, username, full_name, display_name, avatar_url")
+          .in("user_id", participantIds),
+        supabase
+          .from("study_sessions")
+          .select("user_id, started_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at")
+          .in("user_id", participantIds)
+          .gte("started_at", periodStart.toISOString())
+          .lte("started_at", periodEnd.toISOString()),
+      ]);
+
+      if (cancelled) return;
+      if (profilesResult.error || sessionsResult.error) {
+        console.error("Failed to load group ranking:", profilesResult.error || sessionsResult.error);
+        setRankingEntries([]);
+        setRankingLoading(false);
+        return;
+      }
+
+      const totals = new Map<string, number>();
+      (sessionsResult.data || []).forEach((session: any) => {
+        let seconds = Math.max(0, (session.duration_minutes || 0) * 60);
+        if (session.is_active) {
+          const elapsed = session.elapsed_seconds || 0;
+          const resumedAt = session.last_resumed_at || session.started_at;
+          seconds = elapsed + (session.is_paused
+            ? 0
+            : Math.max(0, Math.floor((Date.now() - new Date(resumedAt).getTime()) / 1000)));
+        }
+        totals.set(session.user_id, (totals.get(session.user_id) || 0) + seconds);
+      });
+
+      const profiles = profilesResult.data || [];
+      const entries = participantIds.map((userId) => {
+        const profile = profiles.find((item) => item.user_id === userId);
+        return {
+          userId,
+          name: profile?.display_name || profile?.full_name || profile?.username || "Onbekend",
+          username: profile?.username || "",
+          avatarUrl: profile?.avatar_url || null,
+          seconds: totals.get(userId) || 0,
+        };
+      }).sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name));
+
+      setRankingEntries(entries);
+      setRankingLoading(false);
+    };
+
+    loadRanking();
+    const refreshInterval = setInterval(loadRanking, 30000);
+    const channel = supabase
+      .channel("group-ranking-" + selectedGroup.id)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_sessions",
+      }, loadRanking)
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      clearInterval(refreshInterval);
+      void supabase.removeChannel(channel);
+    };
+  }, [user, selectedGroup, activeTab, rankingPeriod, rankingDate]);
 
   // Check first visit when group is selected
   useEffect(() => {
@@ -1324,6 +1424,7 @@ export default function Studie() {
             {[
               // Only show Leden tab for private groups OR if user is admin in public groups
               ...((selectedGroup.is_public && !isOwner) ? [] : [{ value: 'members', label: 'Leden', icon: Users }]),
+              { value: 'ranking', label: 'Ranglijst', icon: Trophy },
               { value: 'posts', label: 'Posts', icon: Newspaper },
             ].map((tab) => (
               <button 
@@ -1384,6 +1485,159 @@ export default function Studie() {
         </div>
 
         {/* Tab Contents */}
+
+        {currentTab === 'ranking' && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-1 rounded-xl bg-muted p-1 w-fit">
+                {([
+                  { value: "dag", label: "Dag" },
+                  { value: "week", label: "Week" },
+                  { value: "maand", label: "Maand" },
+                ] as const).map((period) => (
+                  <button
+                    key={period.value}
+                    onClick={() => setRankingPeriod(period.value)}
+                    className={"rounded-lg px-4 py-2 text-sm font-medium transition-all " + (
+                      rankingPeriod === period.value
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {period.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-full h-9 w-9"
+                  aria-label="Vorige periode"
+                  onClick={() => setRankingDate((date) =>
+                    rankingPeriod === "dag" ? subDays(date, 1)
+                      : rankingPeriod === "week" ? subWeeks(date, 1)
+                        : subMonths(date, 1)
+                  )}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <span className="min-w-[150px] text-center text-sm font-medium capitalize">
+                  {rankingPeriod === "dag"
+                    ? format(rankingDate, "d MMMM yyyy", { locale: nl })
+                    : rankingPeriod === "week"
+                      ? format(startOfWeek(rankingDate, { weekStartsOn: 1 }), "d MMM", { locale: nl }) + " – " + format(endOfWeek(rankingDate, { weekStartsOn: 1 }), "d MMM yyyy", { locale: nl })
+                      : format(rankingDate, "MMMM yyyy", { locale: nl })}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-full h-9 w-9"
+                  aria-label="Volgende periode"
+                  onClick={() => setRankingDate((date) =>
+                    rankingPeriod === "dag" ? addDays(date, 1)
+                      : rankingPeriod === "week" ? addWeeks(date, 1)
+                        : addMonths(date, 1)
+                  )}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="rounded-2xl">
+                <CardContent className="p-4">
+                  <p className="text-sm text-muted-foreground">Totale studietijd</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {formatMinutes(Math.floor(rankingEntries.reduce((sum, entry) => sum + entry.seconds, 0) / 60))}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="rounded-2xl">
+                <CardContent className="p-4">
+                  <p className="text-sm text-muted-foreground">Gemiddelde per lid</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {formatMinutes(Math.floor(rankingEntries.reduce((sum, entry) => sum + entry.seconds, 0) / 60 / Math.max(rankingEntries.length, 1)))}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card className="rounded-2xl">
+                <CardContent className="p-4">
+                  <p className="text-sm text-muted-foreground">Jouw positie</p>
+                  <p className="mt-1 text-xl font-bold">
+                    {rankingEntries.findIndex((entry) => entry.userId === user.id) >= 0
+                      ? "#" + (rankingEntries.findIndex((entry) => entry.userId === user.id) + 1)
+                      : "—"}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="rounded-2xl overflow-hidden">
+              <CardContent className="p-0">
+                {rankingLoading && rankingEntries.length === 0 ? (
+                  <div className="py-12 flex justify-center">
+                    <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-primary" />
+                  </div>
+                ) : rankingEntries.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-muted-foreground">
+                    Nog geen studietijd in deze periode.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {rankingEntries.map((entry, index) => {
+                      const maxSeconds = Math.max(rankingEntries[0]?.seconds || 0, 1);
+                      const percentage = Math.max(entry.seconds > 0 ? 3 : 0, (entry.seconds / maxSeconds) * 100);
+                      const hours = Math.floor(entry.seconds / 3600);
+                      const minutes = Math.floor((entry.seconds % 3600) / 60);
+                      const seconds = entry.seconds % 60;
+                      const isCurrentUser = entry.userId === user.id;
+                      return (
+                        <div
+                          key={entry.userId}
+                          className={"flex items-center gap-3 sm:gap-4 p-4 sm:p-5 " + (isCurrentUser ? "bg-primary/5" : "")}
+                        >
+                          <div className={"flex items-center justify-center shrink-0 w-10 h-10 rounded-full font-semibold " + (
+                            index === 0 ? "bg-primary text-primary-foreground"
+                              : index === 1 ? "bg-muted-foreground/20 text-foreground"
+                                : index === 2 ? "bg-secondary text-secondary-foreground"
+                                  : "border border-border text-muted-foreground"
+                          )}>
+                            {index + 1}
+                          </div>
+                          <Avatar className="w-11 h-11 shrink-0">
+                            {entry.avatarUrl && <AvatarImage src={entry.avatarUrl} className="object-cover" />}
+                            <AvatarFallback className="bg-primary/10 text-primary font-medium">
+                              {getInitials(entry.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium truncate">{entry.name}</p>
+                              {isCurrentUser && <span className="text-xs text-primary font-medium">Jij</span>}
+                            </div>
+                            <div className="mt-2 h-2 rounded-full bg-muted overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-primary transition-all"
+                                style={{ width: percentage + "%" }}
+                              />
+                            </div>
+                          </div>
+                          <p className={"shrink-0 text-sm sm:text-base font-semibold tabular-nums " + (index === 0 ? "text-primary" : "text-foreground")}>
+                            {hours}:{String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
         {currentTab === 'posts' && (
           <GroupPosts groupId={selectedGroup.id} isPublicGroup={selectedGroup.is_public} isAdmin={isOwner} />
         )}
