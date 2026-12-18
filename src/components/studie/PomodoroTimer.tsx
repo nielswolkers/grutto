@@ -655,7 +655,68 @@ export default function PomodoroTimer({
 
   if (isFullscreen) {
     return (
-      <div className="fixed inset-0 z-[100] grid grid-cols-1 overflow-y-auto bg-background lg:h-screen lg:grid-cols-[minmax(0,1fr)_25rem] lg:overflow-hidden">
+      <div className="pomodoro-winter-scene fixed inset-0 z-[100] isolate grid grid-cols-1 overflow-y-auto lg:h-screen lg:grid-cols-[minmax(0,1fr)_29rem] lg:overflow-hidden">
+        <div className="pomodoro-winter-scene__backdrop" aria-hidden="true">
+          <div className="pomodoro-winter-scene__aurora pomodoro-winter-scene__aurora--one" />
+          <div className="pomodoro-winter-scene__aurora pomodoro-winter-scene__aurora--two" />
+          <div className="pomodoro-winter-scene__moon" />
+          <div className="pomodoro-winter-scene__stars" />
+          <div className="pomodoro-winter-scene__mountains" />
+          <svg className="pomodoro-winter-scene__cabin" viewBox="0 0 760 390" role="presentation">
+            <defs>
+              <linearGradient id="winter-cabin-wall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#654f4a" />
+                <stop offset="1" stopColor="#2c3440" />
+              </linearGradient>
+              <linearGradient id="winter-window-glow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ffe9a7" />
+                <stop offset="1" stopColor="#d97835" />
+              </linearGradient>
+              <filter id="winter-window-blur" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur stdDeviation="17" />
+              </filter>
+            </defs>
+            <path d="M0 346 Q140 300 260 340 T520 328 T760 345 V390 H0Z" fill="#dce8e7" opacity=".8" />
+            <g opacity=".78" fill="#102b3b">
+              <path d="M30 345 L92 210 L154 345Z"/><path d="M92 345 L155 175 L218 345Z"/>
+              <path d="M575 352 L642 185 L709 352Z"/><path d="M655 352 L708 225 L760 352Z"/>
+            </g>
+            <g>
+              <path d="M205 190 L385 70 L565 190 V346 H205Z" fill="url(#winter-cabin-wall)" stroke="#d7e2e0" strokeWidth="5" />
+              <path d="M172 196 L385 50 L598 196 L572 207 L385 81 L198 207Z" fill="#263849" stroke="#f0f4ed" strokeWidth="7" strokeLinejoin="round" />
+              <path d="M194 194 L385 63 L577 194" fill="none" stroke="#fffaf0" strokeWidth="11" strokeLinecap="round" />
+              <path d="M385 82 L385 344" stroke="#1c2b38" strokeWidth="5" opacity=".45" />
+              <rect x="250" y="224" width="91" height="81" rx="4" fill="#1c2c3a" stroke="#d4c3a2" strokeWidth="7" />
+              <rect className="pomodoro-winter-scene__window-glow" x="260" y="234" width="71" height="61" rx="2" fill="url(#winter-window-glow)" />
+              <path d="M295 234 V295 M260 264 H331" stroke="#694c3c" strokeWidth="5" />
+              <rect x="431" y="224" width="91" height="81" rx="4" fill="#1c2c3a" stroke="#d4c3a2" strokeWidth="7" />
+              <rect className="pomodoro-winter-scene__window-glow" x="441" y="234" width="71" height="61" rx="2" fill="url(#winter-window-glow)" />
+              <path d="M476 234 V295 M441 264 H512" stroke="#694c3c" strokeWidth="5" />
+              <rect x="353" y="247" width="65" height="99" rx="5" fill="#342d32" stroke="#a88b70" strokeWidth="5" />
+              <circle cx="404" cy="296" r="4" fill="#edc780" />
+              <path d="M470 102 V32 H510 V123" fill="#4a4b50" stroke="#d8e3e3" strokeWidth="5" />
+              <path className="pomodoro-winter-scene__smoke" d="M491 25 C458 1 526 -10 495 -36 C477 -51 520 -66 507 -85" fill="none" stroke="#e7eeee" strokeWidth="8" strokeLinecap="round" opacity=".45" />
+              <path d="M185 198 Q385 63 586 198" fill="none" stroke="#f7f9f4" strokeWidth="9" strokeLinecap="round" />
+              <g className="pomodoro-winter-scene__garland">
+                <path d="M223 167 Q385 224 550 167" fill="none" stroke="#315b47" strokeWidth="8" />
+                <circle cx="250" cy="177" r="7" fill="#f5cb73"/><circle cx="285" cy="190" r="7" fill="#d85e53"/>
+                <circle cx="320" cy="198" r="7" fill="#f5cb73"/><circle cx="356" cy="203" r="7" fill="#75b7a0"/>
+                <circle cx="393" cy="203" r="7" fill="#f5cb73"/><circle cx="430" cy="198" r="7" fill="#d85e53"/>
+                <circle cx="466" cy="190" r="7" fill="#f5cb73"/><circle cx="502" cy="177" r="7" fill="#75b7a0"/>
+              </g>
+            </g>
+            <g fill="#f1f5ee" opacity=".95">
+              <path d="M40 345 L92 235 L144 345Z"/><path d="M102 345 L155 200 L207 345Z"/>
+              <path d="M590 352 L642 214 L694 352Z"/><path d="M671 352 L708 250 L747 352Z"/>
+            </g>
+            <g fill="#e9f1ef" opacity=".8">
+              <path d="M0 365 Q155 327 300 365 T600 362 T760 366 V390 H0Z"/>
+            </g>
+          </svg>
+          <div className="pomodoro-winter-scene__snowfall pomodoro-winter-scene__snowfall--far" />
+          <div className="pomodoro-winter-scene__snowfall pomodoro-winter-scene__snowfall--near" />
+          <div className="pomodoro-winter-scene__foreground" />
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -668,7 +729,7 @@ export default function PomodoroTimer({
           <Minimize2 className="h-4 w-4" />
         </Button>
 
-        <main className="flex min-h-[70vh] items-center justify-center px-5 pb-8 pt-16 sm:px-10 lg:h-full lg:min-h-0">
+        <main className="relative z-10 flex min-h-[70vh] items-center justify-center px-5 pb-8 pt-16 sm:px-10 lg:h-full lg:min-h-0">
           <div className="flex flex-col items-center justify-center gap-8">
             <div
               className="relative flex h-[17.16rem] w-[17.16rem] items-center justify-center sm:h-[18.876rem] sm:w-[18.876rem]"

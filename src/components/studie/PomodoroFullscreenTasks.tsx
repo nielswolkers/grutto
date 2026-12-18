@@ -10,7 +10,6 @@ import {
   isSameDay,
   startOfDay,
 } from "date-fns";
-import { nl } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -164,8 +163,11 @@ export default function PomodoroFullscreenTasks() {
     repeatType: RepeatType;
     repeatInterval: number;
     repeatEndDate: Date | null;
-  }) => {
-    if (!user) return;
+  }): Promise<boolean> => {
+    if (!user) {
+      toast.error("Je bent niet ingelogd. Meld je opnieuw aan om taken toe te voegen.");
+      return false;
+    }
 
     try {
       const { error } = await supabase.from("tasks").insert({
@@ -180,12 +182,19 @@ export default function PomodoroFullscreenTasks() {
         repeat_interval: taskData.repeatInterval,
         repeat_end_date: taskData.repeatEndDate ? format(taskData.repeatEndDate, "yyyy-MM-dd") : null,
       });
+
       if (error) throw error;
       toast.success("Taak toegevoegd");
       await loadTasks();
+      return true;
     } catch (error) {
       console.error("Failed to add task:", error);
-      toast.error("Kon taak niet toevoegen");
+      const message =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Onbekende databasefout";
+      toast.error(`Kon taak niet toevoegen: ${message}`);
+      return false;
     }
   };
 
@@ -266,23 +275,12 @@ export default function PomodoroFullscreenTasks() {
     isBefore(new Date(task.due_date), startOfDay(new Date())) && !task.completed;
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l border-border bg-background">
-      <div className="shrink-0 border-b border-border px-5 pb-4 pt-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Vandaag</p>
-        <div className="mt-1 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold text-foreground">
-            Taken
-          </h2>
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-            {tasks.filter((task) => !task.completed).length} open
-          </span>
-        </div>
-        <p className="mt-1 text-sm capitalize text-muted-foreground">
-          {format(new Date(), "EEEE d MMMM", { locale: nl })}
-        </p>
+    <aside className="pomodoro-winter-scene__tasks relative z-10 flex h-full min-h-0 flex-col border-l border-border">
+      <div className="shrink-0 border-b border-border px-6 pb-5 pt-14">
+        <h2 className="text-2xl font-semibold text-foreground">Taken</h2>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
         {loading ? (
           <div className="flex justify-center py-10">
             <div className="h-7 w-7 animate-spin rounded-full border-b-2 border-primary" />
@@ -306,11 +304,11 @@ export default function PomodoroFullscreenTasks() {
                 checked={task.completed}
                 onCheckedChange={() => void handleToggleComplete(task)}
                 onClick={(event) => event.stopPropagation()}
-                className="mt-0.5 h-4 w-4 rounded-full border-2"
+                className="mt-0.5 h-5 w-5 rounded-full border-2"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className={"min-w-0 flex-1 truncate text-sm font-medium " + (task.completed ? "text-muted-foreground line-through" : isOverdue(task) ? "text-destructive" : "text-foreground")}>
+                  <p className={"min-w-0 flex-1 truncate text-base font-medium " + (task.completed ? "text-muted-foreground line-through" : isOverdue(task) ? "text-destructive" : "text-foreground")}>
                     {task.title}
                   </p>
                   {!task.completed && task.priority !== "regular" && (
@@ -320,9 +318,9 @@ export default function PomodoroFullscreenTasks() {
                   )}
                 </div>
                 {task.description && !task.completed && (
-                  <p className="mt-1 truncate text-xs text-muted-foreground">{task.description}</p>
+                  <p className="mt-1 truncate text-sm text-muted-foreground">{task.description}</p>
                 )}
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   {task.due_time && (
                     <span className="inline-flex items-center gap-1">
                       <Clock className="h-3 w-3" />
@@ -338,8 +336,8 @@ export default function PomodoroFullscreenTasks() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border p-4">
-        <Button type="button" onClick={() => setCreateOpen(true)} className="h-11 w-full rounded-full gap-2">
+      <div className="shrink-0 border-t border-border p-5">
+        <Button type="button" onClick={() => setCreateOpen(true)} className="h-12 w-full rounded-full gap-2 text-base">
           <Plus className="h-4 w-4" />
           Nieuwe taak
         </Button>

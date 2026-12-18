@@ -44,7 +44,7 @@ interface TaskCreateDialogProps {
     repeatType: RepeatType;
     repeatInterval: number;
     repeatEndDate: Date | null;
-  }) => void;
+  }) => Promise<boolean | void> | boolean | void;
   initialDate: Date;
 }
 
@@ -72,48 +72,56 @@ const TaskCreateDialog = ({ open, onOpenChange, onCreateTask, initialDate }: Tas
   const [repeatType, setRepeatType] = useState<RepeatType>(null);
   const [repeatInterval, setRepeatInterval] = useState(1);
   const [repeatEndDate, setRepeatEndDate] = useState<Date | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = () => {
-    if (!title.trim()) return;
-
-    onCreateTask({
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-      dueDate,
-      dueTime: dueTime || null,
-      addToCalendar,
-      repeatType,
-      repeatInterval,
-      repeatEndDate,
-    });
-
-    // Reset form
+  const resetForm = () => {
     setTitle("");
     setDescription("");
     setPriority("regular");
+    setDueDate(initialDate);
     setDueTime("");
     setAddToCalendar(false);
     setRepeatType(null);
     setRepeatInterval(1);
     setRepeatEndDate(null);
-    onOpenChange(false);
+  };
+
+  const handleSubmit = async () => {
+    if (!title.trim() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const saved = await onCreateTask({
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        dueDate,
+        dueTime: dueTime || null,
+        addToCalendar,
+        repeatType,
+        repeatInterval,
+        repeatEndDate,
+      });
+
+      // A false result means the database did not confirm the save.
+      if (saved === false) return;
+      resetForm();
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Failed to create task from dialog:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleClose = () => {
-    setTitle("");
-    setDescription("");
-    setPriority("regular");
-    setDueTime("");
-    setAddToCalendar(false);
-    setRepeatType(null);
-    setRepeatInterval(1);
-    setRepeatEndDate(null);
+    if (isSubmitting) return;
+    resetForm();
     onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent className="sm:max-w-[425px] rounded-2xl">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">Nieuwe taak</DialogTitle>
@@ -309,16 +317,17 @@ const TaskCreateDialog = ({ open, onOpenChange, onCreateTask, initialDate }: Tas
             <Button
               variant="outline"
               onClick={handleClose}
+              disabled={isSubmitting}
               className="flex-1 rounded-xl"
             >
               Annuleren
             </Button>
             <Button
-              onClick={handleSubmit}
-              disabled={!title.trim()}
+              onClick={() => void handleSubmit()}
+              disabled={!title.trim() || isSubmitting}
               className="flex-1 rounded-xl"
             >
-              Toevoegen
+              {isSubmitting ? "Opslaan..." : "Toevoegen"}
             </Button>
           </div>
         </div>

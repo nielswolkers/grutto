@@ -143,3 +143,205 @@
 @keyframes study-pop { 0%{transform:scale(1)} 50%{transform:scale(1.06)} 100%{transform:scale(1)} }
 @keyframes study-rise { from{opacity:0; transform:translateY(12px)} to{opacity:1; transform:none} }
 @keyframes study-confetti { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* Fullscreen Pomodoro: cozy, continuously animated winter scene */
+.pomodoro-winter-scene {
+  --background: 214 37% 13%;
+  --foreground: 42 36% 96%;
+  --muted: 0 0% 100% / 0.12;
+  --muted-foreground: 206 20% 82%;
+  --border: 0 0% 100% / 0.18;
+  --input: 0 0% 100% / 0.2;
+  --ring: 43 90% 72%;
+  background: #142638;
+  color: #fbf7ee;
+}
+.pomodoro-winter-scene__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 72%, rgba(245, 188, 118, .2), transparent 34%),
+    linear-gradient(180deg, #0b1c31 0%, #19354b 43%, #456978 75%, #a8c0bd 100%);
+}
+.pomodoro-winter-scene__aurora {
+  position: absolute;
+  width: 72vw;
+  height: 34vw;
+  top: -13%;
+  border-radius: 50%;
+  filter: blur(42px);
+  opacity: .24;
+  mix-blend-mode: screen;
+  transform: rotate(-15deg);
+  animation: winter-aurora-drift 28s ease-in-out infinite alternate;
+}
+.pomodoro-winter-scene__aurora--one {
+  left: -12%;
+  background: linear-gradient(120deg, transparent 12%, rgba(93, 197, 165, .7) 48%, rgba(113, 158, 194, .25) 70%, transparent 88%);
+}
+.pomodoro-winter-scene__aurora--two {
+  right: -24%;
+  top: -4%;
+  opacity: .16;
+  animation-duration: 36s;
+  animation-direction: alternate-reverse;
+  background: linear-gradient(120deg, transparent 10%, rgba(126, 177, 205, .7) 48%, rgba(102, 194, 162, .25) 72%, transparent 90%);
+}
+.pomodoro-winter-scene__moon {
+  position: absolute;
+  top: 9%;
+  right: 18%;
+  width: clamp(54px, 6vw, 88px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff8df 0%, #e8dfc7 58%, #b9c9cc 100%);
+  box-shadow: 0 0 35px rgba(255, 239, 195, .28), 0 0 100px rgba(255, 239, 195, .12);
+}
+.pomodoro-winter-scene__stars {
+  position: absolute;
+  inset: 0 0 24%;
+  opacity: .72;
+  background-image:
+    radial-gradient(2px 2px at 11% 22%, #fff8e6 55%, transparent 70%),
+    radial-gradient(1px 1px at 20% 12%, #fff 55%, transparent 70%),
+    radial-gradient(2px 2px at 31% 29%, #fff8e6 55%, transparent 70%),
+    radial-gradient(1px 1px at 43% 17%, #fff 55%, transparent 70%),
+    radial-gradient(2px 2px at 57% 10%, #fff8e6 55%, transparent 70%),
+    radial-gradient(1px 1px at 68% 26%, #fff 55%, transparent 70%),
+    radial-gradient(2px 2px at 79% 14%, #fff8e6 55%, transparent 70%),
+    radial-gradient(1px 1px at 91% 31%, #fff 55%, transparent 70%);
+  animation: winter-stars-twinkle 5.5s ease-in-out infinite alternate;
+}
+.pomodoro-winter-scene__mountains {
+  position: absolute;
+  inset: 38% -5% 0;
+  opacity: .44;
+  background:
+    linear-gradient(137deg, transparent 0 34%, rgba(210, 229, 227, .72) 34.2% 35%, transparent 35.2%) 0 0 / 46% 65% no-repeat,
+    linear-gradient(43deg, transparent 0 44%, rgba(223, 236, 232, .7) 44.2% 45%, transparent 45.2%) 27% 0 / 45% 75% no-repeat,
+    linear-gradient(135deg, transparent 0 42%, rgba(191, 216, 218, .64) 42.2% 43%, transparent 43.2%) 62% 4% / 47% 60% no-repeat;
+}
+.pomodoro-winter-scene__cabin {
+  position: absolute;
+  left: -2%;
+  bottom: -3%;
+  width: min(57vw, 790px);
+  height: auto;
+  opacity: .96;
+  filter: drop-shadow(0 14px 28px rgba(5, 17, 27, .32));
+}
+.pomodoro-winter-scene__window-glow {
+  animation: winter-window-glow 4.8s ease-in-out infinite alternate;
+}
+.pomodoro-winter-scene__smoke {
+  transform-origin: 50% 100%;
+  animation: winter-smoke-rise 7s ease-in-out infinite;
+}
+.pomodoro-winter-scene__garland circle {
+  animation: winter-lights-twinkle 2.4s ease-in-out infinite alternate;
+}
+.pomodoro-winter-scene__garland circle:nth-child(2n) { animation-delay: .6s; }
+.pomodoro-winter-scene__garland circle:nth-child(3n) { animation-delay: 1.1s; }
+.pomodoro-winter-scene__snowfall {
+  position: absolute;
+  inset: -35% 0 0;
+  background-repeat: repeat;
+  will-change: background-position;
+}
+.pomodoro-winter-scene__snowfall--far {
+  opacity: .58;
+  background-image:
+    radial-gradient(2px 2px at 26px 34px, rgba(255,255,255,.9) 50%, transparent 72%),
+    radial-gradient(1.5px 1.5px at 106px 84px, rgba(255,255,255,.8) 50%, transparent 72%),
+    radial-gradient(1px 1px at 68px 144px, rgba(255,255,255,.7) 50%, transparent 72%);
+  background-size: 154px 184px;
+  animation: winter-snow-fall 25s linear infinite;
+}
+.pomodoro-winter-scene__snowfall--near {
+  opacity: .82;
+  background-image:
+    radial-gradient(3px 3px at 38px 55px, rgba(255,255,255,.94) 50%, transparent 72%),
+    radial-gradient(2px 2px at 118px 122px, rgba(255,255,255,.82) 50%, transparent 72%),
+    radial-gradient(2.5px 2.5px at 184px 28px, rgba(255,255,255,.9) 50%, transparent 72%);
+  background-size: 224px 238px;
+  animation: winter-snow-fall 15s linear infinite, winter-snow-sway 7s ease-in-out infinite alternate;
+}
+.pomodoro-winter-scene__foreground {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: -11%;
+  height: 22%;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, rgba(232, 242, 238, .88), #d4e4e3 72%, #c4d9d9);
+  box-shadow: 0 -18px 48px rgba(232, 245, 242, .12);
+}
+.pomodoro-winter-scene__tasks {
+  background: rgba(15, 31, 45, .58);
+  border-color: rgba(255, 255, 255, .2);
+  color: #fbf7ee;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: -18px 0 55px rgba(5, 17, 27, .16);
+}
+.pomodoro-winter-scene__tasks > div {
+  border-color: rgba(255, 255, 255, .16);
+}
+.pomodoro-winter-scene__tasks > div > div[class*="rounded-2xl"] {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(255, 255, 255, .17);
+}
+@keyframes winter-snow-fall {
+  from { background-position: 0 -15vh, 42px -8vh, 88px -22vh; }
+  to { background-position: 18px 110vh, 54px 118vh, 74px 106vh; }
+}
+@keyframes winter-snow-sway {
+  from { transform: translateX(-1.5%); }
+  to { transform: translateX(1.5%); }
+}
+@keyframes winter-aurora-drift {
+  from { transform: translate3d(-4%, 0, 0) rotate(-15deg) scale(.96); }
+  to { transform: translate3d(5%, 6%, 0) rotate(-8deg) scale(1.08); }
+}
+@keyframes winter-stars-twinkle {
+  from { opacity: .42; }
+  to { opacity: .9; }
+}
+@keyframes winter-window-glow {
+  from { opacity: .82; }
+  to { opacity: 1; }
+}
+@keyframes winter-smoke-rise {
+  0% { opacity: .2; transform: translateY(14px) scale(.8); }
+  60% { opacity: .5; }
+  100% { opacity: 0; transform: translateY(-38px) scale(1.25); }
+}
+@keyframes winter-lights-twinkle {
+  from { opacity: .62; filter: drop-shadow(0 0 2px currentColor); }
+  to { opacity: 1; filter: drop-shadow(0 0 8px currentColor); }
+}
+@media (max-width: 1023px) {
+  .pomodoro-winter-scene__cabin {
+    width: min(82vw, 620px);
+    opacity: .52;
+  }
+  .pomodoro-winter-scene__tasks {
+    min-height: 65vh;
+    border-left: 0;
+    border-top: 1px solid rgba(255,255,255,.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pomodoro-winter-scene__aurora,
+  .pomodoro-winter-scene__stars,
+  .pomodoro-winter-scene__window-glow,
+  .pomodoro-winter-scene__smoke,
+  .pomodoro-winter-scene__garland circle,
+  .pomodoro-winter-scene__snowfall,
+  .pomodoro-winter-scene__snowfall--near {
+    animation: none !important;
+  }
+}
