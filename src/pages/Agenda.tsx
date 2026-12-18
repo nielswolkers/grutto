@@ -534,7 +534,8 @@ const Agenda = () => {
             invitee_id: inviteeId,
             status: 'pending',
           }));
-          await supabase.from("event_invitations").insert(invitations);
+          const { error: invitationError } = await supabase.from("event_invitations").insert(invitations);
+          if (invitationError) throw invitationError;
 
           // Send notifications
           const notifications = meetingInvitees.map(inviteeId => ({
@@ -543,7 +544,8 @@ const Agenda = () => {
             type: 'meeting_invite',
             message: `Je bent uitgenodigd voor "${meetingTitle.trim()}"`,
           }));
-          await supabase.from("notifications").insert(notifications);
+          const { error: notificationError } = await supabase.from("notifications").insert(notifications);
+          if (notificationError) throw notificationError;
         }
       } else {
         // Create new meeting
@@ -571,7 +573,8 @@ const Agenda = () => {
               invitee_id: inviteeId,
               status: 'pending',
             }));
-            await supabase.from("event_invitations").insert(invitations);
+            const { error: invitationError } = await supabase.from("event_invitations").insert(invitations);
+          if (invitationError) throw invitationError;
 
             // Send notifications
             const notifications = meetingInvitees.map(inviteeId => ({
@@ -580,7 +583,8 @@ const Agenda = () => {
               type: 'meeting_invite',
               message: `Je bent uitgenodigd voor "${meetingTitle.trim()}"`,
             }));
-            await supabase.from("notifications").insert(notifications);
+            const { error: notificationError } = await supabase.from("notifications").insert(notifications);
+          if (notificationError) throw notificationError;
           }
         }
       }
