@@ -73,6 +73,27 @@ function SidebarReorderItem({
 }) {
   const controls = useDragControls();
   const Icon = item.Icon;
+  const [handleHovered, setHandleHovered] = useState(false);
+  const [handlePressed, setHandlePressed] = useState(false);
+  const [hideHandleUntilLeave, setHideHandleUntilLeave] = useState(false);
+
+  useEffect(() => {
+    if (!handlePressed) return;
+
+    const hideAfterRelease = () => {
+      setHandlePressed(false);
+      setHideHandleUntilLeave(true);
+    };
+
+    window.addEventListener('pointerup', hideAfterRelease);
+    window.addEventListener('pointercancel', hideAfterRelease);
+    return () => {
+      window.removeEventListener('pointerup', hideAfterRelease);
+      window.removeEventListener('pointercancel', hideAfterRelease);
+    };
+  }, [handlePressed]);
+
+  const showHandle = handleHovered && !hideHandleUntilLeave;
 
   return (
     <Reorder.Item
@@ -119,11 +140,18 @@ function SidebarReorderItem({
         title="Sleep om te verplaatsen"
         data-sidebar-reorder-handle
         disabled={!canReorder}
+        onPointerEnter={() => setHandleHovered(true)}
+        onPointerLeave={() => {
+          setHandleHovered(false);
+          setHideHandleUntilLeave(false);
+        }}
         onPointerDown={(event) => {
           if (!canReorder) return;
+          setHandlePressed(true);
+          setHideHandleUntilLeave(false);
           controls.start(event);
         }}
-        className="absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground hover:opacity-100 focus:opacity-100 active:cursor-grabbing disabled:cursor-default"
+        className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing disabled:cursor-default " + (showHandle ? "opacity-100" : "opacity-0")}
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -371,26 +399,34 @@ export function Sidebar() {
       </div>
 
       {/* Main menu: items slide into their new position instead of swapping places. */}
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3" aria-busy={!orderLoaded}>
         <div className="mb-2 h-6" />
-        <Reorder.Group
-          axis="y"
-          as="div"
-          values={visibleItems.map((item) => item.id)}
-          onReorder={handleReorder}
-          className="space-y-1"
-        >
-          {visibleItems.map((item) => (
-            <SidebarReorderItem
-              key={item.id}
-              item={item}
-              textOpacity={textOpacity}
-              isDraggingSidebar={isDragging}
-              canReorder={orderLoaded}
-              onDragEnd={persistCurrentOrder}
-            />
-          ))}
-        </Reorder.Group>
+        {orderLoaded ? (
+          <Reorder.Group
+            axis="y"
+            as="div"
+            values={visibleItems.map((item) => item.id)}
+            onReorder={handleReorder}
+            className="space-y-1"
+          >
+            {visibleItems.map((item) => (
+              <SidebarReorderItem
+                key={item.id}
+                item={item}
+                textOpacity={textOpacity}
+                isDraggingSidebar={isDragging}
+                canReorder={orderLoaded}
+                onDragEnd={persistCurrentOrder}
+              />
+            ))}
+          </Reorder.Group>
+        ) : (
+          <div className="space-y-1" aria-hidden="true">
+            {SIDEBAR_ITEMS.filter((item) => !item.plusOnly || plusEnabled).map((item) => (
+              <div key={item.id} className="h-10 rounded-lg bg-sidebar-accent/25 animate-pulse" />
+            ))}
+          </div>
+        )}
       </nav>
 
       {/* Bottom Section stays fixed, separate from the reorderable main menu. */}
