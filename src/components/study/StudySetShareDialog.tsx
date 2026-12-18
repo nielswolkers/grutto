@@ -31,13 +31,24 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
     try {
       const { data: session } = await supabase.auth.getSession();
       const uid = session.session?.user.id!;
-      const inserts = selected.map((u) => ({
+      const shareInserts = selected.map((u) => ({
+        set_id: setId,
+        shared_by_user_id: uid,
+        shared_with_user_id: u.id,
+      }));
+      const { error: shareError } = await supabase
+        .from("study_set_shares")
+        .upsert(shareInserts, { onConflict: "set_id,shared_by_user_id,shared_with_user_id" });
+      if (shareError) throw shareError;
+
+      const notificationInserts = selected.map((u) => ({
         recipient_id: u.id,
         sender_id: uid,
         type: "studyset_share",
         message: `heeft de studieset "${setTitle}" met je gedeeld: ${shareUrl}`,
       }));
-      await supabase.from("notifications").insert(inserts);
+      const { error: notificationError } = await supabase.from("notifications").insert(notificationInserts);
+      if (notificationError) throw notificationError;
       rememberUsers(selected);
       toast.success(`Gedeeld met ${selected.length} gebruiker(s)`);
       onClose();
@@ -64,7 +75,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Studieset Delen</DialogTitle>
-          <DialogDescription>Deel "{setTitle}" met andere gebruikers</DialogDescription>
+          <DialogDescription>Alleen wederzijdse volgers die je selecteert kunnen de set openen, ook via de link.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <UserPicker selected={selected} onChange={setSelected} />
