@@ -629,10 +629,9 @@ export default function Studie() {
   };
 
 
-  const pauseStudySession = async () => {
+  const pauseStudySession = async (pausedAt: number = Date.now()) => {
     if (!isStudying || isPaused || !currentSessionId) return;
 
-    const pausedAt = Date.now();
     const exactElapsedTime = studyStartTime
       ? Math.max(0, Math.floor((pausedAt - studyStartTime.getTime()) / 1000))
       : elapsedTime;
@@ -735,9 +734,9 @@ export default function Studie() {
     return sharedStartAt;
   };
 
-  const pausePomodoroStudySession = async () => {
+  const pausePomodoroStudySession = async (pausedAt: number) => {
     setIsPomodoroRunning(false);
-    if (isStudying && !isPaused) await pauseStudySession();
+    if (isStudying && !isPaused) await pauseStudySession(pausedAt);
   };
 
   const formatTime = (seconds: number) => {

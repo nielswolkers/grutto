@@ -137,7 +137,7 @@ const PHASE_LABELS: Record<Phase, string> = {
 
 interface PomodoroTimerProps {
   onFocusStart: () => Promise<number | null>;
-  onFocusPause: () => Promise<void>;
+  onFocusPause: (pausedAt: number) => Promise<void>;
 }
 
 export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTimerProps) {
@@ -192,7 +192,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
       if (current.endAt !== deadline || !current.isRunning) return;
 
       completedDeadlineRef.current = deadline;
-      if (current.phase === "focus") void onFocusPauseRef.current();
+      if (current.phase === "focus") void onFocusPauseRef.current(deadline);
       setTimer((previous) => {
         if (previous.endAt !== deadline || !previous.isRunning) return previous;
 
@@ -261,14 +261,15 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
 
   const toggleTimer = async () => {
     if (timer.isRunning && timer.endAt !== null) {
-      const remaining = Math.max(0, Math.ceil((timer.endAt - Date.now()) / 1000));
+      const pausedAt = Date.now();
+      const remaining = Math.max(0, Math.ceil((timer.endAt - pausedAt) / 1000));
       setTimer((current) => ({
         ...current,
         isRunning: false,
         endAt: null,
         remainingSeconds: remaining,
       }));
-      if (timer.phase === "focus") await onFocusPause();
+      if (timer.phase === "focus") await onFocusPause(pausedAt);
       return;
     }
 
@@ -287,7 +288,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
   };
 
   const resetTimer = () => {
-    if (timer.isRunning && timer.phase === "focus") void onFocusPause();
+    const pausedAt = Date.now();
+    if (timer.isRunning && timer.phase === "focus") void onFocusPause(pausedAt);
     completedDeadlineRef.current = null;
     const seconds = timer.settings[timer.phase] * 60;
     setTimer((current) => ({
@@ -300,7 +302,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
   };
 
   const selectPhase = (phase: Phase) => {
-    if (timer.isRunning && timer.phase === "focus" && phase !== "focus") void onFocusPause();
+    const pausedAt = Date.now();
+    if (timer.isRunning && timer.phase === "focus" && phase !== "focus") void onFocusPause(pausedAt);
     completedDeadlineRef.current = null;
     const seconds = timer.settings[phase] * 60;
     setTimer((current) => ({
