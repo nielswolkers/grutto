@@ -219,16 +219,18 @@ export function Sidebar() {
     if (!user?.id) return;
 
     const orderToSave = [...itemOrderRef.current];
-    void supabase
-      .from('profiles')
-      .update({ sidebar_order: orderToSave })
-      .eq('user_id', user.id)
-      .then(({ error }) => {
-        if (error) console.warn('Kon de Grutto-menuvolgorde niet opslaan:', error);
-      })
-      .catch((error) => {
+    void (async () => {
+      try {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ sidebar_order: orderToSave })
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+      } catch (error) {
         console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
-      });
+      }
+    })();
   };
 
   const handleReorder = (newVisibleOrder: string[]) => {
