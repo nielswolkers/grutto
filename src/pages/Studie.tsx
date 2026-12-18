@@ -22,6 +22,7 @@ import { MemberStatsGrid } from "@/components/studie/MemberStatsGrid";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedGroups } from "@/hooks/useVerifiedStatus";
 import { fireConfetti } from "@/components/ConfettiOverlay";
+import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
 
 interface StudyGroup {
   id: string;
@@ -161,6 +162,7 @@ function OwnerMemberCard({
 
 export default function Studie() {
   const { user } = useAuth();
+  const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
   const navigate = useNavigate();
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const groupsRef = useRef<StudyGroup[]>([]);
@@ -1213,6 +1215,9 @@ export default function Studie() {
                 <Users className="w-10 h-10" />
               </AvatarFallback>
             </Avatar>
+            {unreadGroupIds.has(selectedGroup.id) && (
+              <span className="absolute right-1 top-1 h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
+            )}
           </div>
         </div>
 
@@ -1438,6 +1443,9 @@ export default function Studie() {
               >
                 <tab.icon className="w-4 h-4" />
                 {tab.label}
+                {tab.value === "posts" && unreadGroupIds.has(selectedGroup.id) && (
+                  <span className="ml-0.5 h-2 w-2 rounded-full bg-red-500" />
+                )}
               </button>
             ))}
           </div>
@@ -1886,14 +1894,19 @@ export default function Studie() {
               <CardContent className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <Avatar className="w-12.5 h-12.5 bg-background" style={{ width: '3.125rem', height: '3.125rem' }}>
-                      {group.avatar_url ? (
-                        <AvatarImage src={group.avatar_url} className="object-cover" />
-                      ) : null}
-                      <AvatarFallback className="bg-background text-primary">
-                        <Users className="w-6 h-6" />
-                      </AvatarFallback>
-                    </Avatar>
+                    <div className="relative shrink-0">
+                      <Avatar className="w-12.5 h-12.5 bg-background" style={{ width: '3.125rem', height: '3.125rem' }}>
+                        {group.avatar_url ? (
+                          <AvatarImage src={group.avatar_url} className="object-cover" />
+                        ) : null}
+                        <AvatarFallback className="bg-background text-primary">
+                          <Users className="w-6 h-6" />
+                        </AvatarFallback>
+                      </Avatar>
+                      {unreadGroupIds.has(group.id) && (
+                        <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
+                      )}
+                    </div>
                     <div>
                       <h3 className="font-semibold text-foreground flex items-center gap-1">
                         {group.name}
