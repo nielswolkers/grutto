@@ -554,11 +554,6 @@ export default function PomodoroTimer({
 
   return (
     <div className={isFullscreen ? "fixed inset-0 z-[100] overflow-y-auto bg-background p-4 sm:p-8" : "mx-auto max-w-6xl space-y-7"}>
-      {isFullscreen && (
-        <Button type="button" variant="outline" size="sm" onClick={exitFullscreen} className="absolute right-5 top-5 z-10 rounded-full gap-2">
-          <Minimize2 className="h-4 w-4" /> Sluiten
-        </Button>
-      )}
       <div className={isFullscreen ? "mx-auto flex min-h-full max-w-7xl flex-col justify-center gap-6 py-16" : "space-y-4"}>
       <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="h-full overflow-hidden rounded-3xl border-border/80 shadow-sm">
@@ -627,28 +622,21 @@ export default function PomodoroTimer({
                   </div>
                 </DialogContent>
               </Dialog>
-              <div className="inline-flex rounded-full bg-muted p-1.5" role="tablist" aria-label="Timerfase">
-              {(["focus", "shortBreak"] as Phase[]).map((phase) => {
-                const selected = phase === "focus" ? timer.phase === "focus" : timer.phase !== "focus";
-                return (
-                  <button
-                    key={phase}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => selectPhase(phase)}
-                    className={"relative isolate rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-200 sm:px-6 " + (selected ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-                  >
-                    {selected && <motion.span layoutId="pomodoro-phase-pill" className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                    <span className="relative z-10">{phase === "focus" ? "Focus" : "Pauze"}</span>
-                  </button>
-                );
-              })}
-              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={endSession}
+                className="h-10 w-10 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-950/70"
+                aria-label="Studiesessie beëindigen"
+                title="Studiesessie beëindigen"
+              >
+                <Square className="h-4 w-4 fill-current" />
+              </Button>
             </div>
           </div>
 
-          <CardContent className="px-4 py-5 sm:px-5 sm:py-5">
+          <CardContent className="flex flex-col px-5 py-6 sm:px-6 sm:py-6">
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
@@ -773,13 +761,20 @@ export default function PomodoroTimer({
                   </Button>
                 </div>
               </div>
-              <div className="mt-4 flex justify-center">
-                <Button type="button" variant="destructive" onClick={endSession} className="h-10 rounded-xl px-5">
-                  <Square className="mr-2 h-4 w-4" />
-                  Studiesessie beëindigen
-                </Button>
-              </div>
             </motion.div>
+            <div className="mt-2 flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+                className="h-9 w-9 rounded-full"
+                aria-label={isFullscreen ? "Volledig scherm sluiten" : "Scherm vergroten"}
+                title={isFullscreen ? "Terug naar normaal scherm" : "Scherm vergroten"}
+              >
+                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -830,13 +825,6 @@ export default function PomodoroTimer({
           </Card>
         </div>
       </div>
-      {!isFullscreen && (
-        <div className="flex justify-end">
-          <Button type="button" variant="outline" size="icon" onClick={enterFullscreen} className="rounded-full" aria-label="Scherm vergroten" title="Scherm vergroten">
-            <Maximize2 className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
       </div>
     </div>
   );
