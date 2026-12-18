@@ -903,10 +903,10 @@ export default function PomodoroTimer({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7">
+    <div className="w-full min-w-0 space-y-7">
       <div className="space-y-4">
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
-        <Card className="h-fit self-start overflow-hidden rounded-3xl border-border/80 shadow-sm">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Card className="h-fit w-full min-w-0 self-start overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-1 sm:px-5">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="flex items-center gap-2">
@@ -1066,9 +1066,9 @@ export default function PomodoroTimer({
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
-              className="grid w-full grid-cols-[13.2rem_minmax(0,1fr)] items-center justify-start gap-1 sm:grid-cols-[14.52rem_minmax(0,1fr)] sm:gap-4"
+              className="grid w-full min-w-0 grid-cols-1 items-center justify-items-center gap-3 sm:grid-cols-[14.52rem_minmax(0,1fr)] sm:justify-items-stretch sm:gap-4"
             >
-              <div className="flex shrink-0 items-center justify-start">
+              <div className="flex w-full min-w-0 items-center justify-center sm:w-auto sm:justify-start">
                 <div
                   className="relative flex h-[13.2rem] w-[13.2rem] items-center justify-center sm:h-[14.52rem] sm:w-[14.52rem]"
                   role="timer"
@@ -1204,8 +1204,8 @@ export default function PomodoroTimer({
           </CardContent>
         </Card>
 
-        <div className="h-fit">
-          <Card className="h-fit rounded-3xl border-border/80 shadow-sm">
+        <div className="h-fit min-w-0">
+          <Card className="h-fit w-full min-w-0 rounded-3xl border-border/80 shadow-sm">
             <CardContent className="flex flex-col p-6">
               <div className="mb-4 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
