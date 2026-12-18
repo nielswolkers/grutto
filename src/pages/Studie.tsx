@@ -241,16 +241,15 @@ export default function Studie() {
       setLiveStudyingUsers(studyingUsers);
     });
 
-    const updatePresence = async () => {
-      const status = await presenceChannel.subscribe();
-      if (status === "SUBSCRIBED" && isStudying && !isPaused) {
+    presenceChannel.subscribe(async (status) => {
+      if (status !== "SUBSCRIBED") return;
+
+      if (isStudying && !isPaused) {
         await presenceChannel.track({ studying: true, since: new Date().toISOString() });
-      } else if (status === "SUBSCRIBED") {
+      } else {
         await presenceChannel.untrack();
       }
-    };
-
-    void updatePresence();
+    });
     return () => {
       void presenceChannel.untrack();
       void supabase.removeChannel(presenceChannel);
