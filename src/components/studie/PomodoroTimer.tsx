@@ -359,27 +359,9 @@ export default function PomodoroTimer() {
             </div>
           </div>
 
-          <CardContent className="px-5 py-5 sm:px-8">
+          <CardContent className="px-5 py-4 sm:px-8 sm:py-4">
             <motion.div layout transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }} className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-10">
-              <div className="flex flex-col items-center">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={timer.phase}
-                    initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
-                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex flex-col items-center"
-                  >
-                    <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
-                      {phaseIcon}
-                      {PHASE_LABELS[timer.phase]}
-                    </div>
-                    <p className="mb-3 text-xs text-muted-foreground">
-                      {PHASE_DESCRIPTIONS[timer.phase]}
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
+              <div className="flex shrink-0 flex-col items-center">
                 <div className="relative flex h-52 w-52 items-center justify-center" role="timer" aria-label={timeLabel}>
               <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
                 <circle
@@ -434,7 +416,28 @@ export default function PomodoroTimer() {
 
               </div>
 
-              <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
+              <div className="flex w-full flex-col items-center justify-center gap-2 sm:w-40 sm:items-stretch sm:gap-3">
+                <div className="flex min-h-[42px] w-full items-center justify-center sm:justify-start">
+                                  <AnimatePresence mode="wait" initial={false}>
+                                    <motion.div
+                                      key={timer.phase}
+                                      initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                                      exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+                                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                                      className="flex flex-col items-center"
+                                    >
+                                      <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
+                                        {phaseIcon}
+                                        {PHASE_LABELS[timer.phase]}
+                                      </div>
+                                      <p className="mb-3 text-xs text-muted-foreground">
+                                        {PHASE_DESCRIPTIONS[timer.phase]}
+                                      </p>
+                                    </motion.div>
+                                  </AnimatePresence>
+                </div>
+                <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
               <Button
                 size="lg"
                 onClick={toggleTimer}
@@ -477,7 +480,8 @@ export default function PomodoroTimer() {
                 Volgende
                 <SkipForward className="ml-2 h-4 w-4" />
               </Button>
-            </div>
+                </div>
+              </div>
             </motion.div>
           </CardContent>
         </Card>
