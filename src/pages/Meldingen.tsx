@@ -731,7 +731,13 @@ const Meldingen = () => {
           {/* Regular Notifications */}
           {notifications.map((notification) => {
             const isDeleteNotification = notification.type === 'file_deleted' || notification.type === 'folder_deleted';
-            const isShareNotification = notification.type === 'file_shared';
+            const isShareNotification = ['file_share', 'file_shared', 'studyset_share'].includes(notification.type);
+            const senderFullName =
+              notification.profiles?.full_name?.trim() ||
+              notification.profiles?.display_name?.trim() ||
+              notification.profiles?.username ||
+              'Onbekende afzender';
+            const shareMessage = notification.message?.trim();
             const canOpenFile = notification.file_id && notification.files && !notification.files.deleted_at;
 
             return (
@@ -743,10 +749,13 @@ const Meldingen = () => {
                   <p className="text-[15px] flex-1">
                     {isShareNotification ? (
                       <>
-                        <span className="font-semibold">
-                          {notification.profiles?.full_name || notification.profiles?.display_name || notification.profiles?.username}
-                        </span>
-                        {' '}heeft een bestand met u gedeeld.
+                        <span className="font-semibold">{senderFullName}</span>
+                        {' '}
+                        {shareMessage?.match(/^heeft\\b/i)
+                          ? shareMessage
+                          : notification.type === 'file_shared'
+                            ? 'heeft een bestand met je gedeeld.'
+                            : shareMessage}
                       </>
                     ) : (
                       notification.message
