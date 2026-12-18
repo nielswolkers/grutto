@@ -108,16 +108,42 @@ export async function updateStudySet(
   if (patch.description !== undefined) upd.description = patch.description;
   if (patch.emoji !== undefined) upd.emoji = patch.emoji;
   if (patch.subjectId !== undefined) upd.subject_id = patch.subjectId;
+
   if (Object.keys(upd).length) {
-    const { error } = await supabase.from("study_sets").update(upd).eq("id", id);
+    const { data, error } = await supabase
+      .from("study_sets")
+      .update(upd)
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("De studieset kon niet worden bijgewerkt.");
+  }
+
+  // The overview reads the user's subject assignment from study_set_library,
+  // so keep the owner's library entry in sync with the study_sets record.
+  if (patch.subjectId !== undefined) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Je moet ingelogd zijn om het vak te wijzigen.");
+
+    const { error } = await supabase
+      .from("study_set_library")
+      .upsert(
+        { user_id: user.id, set_id: id, subject_id: patch.subjectId },
+        { onConflict: "user_id,set_id" },
+      );
     if (error) throw error;
   }
+
   if (patch.cards) {
-    await supabase.from("study_cards").delete().eq("set_id", id);
+    const { error: deleteError } = await supabase.from("study_cards").delete().eq("set_id", id);
+    if (deleteError) throw deleteError;
+
     if (patch.cards.length > 0) {
-      await supabase.from("study_cards").insert(
+      const { error: insertError } = await supabase.from("study_cards").insert(
         patch.cards.map((c, i) => ({ set_id: id, term: c.term, definition: c.definition, position: i })),
       );
+      if (insertError) throw insertError;
     }
   }
 }
