@@ -14,6 +14,8 @@ import {
   SkipForward,
   Pencil,
   Square,
+  Star,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
@@ -67,6 +69,61 @@ function safeMinutes(value: unknown, fallback: number) {
 function safeCount(value: unknown, fallback: number, min: number, max: number) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
+}
+
+interface FavoritePreset {
+  id: string;
+  name: string;
+  settings: Settings;
+}
+
+const FAVORITES_STORAGE_KEY = "grutto-pomodoro-favorites-v1";
+
+function normalizeSettings(value: Partial<Settings> | undefined): Settings {
+  const focusBlocks = safeCount(value?.focusBlocks, DEFAULT_SETTINGS.focusBlocks, 1, 12);
+  return {
+    focus: safeMinutes(value?.focus, DEFAULT_SETTINGS.focus),
+    shortBreak: safeMinutes(value?.shortBreak, DEFAULT_SETTINGS.shortBreak),
+    longBreak: safeMinutes(value?.longBreak, DEFAULT_SETTINGS.longBreak),
+    focusBlocks,
+    longBreaks: Math.min(
+      safeCount(value?.longBreaks, DEFAULT_SETTINGS.longBreaks, 0, 6),
+      Math.max(0, focusBlocks - 1),
+    ),
+  };
+}
+
+function describeSettings(settings: Settings) {
+  return `${settings.focus}/${settings.shortBreak}/${settings.longBreak} min · ${settings.focusBlocks} focusblokken · ${settings.longBreaks} lange pauzes`;
+}
+
+function loadFavoritePresets(): FavoritePreset[] {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return [];
+
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved)) return [];
+
+    return saved
+      .filter((item): item is { id: string; settings: Partial<Settings> } =>
+        Boolean(item && typeof item.id === "string" && item.settings && typeof item.settings === "object"),
+      )
+      .map((item) => {
+        const settings = normalizeSettings(item.settings);
+        return {
+          id: item.id,
+          settings,
+          name: typeof (item as { name?: unknown }).name === "string"
+            ? (item as { name: string }).name
+            : describeSettings(settings),
+        };
+      });
+  } catch {
+    return [];
+  }
 }
 
 function shouldTakeLongBreak(completedFocusBlocks: number, settings: Settings) {
@@ -207,6 +264,8 @@ export default function PomodoroTimer({
   const [selectedSubject, setSelectedSubject] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [draftSettings, setDraftSettings] = useState<Settings>(() => ({ ...timer.settings }));
+  const [favoritePresets, setFavoritePresets] = useState<FavoritePreset[]>(loadFavoritePresets);
+  const [selectedFavoriteId, setSelectedFavoriteId] = useState<string | null>(null);
   const timerRef = useRef(timer);
   const onFocusPauseRef = useRef(onFocusPause);
   const onEndSessionRef = useRef(onEndSession);
@@ -237,6 +296,14 @@ export default function PomodoroTimer({
   useEffect(() => {
     timerRef.current = timer;
   }, [timer]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoritePresets));
+    } catch {
+      // Favourites remain available in memory if browser storage is unavailable.
+    }
+  }, [favoritePresets]);
 
   useEffect(() => {
     try {
@@ -485,19 +552,45 @@ export default function PomodoroTimer({
 
   const openSettings = () => {
     setDraftSettings({ ...timer.settings });
+    setSelectedFavoriteId(null);
     setSettingsMode("edit");
     setSettingsOpen(true);
   };
 
-  const saveSettings = async () => {
-    const normalizedSettings: Settings = {
-      ...draftSettings,
-      focusBlocks: safeCount(draftSettings.focusBlocks, DEFAULT_SETTINGS.focusBlocks, 1, 12),
-      longBreaks: Math.min(
-        safeCount(draftSettings.longBreaks, DEFAULT_SETTINGS.longBreaks, 0, 6),
-        Math.max(0, draftSettings.focusBlocks - 1),
-      ),
+  const saveFavoritePreset = () => {
+    const settings = normalizeSettings(draftSettings);
+    const existing = favoritePresets.find(
+      (favorite) => JSON.stringify(favorite.settings) === JSON.stringify(settings),
+    );
+    if (existing) {
+      toast.info("Deze instellingen staan al bij je favorieten");
+      return;
+    }
+
+    const favorite: FavoritePreset = {
+      id: `pomodoro-${Date.now()}-${favoritePresets.length + 1}`,
+      name: describeSettings(settings),
+      settings,
     };
+    setFavoritePresets((current) => [...current, favorite]);
+    setSelectedFavoriteId(favorite.id);
+    toast.success("Pomodoro-favoriet opgeslagen");
+  };
+
+  const applyFavoritePreset = (favorite: FavoritePreset) => {
+    setDraftSettings({ ...favorite.settings });
+    setSelectedFavoriteId(favorite.id);
+    toast.success("Favoriet toegepast");
+  };
+
+  const deleteFavoritePreset = (favoriteId: string) => {
+    setFavoritePresets((current) => current.filter((favorite) => favorite.id !== favoriteId));
+    setSelectedFavoriteId((current) => current === favoriteId ? null : current);
+    toast.success("Favoriet verwijderd");
+  };
+
+  const saveSettings = async () => {
+    const normalizedSettings = normalizeSettings(draftSettings);
 
     if (settingsMode === "start") {
       setIsStartingSession(true);
@@ -767,13 +860,71 @@ export default function PomodoroTimer({
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2">
+                  {settingsMode === "start" && (
+                    <div className="space-y-2 border-t border-border pt-4">
+                      <p className="text-sm font-semibold">Favorieten</p>
+                      {favoritePresets.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          Sla je instellingen op met Favoriet om ze hier snel terug te kiezen.
+                        </p>
+                      ) : (
+                        <div className="max-h-36 space-y-2 overflow-y-auto pr-1">
+                          {favoritePresets.map((favorite) => (
+                            <div
+                              key={favorite.id}
+                              className={"flex items-center gap-2 rounded-xl border p-2 transition-colors " + (
+                                selectedFavoriteId === favorite.id
+                                  ? "border-primary bg-primary/5"
+                                  : "border-border"
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => applyFavoritePreset(favorite)}
+                                className="min-w-0 flex-1 text-left"
+                              >
+                                <span className="block truncate text-sm font-medium">{favorite.name}</span>
+                                <span className="block text-xs text-muted-foreground">
+                                  Focus {favorite.settings.focus} min · korte pauze {favorite.settings.shortBreak} min · lange pauze {favorite.settings.longBreak} min
+                                </span>
+                              </button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => deleteFavoritePreset(favorite.id)}
+                                disabled={isStartingSession}
+                                className="h-8 w-8 shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+                                aria-label={`Favoriet ${favorite.name} verwijderen`}
+                                title="Favoriet verwijderen"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={saveFavoritePreset}
+                      disabled={isStartingSession}
+                      className="rounded-full"
+                    >
+                      <Star className="mr-2 h-4 w-4" />
+                      Favoriet
+                    </Button>
+                    <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)} disabled={isStartingSession}>
                       Annuleren
                     </Button>
                     <Button type="button" onClick={saveSettings} disabled={isStartingSession || (settingsMode === "start" && !selectedSubject)}>
                       {isStartingSession ? "Starten..." : settingsMode === "start" ? "Start Pomodoro" : "Opslaan"}
                     </Button>
+                    </div>
                   </div>
                 </DialogContent>
               </Dialog>
