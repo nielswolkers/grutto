@@ -388,7 +388,7 @@ export default function PomodoroTimer() {
                   r="112"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="7"
+                  strokeWidth="10"
                   className="text-muted"
                 />
                 <motion.circle
@@ -396,7 +396,7 @@ export default function PomodoroTimer() {
                   cy="120"
                   r="112"
                   fill="none"
-                  strokeWidth="7.5"
+                  strokeWidth="12"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   className={phaseColor + " transition-colors duration-500"}
@@ -412,7 +412,7 @@ export default function PomodoroTimer() {
                 />
               </svg>
               <div className="relative flex flex-col items-center">
-                <span className="text-6xl font-semibold tracking-tight tabular-nums text-foreground sm:text-7xl">
+                <span className="text-[42px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[50px]">
                   {timeLabel}
                 </span>
                 <span className="mt-3 grid min-h-4 place-items-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
