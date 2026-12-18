@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
-import { loadYears, numericGrade, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
+import { loadYears, numericGrade, formatGradeIncrease, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
 
 const fmt = (d?: string) => d ? new Date(d).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "—";
 
@@ -33,7 +33,7 @@ export default function CijfersVak() {
             <button key={i} onClick={() => setOpen(r)} className={`flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-secondary/40 ${i ? "border-t border-border" : ""}`}>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{r.title || "Toets"}</p>
-                <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">{fmt(r.date)} · Weging {r.weight || "—"}{r.pta && <span className="rounded-full bg-orange-100 px-2 py-0.5 font-medium text-orange-600">PTA</span>}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{fmt(r.date)} · Weging {r.weight || "—"}{r.pta && <span className="rounded-full bg-orange-100 px-2 py-0.5 font-medium text-orange-600">PTA</span>}{typeof r.grade_increase === "number" && r.grade_increase > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">Met {formatGradeIncrease(r.grade_increase)} verhoogd</span>}</p>
               </div>
               <span className={`rounded-xl px-3 py-1.5 font-semibold tabular-nums ${n === null ? "bg-muted text-muted-foreground" : n >= 5.5 ? "bg-primary/15 text-primary" : "bg-destructive/10 text-destructive"}`}>{r.grade || "—"}</span>
             </button>
@@ -42,7 +42,7 @@ export default function CijfersVak() {
       </div>
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="rounded-2xl">
-          <DialogHeader><DialogTitle className="flex items-center gap-2">{open?.title || "Toets"}{open?.pta && <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-medium text-orange-600">PTA</span>}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex flex-wrap items-center gap-2">{open?.title || "Toets"}{open?.pta && <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-medium text-orange-600">PTA</span>}{typeof open?.grade_increase === "number" && open.grade_increase > 0 && <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Met {formatGradeIncrease(open.grade_increase)} verhoogd</span>}</DialogTitle></DialogHeader>
           {open && <div className="space-y-2 text-sm">
             <p className="text-center text-5xl font-bold tabular-nums">{open.grade || "—"}</p>
             {([
