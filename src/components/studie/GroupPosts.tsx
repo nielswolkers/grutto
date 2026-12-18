@@ -172,12 +172,25 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         },
         () => loadPosts()
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "polls",
+          filter: `group_id=eq.${groupId}`,
+        },
+        () => {
+          loadPolls();
+          loadPosts();
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [groupId]);
+  }, [groupId, user?.id]);
 
   // Handle Ctrl+V paste for images
   useEffect(() => {
@@ -317,6 +330,17 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         setPosts(enriched);
       } else {
         setPosts([]);
+      }
+
+      if (user?.id) {
+        const { error: readError } = await supabase.rpc("mark_study_group_posts_read", {
+          _group_id: groupId,
+        });
+        if (readError) {
+          console.warn("Kon Posts niet als gelezen markeren:", readError);
+        } else {
+          window.dispatchEvent(new Event("grutto-group-posts-read"));
+        }
       }
     } catch (error) {
       console.error("Failed to load posts:", error);
