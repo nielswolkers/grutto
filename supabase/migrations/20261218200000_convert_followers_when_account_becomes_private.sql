@@ -11,6 +11,8 @@ BEGIN
     INSERT INTO public.follow_requests (requester_id, target_id, status, created_at)
     SELECT f.follower_id, NEW.user_id, 'pending', now()
     FROM public.follows f
+    -- Ignore legacy follow rows for accounts that no longer exist.
+    JOIN auth.users requester_account ON requester_account.id = f.follower_id
     WHERE f.following_id = NEW.user_id
       AND NOT EXISTS (
         SELECT 1 FROM public.follows reciprocal

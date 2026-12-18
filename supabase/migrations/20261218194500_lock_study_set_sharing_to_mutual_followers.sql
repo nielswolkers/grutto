@@ -1,6 +1,6 @@
 -- Share study sets only with mutual followers. The permission follows the
 -- recipient even when a shared URL is copied elsewhere.
-CREATE TABLE public.study_set_shares (
+CREATE TABLE IF NOT EXISTS public.study_set_shares (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   set_id uuid NOT NULL REFERENCES public.study_sets(id) ON DELETE CASCADE,
   shared_by_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -10,16 +10,18 @@ CREATE TABLE public.study_set_shares (
   CONSTRAINT study_set_shares_unique_recipient UNIQUE (set_id, shared_by_user_id, shared_with_user_id)
 );
 
-CREATE INDEX study_set_shares_recipient_idx
+CREATE INDEX IF NOT EXISTS study_set_shares_recipient_idx
   ON public.study_set_shares (shared_with_user_id, set_id);
 
 ALTER TABLE public.study_set_shares ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, DELETE ON public.study_set_shares TO authenticated;
 
+DROP POLICY IF EXISTS "study_set_shares_select_participants" ON public.study_set_shares;
 CREATE POLICY "study_set_shares_select_participants"
   ON public.study_set_shares FOR SELECT TO authenticated
   USING (auth.uid() = shared_by_user_id OR auth.uid() = shared_with_user_id);
 
+DROP POLICY IF EXISTS "study_set_shares_insert_mutual" ON public.study_set_shares;
 CREATE POLICY "study_set_shares_insert_mutual"
   ON public.study_set_shares FOR INSERT TO authenticated
   WITH CHECK (
@@ -40,11 +42,13 @@ CREATE POLICY "study_set_shares_insert_mutual"
     )
   );
 
+DROP POLICY IF EXISTS "study_set_shares_delete_sender" ON public.study_set_shares;
 CREATE POLICY "study_set_shares_delete_sender"
   ON public.study_set_shares FOR DELETE TO authenticated
   USING (auth.uid() = shared_by_user_id);
 
 -- Keep a copied / forwarded URL from bypassing the mutual-follow requirement.
+DROP POLICY IF EXISTS "study_sets_require_owner_or_mutual_share" ON public.study_sets;
 CREATE POLICY "study_sets_require_owner_or_mutual_share"
   ON public.study_sets AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
@@ -79,6 +83,7 @@ CREATE POLICY "study_sets_require_owner_or_mutual_share"
     )
   );
 
+DROP POLICY IF EXISTS "study_cards_require_access_to_parent_set" ON public.study_cards;
 CREATE POLICY "study_cards_require_access_to_parent_set"
   ON public.study_cards AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
