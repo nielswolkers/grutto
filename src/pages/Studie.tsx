@@ -586,6 +586,8 @@ export default function Studie() {
         .select("id")
         .eq("user_id", user.id)
         .eq("is_active", true)
+        .order("started_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (activeSessionError) throw activeSessionError;
