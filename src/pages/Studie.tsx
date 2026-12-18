@@ -1419,7 +1419,7 @@ export default function Studie() {
         </div>
 
         {/* Tabs - styled like Dag/Week/Maand selector */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex bg-muted rounded-lg p-1 gap-0.5">
             {[
               // Only show Leden tab for private groups OR if user is admin in public groups
@@ -1442,9 +1442,10 @@ export default function Studie() {
             ))}
           </div>
           
-          {/* Leave Group button for non-owners */}
-          {!isOwner && (
-            <AlertDialog>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+            {/* Leave Group button for non-owners */}
+            {!isOwner && (
+              <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="rounded-full text-destructive hover:text-destructive">
                   Verlaat groep
@@ -1480,16 +1481,10 @@ export default function Studie() {
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
-            </AlertDialog>
-          )}
-        </div>
-
-        {/* Tab Contents */}
-
-        {currentTab === 'ranking' && (
-          <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-1 rounded-xl bg-muted p-1 w-fit">
+              </AlertDialog>
+            )}
+            {currentTab === "ranking" && (
+              <div className="flex items-center gap-0.5 rounded-lg bg-muted p-1">
                 {([
                   { value: "dag", label: "Dag" },
                   { value: "week", label: "Week" },
@@ -1498,7 +1493,7 @@ export default function Studie() {
                   <button
                     key={period.value}
                     onClick={() => setRankingPeriod(period.value)}
-                    className={"rounded-lg px-4 py-2 text-sm font-medium transition-all " + (
+                    className={"rounded-md px-4 py-1.5 text-sm font-medium transition-all " + (
                       rankingPeriod === period.value
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
@@ -1508,7 +1503,15 @@ export default function Studie() {
                   </button>
                 ))}
               </div>
+            )}
+          </div>
+        </div>
 
+        {/* Tab Contents */}
+
+        {currentTab === 'ranking' && (
+          <div className="space-y-5">
+            <div className="flex justify-end">
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
