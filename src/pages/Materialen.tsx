@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { Input } from "@/components/ui/input";
 import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
@@ -310,7 +311,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         <div className="ml-6">
           {/* Vakken selector bar + Voeg toe button */}
           <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
-            <div
+            <HorizontalScrollFade
               className="flex h-10 w-[70%] min-w-0 max-w-[min(70%,calc(100%_-_176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               data-testid="studieset-subject-selector"
             >
@@ -336,7 +337,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               {subjects.length === 0 && (
                 <p className="whitespace-nowrap px-3 py-1.5 text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
               )}
-            </div>
+            </HorizontalScrollFade>
 
             <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
               <Button
