@@ -23,7 +23,6 @@ export function getRecentUsers(): PickedUser[] {
   }
 }
 
-/** Call after a successful share/invite so these people show up first next time. */
 export function rememberUsers(users: PickedUser[]) {
   const existing = getRecentUsers().filter((u) => !users.some((n) => n.id === u.id));
   localStorage.setItem(RECENT_KEY, JSON.stringify([...users, ...existing].slice(0, 8)));
@@ -56,28 +55,70 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickedUser[]>([]);
   const [myId, setMyId] = useState<string | null>(null);
+  const [mutualIds, setMutualIds] = useState<Set<string>>(new Set());
+  const [followsLoaded, setFollowsLoaded] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setMyId(data.session?.user.id ?? null));
+    let cancelled = false;
+    const loadMutualFollows = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const id = sessionData.session?.user.id ?? null;
+      if (!id) {
+        if (!cancelled) {
+          setMyId(null);
+          setMutualIds(new Set());
+          setFollowsLoaded(true);
+        }
+        return;
+      }
+
+      const [followingResult, followerResult] = await Promise.all([
+        supabase.from("follows").select("following_id").eq("follower_id", id),
+        supabase.from("follows").select("follower_id").eq("following_id", id),
+      ]);
+      const followingIds = new Set((followingResult.data || []).map((row) => row.following_id));
+      const mutual = new Set((followerResult.data || [])
+        .map((row) => row.follower_id)
+        .filter((otherId) => followingIds.has(otherId)));
+
+      if (!cancelled) {
+        setMyId(id);
+        setMutualIds(mutual);
+        setFollowsLoaded(true);
+      }
+    };
+
+    loadMutualFollows();
+    return () => { cancelled = true; };
   }, []);
 
-  const hidden = (id: string) => id === myId || excludeIds.includes(id) || selected.some((s) => s.id === id);
+  const hidden = (id: string) =>
+    id === myId || !mutualIds.has(id) || excludeIds.includes(id) || selected.some((s) => s.id === id);
 
   useEffect(() => {
-    if (query.trim().length < 2) { setResults([]); return; }
+    if (!followsLoaded || query.trim().length < 2) {
+      setResults([]);
+      return;
+    }
     const t = setTimeout(async () => {
       const q = query.trim().toLowerCase().replace(/[%,()]/g, "");
       const { data } = await supabase
         .from("profiles")
         .select("user_id, username, display_name, full_name, avatar_url")
         .or(`username.ilike.%${q}%,display_name.ilike.%${q}%,full_name.ilike.%${q}%`)
-        .limit(10);
-      setResults((data || []).map((p: any) => ({
-        id: p.user_id, username: p.username, name: p.display_name || p.full_name || p.username, avatar_url: p.avatar_url,
-      })));
+        .limit(50);
+      setResults((data || [])
+        .filter((p: any) => mutualIds.has(p.user_id))
+        .slice(0, 10)
+        .map((p: any) => ({
+          id: p.user_id,
+          username: p.username,
+          name: p.display_name || p.full_name || p.username,
+          avatar_url: p.avatar_url,
+        })));
     }, 250);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, mutualIds, followsLoaded]);
 
   const add = (u: PickedUser) => { onChange([...selected, u]); setQuery(""); setResults([]); };
   const recents = getRecentUsers().filter((u) => !hidden(u.id)).slice(0, 5);
@@ -87,7 +128,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
     <div className="space-y-4">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Zoek op naam of gebruikersnaam" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
+        <Input placeholder="Zoek onder wederzijdse volgers" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
       </div>
 
       {query === "" && recents.length > 0 && (
@@ -104,8 +145,8 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
           {visibleResults.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
         </div>
       )}
-      {query.trim().length >= 2 && visibleResults.length === 0 && (
-        <p className="text-sm text-muted-foreground">Geen gebruikers gevonden</p>
+      {query.trim().length >= 2 && followsLoaded && visibleResults.length === 0 && (
+        <p className="text-sm text-muted-foreground">Geen wederzijdse volgers gevonden</p>
       )}
 
       {selected.length > 0 && (
