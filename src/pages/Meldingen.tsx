@@ -21,6 +21,18 @@ interface Notification {
   files?: { id: string; filename: string; file_size: number; deleted_at: string | null };
 }
 
+interface FollowRequest {
+  id: string;
+  requester_id: string;
+  created_at: string;
+  requester?: {
+    username: string;
+    display_name: string | null;
+    full_name: string;
+    avatar_url: string | null;
+  };
+}
+
 interface EventInvitation {
   id: string;
   event_id: string;
@@ -96,6 +108,8 @@ const Meldingen = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [followRequests, setFollowRequests] = useState<FollowRequest[]>([]);
+  const [respondingFollowRequest, setRespondingFollowRequest] = useState<string | null>(null);
   const [eventInvitations, setEventInvitations] = useState<EventInvitation[]>([]);
   const [groupInvitations, setGroupInvitations] = useState<GroupInvitation[]>([]);
   const [groupJoinRequests, setGroupJoinRequests] = useState<GroupJoinRequest[]>([]);
@@ -105,6 +119,7 @@ const Meldingen = () => {
   useEffect(() => {
     if (user) {
       loadNotifications();
+      loadFollowRequests();
       loadEventInvitations();
       loadGroupInvitations();
       loadGroupJoinRequests();
@@ -383,6 +398,58 @@ const Meldingen = () => {
     }
   };
 
+  const loadFollowRequests = async () => {
+    if (!user) return;
+    try {
+      const { data: requests, error } = await supabase
+        .from("follow_requests")
+        .select("id, requester_id, created_at")
+        .eq("target_id", user.id)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+
+      if (!requests || requests.length === 0) {
+        setFollowRequests([]);
+        return;
+      }
+
+      const requesterIds = requests.map(request => request.requester_id);
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, username, display_name, full_name, avatar_url")
+        .in("user_id", requesterIds);
+
+      setFollowRequests(requests.map(request => ({
+        ...request,
+        requester: profiles?.find(profile => profile.user_id === request.requester_id),
+      })));
+    } catch (error) {
+      console.error("Load follow requests error:", error);
+    }
+  };
+
+  const respondToFollowRequest = async (request: FollowRequest, accept: boolean) => {
+    if (!user) return;
+    setRespondingFollowRequest(request.id);
+    try {
+      const { error } = await (supabase as any).rpc("respond_to_follow_request", {
+        p_request_id: request.id,
+        p_accept: accept,
+      });
+      if (error) throw error;
+
+      setFollowRequests(previous => previous.filter(item => item.id !== request.id));
+      toast.success(accept ? "Volgverzoek geaccepteerd. Jullie volgen elkaar nu." : "Volgverzoek geweigerd");
+      loadNotifications();
+    } catch (error) {
+      console.error("Respond to follow request error:", error);
+      toast.error("Kon niet reageren op het volgverzoek");
+    } finally {
+      setRespondingFollowRequest(null);
+    }
+  };
+
   const respondToEventInvitation = async (invitation: EventInvitation, accept: boolean) => {
     if (!user) return;
 
@@ -535,7 +602,7 @@ const Meldingen = () => {
 
   if (!user) return null;
 
-  const hasAnyContent = notifications.length > 0 || eventInvitations.length > 0 || groupInvitations.length > 0 || groupJoinRequests.length > 0 || adminRequests.length > 0;
+  const hasAnyContent = notifications.length > 0 || followRequests.length > 0 || eventInvitations.length > 0 || groupInvitations.length > 0 || groupJoinRequests.length > 0 || adminRequests.length > 0;
 
   return (
     <div className="w-full">
@@ -728,10 +795,49 @@ const Meldingen = () => {
             </div>
           ))}
 
+          {/* Follow Requests */}
+          {followRequests.map((request) => {
+            const requesterName = request.requester?.display_name || request.requester?.full_name || request.requester?.username || "Onbekende gebruiker";
+            const busy = respondingFollowRequest === request.id;
+            return (
+              <div key={request.id} className="rounded-2xl border border-border bg-card p-5">
+                <p className="text-[15px]">
+                  <button
+                    type="button"
+                    onClick={() => request.requester?.username && navigate(`/profiel/${request.requester.username}`)}
+                    className="font-semibold hover:underline"
+                  >
+                    {requesterName}
+                  </button>
+                  {" "}heeft je een volgverzoek gestuurd.
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => respondToFollowRequest(request, true)}
+                    disabled={busy}
+                    className="rounded-full"
+                  >
+                    {busy ? "Bezig..." : "Accepteer"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => respondToFollowRequest(request, false)}
+                    disabled={busy}
+                    className="rounded-full"
+                  >
+                    Weiger
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+
           {/* Regular Notifications */}
-          {notifications.map((notification) => {
+          {notifications.filter((notification) => notification.type !== 'follow_request').map((notification) => {
             const isDeleteNotification = notification.type === 'file_deleted' || notification.type === 'folder_deleted';
-            const isShareNotification = ['file_share', 'file_shared', 'studyset_share'].includes(notification.type);
+            const isShareNotification = ['file_share', 'file_shared', 'studyset_share', 'grade_share'].includes(notification.type);
             const senderFullName =
               notification.profiles?.full_name?.trim() ||
               notification.profiles?.display_name?.trim() ||
