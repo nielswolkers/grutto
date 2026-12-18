@@ -1876,7 +1876,7 @@ export default function Studie() {
                 size="lg"
                 variant="outline"
                 onClick={() => setPomodoroSettingsRequest((request) => request + 1)}
-                className="h-12 rounded-xl border-border bg-white px-5 text-foreground hover:bg-slate-50 dark:bg-background dark:hover:bg-muted"
+                className="h-12 rounded-full border-0 bg-green-600 px-5 text-white shadow-sm hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-500"
                 aria-haspopup="dialog"
               >
                 <Clock className="mr-2 h-4 w-4" />
@@ -1914,7 +1914,7 @@ export default function Studie() {
               ) : (
                 <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
                   <DialogTrigger asChild>
-                    <Button size="lg" disabled={isPomodoroRunning} className="h-12 rounded-xl px-5">
+                    <Button size="lg" disabled={isPomodoroRunning} className="h-12 rounded-full bg-green-600 px-5 text-white shadow-sm hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-500">
                       <Play className="mr-2 h-4 w-4" />
                       Timer starten
                     </Button>
@@ -1952,6 +1952,7 @@ export default function Studie() {
           onEndSession={stopStudySession}
           courses={COURSES}
           settingsRequest={pomodoroSettingsRequest}
+          onSettingsRequestHandled={() => setPomodoroSettingsRequest(0)}
           studyElapsedSeconds={elapsedTime}
         />
       </div>

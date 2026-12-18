@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
+import PomodoroFullscreenTasks from "@/components/studie/PomodoroFullscreenTasks";
 
 type Phase = "focus" | "shortBreak" | "longBreak";
 type Settings = Record<Phase, number> & { focusBlocks: number; longBreaks: number };
@@ -185,6 +186,7 @@ interface PomodoroTimerProps {
   onEndSession: () => Promise<void>;
   courses: string[];
   settingsRequest: number;
+  onSettingsRequestHandled: () => void;
   studyElapsedSeconds: number;
 }
 
@@ -195,6 +197,7 @@ export default function PomodoroTimer({
   onEndSession,
   courses,
   settingsRequest,
+  onSettingsRequestHandled,
   studyElapsedSeconds,
 }: PomodoroTimerProps) {
   const [timer, setTimer] = useState<TimerState>(loadTimerState);
@@ -222,7 +225,8 @@ export default function PomodoroTimer({
     setDraftSettings({ ...timerRef.current.settings });
     setSettingsMode("start");
     setSettingsOpen(true);
-  }, [settingsRequest]);
+    onSettingsRequestHandled();
+  }, [settingsRequest, onSettingsRequestHandled]);
 
   useEffect(() => {
     const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -555,11 +559,141 @@ export default function PomodoroTimer({
       <Coffee className="h-4 w-4" />
     );
 
+  if (isFullscreen) {
+    return (
+      <div className="fixed inset-0 z-[100] grid grid-cols-1 overflow-y-auto bg-background lg:h-screen lg:grid-cols-[minmax(0,1fr)_25rem] lg:overflow-hidden">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={exitFullscreen}
+          className="absolute left-4 top-4 z-[120] h-10 w-10 rounded-full"
+          aria-label="Volledig scherm sluiten"
+          title="Volledig scherm sluiten"
+        >
+          <Minimize2 className="h-4 w-4" />
+        </Button>
+
+        <main className="flex min-h-[70vh] items-center justify-center px-5 pb-8 pt-16 sm:px-10 lg:h-full lg:min-h-0">
+          <div className="flex flex-col items-center justify-center gap-8">
+            <div
+              className="relative flex h-[17.16rem] w-[17.16rem] items-center justify-center sm:h-[18.876rem] sm:w-[18.876rem]"
+              role="timer"
+              aria-label={timeLabel}
+            >
+              <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
+                <circle
+                  cx="120"
+                  cy="120"
+                  r="112"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="13"
+                  className="text-muted"
+                />
+                <motion.circle
+                  cx="120"
+                  cy="120"
+                  r="112"
+                  fill="none"
+                  strokeWidth="15.6"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  className={phaseColor + " transition-colors duration-500"}
+                  initial={false}
+                  animate={{
+                    strokeDashoffset: circumference * (1 - progress),
+                    opacity: timer.isRunning ? 1 : 0.9,
+                  }}
+                  transition={{
+                    strokeDashoffset: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
+                    opacity: { duration: 0.35, ease: "easeOut" },
+                  }}
+                />
+              </svg>
+
+              <div className="relative flex flex-col items-center justify-center gap-2">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={timer.phase}
+                    initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    className={"flex items-center justify-center gap-2 text-xl font-semibold " + phaseTextColor}
+                  >
+                    {phaseIcon}
+                    {PHASE_LABELS[timer.phase]}
+                  </motion.div>
+                </AnimatePresence>
+                <span className="text-[52px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[62px]">
+                  {timeLabel}
+                </span>
+                <span className="grid min-h-5 place-items-center text-sm font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={timer.isRunning ? "running" : "paused"}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      className="col-start-1 row-start-1"
+                    >
+                      {timer.isRunning ? "Bezig" : "Gepauzeerd"}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-3 sm:gap-5">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={toggleTimer}
+                className="h-12 w-12 rounded-full"
+                aria-label={timer.isRunning ? "Pauzeren" : "Starten"}
+                title={timer.isRunning ? "Pauzeren" : "Starten"}
+              >
+                {timer.isRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={resetTimer}
+                className="h-12 w-12 rounded-full"
+                aria-label="Terugzetten"
+                title="Terugzetten"
+              >
+                <RotateCcw className="h-5 w-5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={skipPhase}
+                className="h-12 w-12 rounded-full"
+                aria-label="Overslaan"
+                title="Overslaan"
+              >
+                <SkipForward className="h-5 w-5" />
+              </Button>
+            </div>
+          </div>
+        </main>
+
+        <PomodoroFullscreenTasks />
+      </div>
+    );
+  }
+
   return (
-    <div className={isFullscreen ? "fixed inset-0 z-[100] overflow-y-auto bg-background p-4 sm:p-8" : "mx-auto max-w-6xl space-y-7"}>
-      <div className={isFullscreen ? "mx-auto flex min-h-full max-w-7xl flex-col justify-center gap-6 py-16" : "space-y-4"}>
-      <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
-        <Card className="h-full overflow-hidden rounded-3xl border-border/80 shadow-sm">
+    <div className="mx-auto max-w-6xl space-y-7">
+      <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
+        <Card className="h-fit self-start overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-1 sm:px-5">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="flex items-center gap-2">
@@ -657,7 +791,7 @@ export default function PomodoroTimer({
             </div>
           </div>
 
-          <CardContent className="flex flex-col px-5 py-6 sm:px-6 sm:py-6">
+          <CardContent className="flex flex-col px-5 py-3 sm:px-6 sm:py-3">
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
@@ -788,20 +922,20 @@ export default function PomodoroTimer({
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+                onClick={enterFullscreen}
                 className="h-9 w-9 rounded-full"
-                aria-label={isFullscreen ? "Volledig scherm sluiten" : "Scherm vergroten"}
-                title={isFullscreen ? "Terug naar normaal scherm" : "Scherm vergroten"}
+                aria-label="Scherm vergroten"
+                title="Scherm vergroten"
               >
-                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                <Maximize2 className="h-4 w-4" />
               </Button>
             </div>
           </CardContent>
         </Card>
 
-        <div className="h-full">
-          <Card className="h-full rounded-3xl border-border/80 shadow-sm">
-            <CardContent className="flex h-full flex-col p-6">
+        <div className="h-fit">
+          <Card className="h-fit rounded-3xl border-border/80 shadow-sm">
+            <CardContent className="flex flex-col p-6">
               <div className="mb-4 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                   <Flame className="h-5 w-5" />
