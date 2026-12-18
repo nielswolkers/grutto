@@ -346,7 +346,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div>
           {/* Vakken selector bar + Voeg toe button */}
-          <div className="mb-6 flex min-w-0 items-center gap-3">
+          <div className="mt-6 mb-6 ml-6 flex min-w-0 w-full max-w-[85%] items-center gap-3">
             <div
               className="flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               data-testid="studieset-subject-selector"
