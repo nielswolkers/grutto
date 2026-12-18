@@ -329,39 +329,30 @@ export default function PomodoroTimer() {
         <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-4">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
-            <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
-              {(["focus", "shortBreak", "longBreak"] as Phase[]).map((phase) => (
-                <button
-                  key={phase}
-                  type="button"
-                  role="tab"
-                  aria-selected={timer.phase === phase}
-                  onClick={() => selectPhase(phase)}
-                  className={
-                    "relative isolate rounded-full px-3 py-2 text-xs font-medium transition-colors duration-200 " +
-                    (timer.phase === phase
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground")
-                  }
-                >
-                  {timer.phase === phase && (
-                    <motion.span
-                      layoutId="pomodoro-phase-pill"
-                      className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    />
-                  )}
-                  <span className="relative z-10">
-                    {phase === "focus" ? "Focus" : phase === "shortBreak" ? "Kort" : "Lang"}
-                  </span>
-                </button>
-              ))}
-            </div>
+
           </div>
 
           <CardContent className="px-5 py-4 sm:px-8 sm:py-4">
             <motion.div layout transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }} className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-10">
               <div className="flex shrink-0 flex-col items-center">
+                <AnimatePresence mode="wait" initial={false}>
+                                    <motion.div
+                                      key={timer.phase}
+                                      initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                                      exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+                                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                                      className="flex flex-col items-center"
+                                    >
+                                      <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
+                                        {phaseIcon}
+                                        {PHASE_LABELS[timer.phase]}
+                                      </div>
+                                      <p className="mb-3 text-xs text-muted-foreground">
+                                        {PHASE_DESCRIPTIONS[timer.phase]}
+                                      </p>
+                                    </motion.div>
+                                  </AnimatePresence>
                 <div className="relative flex h-52 w-52 items-center justify-center" role="timer" aria-label={timeLabel}>
               <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
                 <circle
@@ -417,25 +408,39 @@ export default function PomodoroTimer() {
               </div>
 
               <div className="flex w-full flex-col items-center justify-center gap-2 sm:w-40 sm:items-stretch sm:gap-3">
+                <div className="flex w-full items-center justify-center sm:justify-start">
+                            <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Timerfase">
+                              {(["focus", "shortBreak", "longBreak"] as Phase[]).map((phase) => (
+                                <button
+                                  key={phase}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={timer.phase === phase}
+                                  onClick={() => selectPhase(phase)}
+                                  className={
+                                    "relative isolate rounded-full px-3 py-2 text-xs font-medium transition-colors duration-200 " +
+                                    (timer.phase === phase
+                                      ? "text-foreground"
+                                      : "text-muted-foreground hover:text-foreground")
+                                  }
+                                >
+                                  {timer.phase === phase && (
+                                    <motion.span
+                                      layoutId="pomodoro-phase-pill"
+                                      className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm"
+                                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                                    />
+                                  )}
+                                  <span className="relative z-10">
+                                    {phase === "focus" ? "Focus" : phase === "shortBreak" ? "Kort" : "Lang"}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                </div>
+
                 <div className="flex min-h-[42px] w-full items-center justify-center sm:justify-start">
-                                  <AnimatePresence mode="wait" initial={false}>
-                                    <motion.div
-                                      key={timer.phase}
-                                      initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
-                                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                                      exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
-                                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                                      className="flex flex-col items-center"
-                                    >
-                                      <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
-                                        {phaseIcon}
-                                        {PHASE_LABELS[timer.phase]}
-                                      </div>
-                                      <p className="mb-3 text-xs text-muted-foreground">
-                                        {PHASE_DESCRIPTIONS[timer.phase]}
-                                      </p>
-                                    </motion.div>
-                                  </AnimatePresence>
+                  
                 </div>
                 <div className="flex flex-row flex-wrap items-center justify-center gap-2 sm:flex-col sm:items-stretch">
               <Button
