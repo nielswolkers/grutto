@@ -1687,6 +1687,14 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
+      get_unread_study_group_post_groups: {
+        Args: Record<PropertyKey, never>
+        Returns: { group_id: string }[]
+      }
+      mark_study_group_posts_read: {
+        Args: { _group_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
