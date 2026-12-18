@@ -134,27 +134,27 @@ function SidebarReorderItem({
         </span>
       </NavLink>
 
-      <button
-        type="button"
-        aria-label={`Verplaats ${item.label}`}
-        title="Sleep om te verplaatsen"
-        data-sidebar-reorder-handle
-        disabled={!canReorder}
-        onPointerEnter={() => setHandleHovered(true)}
-        onPointerLeave={() => {
-          setHandleHovered(false);
-          setHideHandleUntilLeave(false);
-        }}
-        onPointerDown={(event) => {
-          if (!canReorder) return;
-          setHandlePressed(true);
-          setHideHandleUntilLeave(false);
-          controls.start(event);
-        }}
-        className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing disabled:cursor-default " + (showHandle ? "opacity-100" : "opacity-0")}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      {canReorder && (
+        <button
+          type="button"
+          aria-label={`Verplaats ${item.label}`}
+          title="Sleep om te verplaatsen"
+          data-sidebar-reorder-handle
+          onPointerEnter={() => setHandleHovered(true)}
+          onPointerLeave={() => {
+            setHandleHovered(false);
+            setHideHandleUntilLeave(false);
+          }}
+          onPointerDown={(event) => {
+            setHandlePressed(true);
+            setHideHandleUntilLeave(false);
+            controls.start(event);
+          }}
+          className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing " + (showHandle ? "opacity-100" : "opacity-0")}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+      )}
     </Reorder.Item>
   );
 }
