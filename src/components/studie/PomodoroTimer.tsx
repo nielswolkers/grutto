@@ -6,17 +6,20 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   Coffee,
   Flame,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
   SkipForward,
   Pencil,
+  Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 
 type Phase = "focus" | "shortBreak" | "longBreak";
-type Settings = Record<Phase, number>;
+type Settings = Record<Phase, number> & { focusBlocks: number; longBreaks: number };
 
 interface TimerState {
   phase: Phase;
@@ -29,6 +32,8 @@ interface TimerState {
   focusStartRemainingSeconds: number;
   completedFocusSessions: number;
   cycle: number;
+  sessionFocusBlocksCompleted: number;
+  completedLongBreaks: number;
 }
 
 const STORAGE_KEY = "grutto-pomodoro-v1";
@@ -36,6 +41,8 @@ const DEFAULT_SETTINGS: Settings = {
   focus: 25,
   shortBreak: 5,
   longBreak: 15,
+  focusBlocks: 4,
+  longBreaks: 1,
 };
 
 const isPhase = (value: unknown): value is Phase =>
@@ -56,6 +63,11 @@ function safeMinutes(value: unknown, fallback: number) {
     : fallback;
 }
 
+function safeCount(value: unknown, fallback: number, min: number, max: number) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
+}
+
 function loadTimerState(): TimerState {
   const fallback: TimerState = {
     phase: "focus",
@@ -68,6 +80,8 @@ function loadTimerState(): TimerState {
     focusStartRemainingSeconds: 25 * 60,
     completedFocusSessions: 0,
     cycle: 0,
+    sessionFocusBlocksCompleted: 0,
+    completedLongBreaks: 0,
   };
 
   if (typeof window === "undefined") return fallback;
@@ -82,10 +96,16 @@ function loadTimerState(): TimerState {
     };
 
     const phase = isPhase(saved.phase) ? saved.phase : "focus";
+    const focusBlocks = safeCount(saved.settings?.focusBlocks, DEFAULT_SETTINGS.focusBlocks, 1, 12);
     const settings: Settings = {
       focus: safeMinutes(saved.settings?.focus, DEFAULT_SETTINGS.focus),
       shortBreak: safeMinutes(saved.settings?.shortBreak, DEFAULT_SETTINGS.shortBreak),
       longBreak: safeMinutes(saved.settings?.longBreak, DEFAULT_SETTINGS.longBreak),
+      focusBlocks,
+      longBreaks: Math.min(
+        safeCount(saved.settings?.longBreaks, DEFAULT_SETTINGS.longBreaks, 0, 6),
+        Math.max(0, focusBlocks - 1),
+      ),
     };
     const endAt =
       typeof saved.endAt === "number" && Number.isFinite(saved.endAt)
@@ -128,8 +148,10 @@ function loadTimerState(): TimerState {
           : 0,
       cycle:
         typeof saved.cycle === "number"
-          ? Math.min(3, Math.max(0, Math.floor(saved.cycle)))
+          ? Math.max(0, Math.floor(saved.cycle))
           : 0,
+      sessionFocusBlocksCompleted: safeCount(saved.sessionFocusBlocksCompleted, 0, 0, 12),
+      completedLongBreaks: safeCount(saved.completedLongBreaks, 0, 0, 6),
     };
   } catch {
     return fallback;
@@ -151,24 +173,51 @@ const PHASE_LABELS: Record<Phase, string> = {
 interface PomodoroTimerProps {
   onFocusStart: () => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
   onFocusPause: (pausedAt: number) => Promise<void>;
+  onStartSession: () => Promise<{ startedAt: number; elapsedSeconds: number } | null>;
+  onEndSession: () => Promise<void>;
+  settingsRequest: number;
   studyElapsedSeconds: number;
 }
 
 export default function PomodoroTimer({
   onFocusStart,
   onFocusPause,
+  onStartSession,
+  onEndSession,
+  settingsRequest,
   studyElapsedSeconds,
 }: PomodoroTimerProps) {
   const [timer, setTimer] = useState<TimerState>(loadTimerState);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsMode, setSettingsMode] = useState<"start" | "edit">("edit");
+  const [isStartingSession, setIsStartingSession] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [draftSettings, setDraftSettings] = useState<Settings>(() => ({ ...timer.settings }));
   const timerRef = useRef(timer);
   const onFocusPauseRef = useRef(onFocusPause);
+  const onEndSessionRef = useRef(onEndSession);
   const completedDeadlineRef = useRef<number | null>(null);
 
   useEffect(() => {
     onFocusPauseRef.current = onFocusPause;
   }, [onFocusPause]);
+
+  useEffect(() => {
+    onEndSessionRef.current = onEndSession;
+  }, [onEndSession]);
+
+  useEffect(() => {
+    if (settingsRequest <= 0) return;
+    setDraftSettings({ ...timerRef.current.settings });
+    setSettingsMode("start");
+    setSettingsOpen(true);
+  }, [settingsRequest]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
   useEffect(() => {
     timerRef.current = timer;
@@ -212,15 +261,46 @@ export default function PomodoroTimer({
       if (current.endAt !== deadline || !current.isRunning) return;
 
       completedDeadlineRef.current = deadline;
-      if (current.phase === "focus") void onFocusPauseRef.current(deadline);
+      const completedBlocks = current.sessionFocusBlocksCompleted + 1;
+      const sessionComplete = current.phase === "focus" && completedBlocks >= current.settings.focusBlocks;
+      const longBreakInterval = Math.max(1, Math.ceil(current.settings.focusBlocks / (current.settings.longBreaks + 1)));
+      const startsLongBreak =
+        current.phase === "focus" &&
+        !sessionComplete &&
+        current.completedLongBreaks < current.settings.longBreaks &&
+        completedBlocks % longBreakInterval === 0;
+
+      if (current.phase === "focus" && !sessionComplete) {
+        void onFocusPauseRef.current(deadline);
+      }
+
       setTimer((previous) => {
         if (previous.endAt !== deadline || !previous.isRunning) return previous;
 
         if (previous.phase === "focus") {
-          const nextCycle = previous.cycle + 1;
-          const nextPhase: Phase = nextCycle >= 4 ? "longBreak" : "shortBreak";
-          const nextDuration = previous.settings[nextPhase] * 60;
+          const nextCompletedBlocks = previous.sessionFocusBlocksCompleted + 1;
+          const finished = nextCompletedBlocks >= previous.settings.focusBlocks;
+          const interval = Math.max(1, Math.ceil(previous.settings.focusBlocks / (previous.settings.longBreaks + 1)));
+          const useLongBreak =
+            !finished &&
+            previous.completedLongBreaks < previous.settings.longBreaks &&
+            nextCompletedBlocks % interval === 0;
 
+          if (finished) {
+            return {
+              ...previous,
+              sessionFocusBlocksCompleted: nextCompletedBlocks,
+              completedFocusSessions: previous.completedFocusSessions + 1,
+              cycle: nextCompletedBlocks,
+              remainingSeconds: 0,
+              endAt: null,
+              isRunning: false,
+              focusStartElapsedSeconds: null,
+            };
+          }
+
+          const nextPhase: Phase = useLongBreak ? "longBreak" : "shortBreak";
+          const nextDuration = previous.settings[nextPhase] * 60;
           return {
             ...previous,
             phase: nextPhase,
@@ -230,7 +310,9 @@ export default function PomodoroTimer({
             focusStartRemainingSeconds: nextDuration,
             endAt: null,
             isRunning: false,
-            cycle: nextCycle >= 4 ? 0 : nextCycle,
+            cycle: nextCompletedBlocks,
+            sessionFocusBlocksCompleted: nextCompletedBlocks,
+            completedLongBreaks: previous.completedLongBreaks + (useLongBreak ? 1 : 0),
             completedFocusSessions: previous.completedFocusSessions + 1,
           };
         }
@@ -249,8 +331,13 @@ export default function PomodoroTimer({
       });
 
       if (current.phase === "focus") {
-        if (current.cycle + 1 >= 4) {
-          toast.success("Vier focusblokken afgerond", {
+        if (sessionComplete) {
+          toast.success("Pomodoro-sessie afgerond", {
+            description: `Alle ${current.settings.focusBlocks} focusblokken zijn voltooid.`,
+          });
+          void onEndSessionRef.current();
+        } else if (startsLongBreak) {
+          toast.success("Focusblok afgerond", {
             description: "Tijd voor een lange pauze.",
           });
         } else {
@@ -374,18 +461,86 @@ export default function PomodoroTimer({
     setDraftSettings((current) => ({ ...current, [phase]: minutes }));
   };
 
+  const updateCount = (field: "focusBlocks" | "longBreaks", value: string) => {
+    const parsed = Number(value);
+    setDraftSettings((current) => {
+      const max = field === "focusBlocks" ? 12 : 6;
+      const min = field === "focusBlocks" ? 1 : 0;
+      const nextValue = Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.round(parsed))) : min;
+      const updated = { ...current, [field]: nextValue };
+      if (field === "focusBlocks") updated.longBreaks = Math.min(updated.longBreaks, Math.max(0, nextValue - 1));
+      else updated.longBreaks = Math.min(nextValue, Math.max(0, current.focusBlocks - 1));
+      return updated;
+    });
+  };
+
   const openSettings = () => {
     setDraftSettings({ ...timer.settings });
+    setSettingsMode("edit");
     setSettingsOpen(true);
   };
 
-  const saveSettings = () => {
-    setTimer((current) => ({
-      ...current,
-      settings: { ...draftSettings },
-    }));
+  const saveSettings = async () => {
+    const normalizedSettings: Settings = {
+      ...draftSettings,
+      focusBlocks: safeCount(draftSettings.focusBlocks, DEFAULT_SETTINGS.focusBlocks, 1, 12),
+      longBreaks: Math.min(
+        safeCount(draftSettings.longBreaks, DEFAULT_SETTINGS.longBreaks, 0, 6),
+        Math.max(0, draftSettings.focusBlocks - 1),
+      ),
+    };
+
+    if (settingsMode === "start") {
+      setIsStartingSession(true);
+      try {
+        const session = await onStartSession();
+        if (!session) return;
+        const seconds = normalizedSettings.focus * 60;
+        completedDeadlineRef.current = null;
+        setTimer((current) => ({
+          ...current,
+          phase: "focus",
+          settings: normalizedSettings,
+          remainingSeconds: seconds,
+          phaseDurationSeconds: seconds,
+          endAt: session.startedAt + seconds * 1000,
+          isRunning: true,
+          focusStartElapsedSeconds: session.elapsedSeconds,
+          focusStartRemainingSeconds: seconds,
+          sessionFocusBlocksCompleted: 0,
+          completedLongBreaks: 0,
+          cycle: 0,
+        }));
+        setSettingsOpen(false);
+      } catch (error) {
+        console.error("Failed to start Pomodoro session:", error);
+        toast.error("Kon Pomodoro-sessie niet starten");
+      } finally {
+        setIsStartingSession(false);
+      }
+      return;
+    }
+
+    setTimer((current) => ({ ...current, settings: normalizedSettings }));
     setSettingsOpen(false);
     toast.success("Pomodoro-instellingen opgeslagen");
+  };
+
+  const endSession = async () => {
+    if (timer.endAt !== null) completedDeadlineRef.current = timer.endAt;
+    setTimer((current) => ({ ...current, isRunning: false, endAt: null }));
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    await onEndSession();
+  };
+
+  const enterFullscreen = () => {
+    document.documentElement.requestFullscreen?.().catch(() => {
+      toast.error("Volledig scherm is niet beschikbaar in deze browser");
+    });
+  };
+
+  const exitFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   };
 
   const phaseIcon =
@@ -396,7 +551,13 @@ export default function PomodoroTimer({
     );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7">
+    <div className={isFullscreen ? "fixed inset-0 z-[100] overflow-y-auto bg-background p-4 sm:p-8" : "mx-auto max-w-6xl space-y-7"}>
+      {isFullscreen && (
+        <Button type="button" variant="outline" size="sm" onClick={exitFullscreen} className="absolute right-5 top-5 z-10 rounded-full gap-2">
+          <Minimize2 className="h-4 w-4" /> Sluiten
+        </Button>
+      )}
+      <div className={isFullscreen ? "mx-auto flex min-h-full max-w-7xl flex-col justify-center gap-6 py-16" : "space-y-4"}>
       <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
         <Card className="h-full overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-1 sm:px-5">
@@ -409,9 +570,9 @@ export default function PomodoroTimer({
                 </Button>
                 <DialogContent className="sm:max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Pomodoro-instellingen</DialogTitle>
+                    <DialogTitle>{settingsMode === "start" ? "Pomodoro starten" : "Pomodoro-instellingen"}</DialogTitle>
                     <DialogDescription>
-                      Stel de duur van je focus- en pauzeblokken in. De wijzigingen worden opgeslagen voor volgende rondes.
+                      Stel de duur en opbouw van je Pomodoro-sessie in. De instellingen worden bewaard voor volgende sessies.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-2">
@@ -439,13 +600,27 @@ export default function PomodoroTimer({
                         </div>
                       </div>
                     ))}
+                    <div className="border-t border-border pt-4">
+                      <p className="mb-3 text-sm font-semibold">Sessie-opbouw</p>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-4">
+                          <label htmlFor="pomodoro-focus-blocks" className="text-sm font-medium text-foreground">Aantal focusblokken</label>
+                          <Input id="pomodoro-focus-blocks" type="number" min={1} max={12} step={1} value={draftSettings.focusBlocks} onChange={(event) => updateCount("focusBlocks", event.target.value)} className="h-9 w-20 text-right tabular-nums" />
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <label htmlFor="pomodoro-long-breaks" className="text-sm font-medium text-foreground">Aantal lange pauzes</label>
+                          <Input id="pomodoro-long-breaks" type="number" min={0} max={Math.min(6, Math.max(0, draftSettings.focusBlocks - 1))} step={1} value={draftSettings.longBreaks} onChange={(event) => updateCount("longBreaks", event.target.value)} className="h-9 w-20 text-right tabular-nums" />
+                        </div>
+                        <p className="text-xs text-muted-foreground">Lange pauzes worden gelijkmatig over de focusblokken verdeeld.</p>
+                      </div>
+                    </div>
                   </div>
                   <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)}>
+                    <Button type="button" variant="outline" onClick={() => setSettingsOpen(false)} disabled={isStartingSession}>
                       Annuleren
                     </Button>
-                    <Button type="button" onClick={saveSettings}>
-                      Opslaan
+                    <Button type="button" onClick={saveSettings} disabled={isStartingSession}>
+                      {isStartingSession ? "Starten..." : settingsMode === "start" ? "Start Pomodoro" : "Opslaan"}
                     </Button>
                   </div>
                 </DialogContent>
@@ -596,6 +771,12 @@ export default function PomodoroTimer({
                   </Button>
                 </div>
               </div>
+              <div className="mt-4 flex justify-center">
+                <Button type="button" variant="destructive" onClick={endSession} className="h-10 rounded-xl px-5">
+                  <Square className="mr-2 h-4 w-4" />
+                  Studiesessie beëindigen
+                </Button>
+              </div>
             </motion.div>
           </CardContent>
         </Card>
@@ -615,33 +796,45 @@ export default function PomodoroTimer({
               <div className="mb-2 flex items-baseline justify-between">
                 <span className="text-sm text-muted-foreground">Dagdoel</span>
                 <span className="text-sm font-semibold tabular-nums text-foreground">
-                  {Math.min(timer.completedFocusSessions, 4)} / 4
+                  {Math.min(timer.sessionFocusBlocksCompleted, timer.settings.focusBlocks)} / {timer.settings.focusBlocks}
                 </span>
               </div>
               <div
                 className="h-2 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
                 aria-valuemin={0}
-                aria-valuemax={4}
-                aria-valuenow={Math.min(timer.completedFocusSessions, 4)}
+                aria-valuemax={timer.settings.focusBlocks}
+                aria-valuenow={Math.min(timer.sessionFocusBlocksCompleted, timer.settings.focusBlocks)}
               >
                 <motion.div
                   className="h-full rounded-full bg-primary"
                   initial={false}
                   animate={{
-                    width: Math.min(100, (timer.completedFocusSessions / 4) * 100) + "%",
+                    width: Math.min(100, (timer.sessionFocusBlocksCompleted / timer.settings.focusBlocks) * 100) + "%",
                   }}
                   transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>Lange pauzes</span>
+                <span className="font-semibold tabular-nums">{Math.min(timer.completedLongBreaks, timer.settings.longBreaks)} / {timer.settings.longBreaks}</span>
+              </div>
               <p className="mt-auto pt-4 text-xs leading-relaxed text-muted-foreground">
-                {timer.completedFocusSessions >= 4
-                  ? "Je hebt je dagdoel gehaald. Lekker bezig!"
-                  : "Rond vier focusblokken af om je dagdoel te behalen."}
+                {timer.sessionFocusBlocksCompleted >= timer.settings.focusBlocks
+                  ? "Je Pomodoro-sessie is afgerond. Goed gewerkt!"
+                  : `Rond alle ${timer.settings.focusBlocks} focusblokken af om je sessie te voltooien.`}
               </p>
             </CardContent>
           </Card>
         </div>
+      </div>
+      {!isFullscreen && (
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" size="icon" onClick={enterFullscreen} className="rounded-full" aria-label="Scherm vergroten" title="Scherm vergroten">
+            <Maximize2 className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       </div>
     </div>
   );

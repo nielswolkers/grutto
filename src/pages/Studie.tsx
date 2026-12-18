@@ -213,7 +213,7 @@ export default function Studie() {
   const [isInviting, setIsInviting] = useState(false);
 
   // Study timer state
-  const [showPomodoro, setShowPomodoro] = useState(false);
+  const [pomodoroSettingsRequest, setPomodoroSettingsRequest] = useState(0);
   const [isPomodoroRunning, setIsPomodoroRunning] = useState(false);
   const [isPomodoroSession, setIsPomodoroSession] = useState(false);
   const [isStudying, setIsStudying] = useState(false);
@@ -497,7 +497,9 @@ export default function Studie() {
 
     setIsStudying(true);
     setIsPaused(paused);
-    setIsPomodoroSession(active.subject_name === "Pomodoro");
+    const activeIsPomodoro = active.subject_name === "Pomodoro";
+    setIsPomodoroSession(activeIsPomodoro);
+    setIsPomodoroRunning(activeIsPomodoro && !paused);
     setStudyStartTime(new Date(Date.now() - total * 1000));
     setCurrentSessionId(active.id);
     setCurrentSubjectName(active.subject_name ?? null);
@@ -685,7 +687,10 @@ export default function Studie() {
     if (!user || !currentSessionId) return;
 
     try {
-      const durationMinutes = Math.floor(elapsedTime / 60);
+      const finalElapsedTime = isStudying && !isPaused && studyStartTime
+        ? Math.max(0, Math.floor((Date.now() - studyStartTime.getTime()) / 1000))
+        : elapsedTime;
+      const durationMinutes = Math.floor(finalElapsedTime / 60);
 
       await supabase
         .from("study_sessions")
@@ -699,6 +704,7 @@ export default function Studie() {
       setIsStudying(false);
       setIsPaused(false);
       setIsPomodoroSession(false);
+      setIsPomodoroRunning(false);
       setStudyStartTime(null);
       setCurrentSessionId(null);
       setCurrentSubjectName(null);
@@ -708,7 +714,7 @@ export default function Studie() {
       // Update today's study time immediately after stopping
       setMyTodayStudyMinutes(prev => prev + durationMinutes);
       
-      toast.success(`Studiesessie beëindigd (${formatTime(elapsedTime)})`);
+      toast.success(`Studiesessie beëindigd (${formatTime(finalElapsedTime)})`);
     } catch (error) {
       console.error("Failed to stop session:", error);
       toast.error("Kon studiesessie niet stoppen");
@@ -716,11 +722,19 @@ export default function Studie() {
   };
 
   const startPomodoroStudySession = async (): Promise<{ startedAt: number; elapsedSeconds: number } | null> => {
-    if (isStudying && !isPaused && !isPomodoroRunning) {
-      toast.error("De gewone studietimer is al actief. Pauzeer of stop die eerst.");
+    if (isStudying) {
+      toast.error("Beëindig eerst je huidige studiesessie voordat je een nieuwe Pomodoro-sessie start.");
       return null;
     }
 
+    const startedAt = await startStudySession("Pomodoro");
+    if (startedAt === null) return null;
+    setIsPomodoroSession(true);
+    setIsPomodoroRunning(true);
+    return { startedAt, elapsedSeconds: 0 };
+  };
+
+  const resumePomodoroFocusSession = async (): Promise<{ startedAt: number; elapsedSeconds: number } | null> => {
     if (isPaused) {
       const resumedAt = await resumeStudySession();
       if (resumedAt !== null) {
@@ -731,20 +745,11 @@ export default function Studie() {
       return null;
     }
 
-    if (!isStudying) {
-      const startedAt = await startStudySession("Pomodoro");
-      if (startedAt !== null) {
-        setIsPomodoroSession(true);
-        setIsPomodoroRunning(true);
-        return { startedAt, elapsedSeconds: 0 };
-      }
-      return null;
+    if (isStudying && currentSessionId) {
+      setIsPomodoroRunning(true);
+      return { startedAt: Date.now(), elapsedSeconds };
     }
-
-    const sharedStartAt = Date.now();
-    setIsPomodoroSession(true);
-    setIsPomodoroRunning(true);
-    return { startedAt: sharedStartAt, elapsedSeconds: elapsedTime };
+    return null;
   };
 
   const pausePomodoroStudySession = async (pausedAt: number) => {
@@ -1828,8 +1833,10 @@ export default function Studie() {
         </Dialog>
       </div>
 
+      <div className="mb-8">
+      <div className={isPomodoroSession ? "hidden" : "block"}>
       {/* Study Timer Card */}
-      <Card className="mb-8 rounded-3xl overflow-hidden border-border">
+      <Card className="rounded-3xl overflow-hidden border-border">
         <CardContent className={`p-8 transition-colors duration-500 ${isStudying ? (isPaused ? 'bg-muted/60' : 'bg-primary/5') : ''}`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex flex-col gap-3">
@@ -1866,13 +1873,12 @@ export default function Studie() {
               <Button
                 size="lg"
                 variant="outline"
-                onClick={() => setShowPomodoro((visible) => !visible)}
+                onClick={() => setPomodoroSettingsRequest((request) => request + 1)}
                 className="h-12 rounded-xl border-border bg-white px-5 text-foreground hover:bg-slate-50 dark:bg-background dark:hover:bg-muted"
-                aria-expanded={showPomodoro}
-                aria-controls="study-pomodoro-panel"
+                aria-haspopup="dialog"
               >
                 <Clock className="mr-2 h-4 w-4" />
-                {showPomodoro ? "Pomodoro verbergen" : "Pomodoro starten"}
+                Pomodoro starten
               </Button>
 
               {isStudying ? (
@@ -1935,30 +1941,18 @@ export default function Studie() {
           </div>
         </CardContent>
       </Card>
-
-      <motion.div
-        id="study-pomodoro-panel"
-        initial={false}
-        animate={{
-          opacity: showPomodoro ? 1 : 0,
-          height: showPomodoro ? "auto" : 0,
-          y: showPomodoro ? 0 : -14,
-          marginTop: showPomodoro ? 32 : 0,
-          marginBottom: showPomodoro ? 64 : 0,
-        }}
-        transition={{
-          height: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
-          opacity: { duration: 0.3, ease: "easeOut" },
-          y: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
-          marginTop: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
-          marginBottom: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
-        }}
-        className="overflow-hidden"
-        aria-hidden={!showPomodoro}
-        style={{ pointerEvents: showPomodoro ? "auto" : "none" }}
-      >
-        <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} studyElapsedSeconds={elapsedTime} />
-      </motion.div>
+      </div>
+      <div className={isPomodoroSession ? "block" : "hidden"}>
+        <PomodoroTimer
+          onFocusStart={resumePomodoroFocusSession}
+          onFocusPause={pausePomodoroStudySession}
+          onStartSession={startPomodoroStudySession}
+          onEndSession={stopStudySession}
+          settingsRequest={pomodoroSettingsRequest}
+          studyElapsedSeconds={elapsedTime}
+        />
+      </div>
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
