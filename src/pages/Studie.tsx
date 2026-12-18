@@ -1980,7 +1980,7 @@ export default function Studie() {
           {groups.filter(g => !g.is_public).map((group) => (
             <Card 
               key={group.id} 
-              className="hover:shadow-md transition-shadow cursor-pointer"
+              className="rounded-3xl hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => setSelectedGroup(group)}
             >
               <CardContent className="p-6">
