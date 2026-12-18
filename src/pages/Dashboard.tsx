@@ -11,7 +11,7 @@ import { nl } from 'date-fns/locale';
 import { BookOpen, FileText, GraduationCap } from 'lucide-react';
 import { selectUpcomingTests } from '@/lib/upcomingTests';
 import { loadImportedCalendarTests } from '@/lib/importedCalendars';
-import { loadYears } from '@/lib/magister';
+import { formatGradeIncrease, loadYears } from '@/lib/magister';
 
 type TimeFilter = 'dag' | 'week' | 'maand';
 
@@ -41,6 +41,7 @@ interface RecentGrade {
   grade: string;
   weight: string;
   date?: string;
+  grade_increase?: number;
 }
 
 export default function Dashboard() {
@@ -71,6 +72,7 @@ export default function Dashboard() {
           grade: grade.grade,
           weight: grade.weight,
           date: grade.date,
+          grade_increase: grade.grade_increase,
         }))
       ).filter((grade) => grade.grade?.trim());
 
@@ -290,6 +292,11 @@ export default function Dashboard() {
                             ? ` · ${format(new Date(grade.date), "d MMM", { locale: nl })}`
                             : ''}
                         </p>
+                        {typeof grade.grade_increase === 'number' && grade.grade_increase > 0 && (
+                          <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            Met {formatGradeIncrease(grade.grade_increase)} verhoogd
+                          </span>
+                        )}
                       </div>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         Weging {grade.weight || '—'}
