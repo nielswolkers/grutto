@@ -1850,32 +1850,46 @@ export default function Studie() {
             </div>
 
             <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => setShowPomodoro((visible) => !visible)}
+                className="h-12 rounded-xl border-border bg-white px-5 text-foreground hover:bg-slate-50 dark:bg-background dark:hover:bg-muted"
+                aria-expanded={showPomodoro}
+                aria-controls="study-pomodoro-panel"
+              >
+                <Clock className="mr-2 h-4 w-4" />
+                {showPomodoro ? "Pomodoro verbergen" : "Pomodoro starten"}
+              </Button>
+
               {isStudying ? (
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    onClick={isPaused ? resumeStudySession : pauseStudySession}
-                    disabled={isPomodoroRunning}
-                    className="h-12 rounded-xl px-5"
-                  >
-                    {isPaused ? (
-                      <Play className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Pause className="mr-2 h-4 w-4" />
-                    )}
-                    {isPaused ? "Hervatten" : "Pauzeren"}
-                  </Button>
-                  <Button
-                    size="lg"
-                    onClick={stopStudySession}
-                    disabled={isPomodoroRunning}
-                    className="h-12 rounded-xl bg-destructive px-5 hover:bg-destructive/90"
-                  >
-                    <Square className="mr-2 h-4 w-4" />
-                    Stoppen
-                  </Button>
-                </div>
+                currentSubjectName === "Pomodoro" ? null : (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      onClick={isPaused ? resumeStudySession : pauseStudySession}
+                      disabled={isPomodoroRunning}
+                      className="h-12 rounded-xl px-5"
+                    >
+                      {isPaused ? (
+                        <Play className="mr-2 h-4 w-4" />
+                      ) : (
+                        <Pause className="mr-2 h-4 w-4" />
+                      )}
+                      {isPaused ? "Hervatten" : "Pauzeren"}
+                    </Button>
+                    <Button
+                      size="lg"
+                      onClick={stopStudySession}
+                      disabled={isPomodoroRunning}
+                      className="h-12 rounded-xl bg-destructive px-5 hover:bg-destructive/90"
+                    >
+                      <Square className="mr-2 h-4 w-4" />
+                      Stoppen
+                    </Button>
+                  </div>
+                )
               ) : (
                 <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
                   <DialogTrigger asChild>
@@ -1904,18 +1918,6 @@ export default function Studie() {
                   </DialogContent>
                 </Dialog>
               )}
-
-              <Button
-                size="lg"
-                variant={showPomodoro ? "outline" : "default"}
-                onClick={() => setShowPomodoro((visible) => !visible)}
-                className="h-12 rounded-xl px-5"
-                aria-expanded={showPomodoro}
-                aria-controls="study-pomodoro-panel"
-              >
-                <Clock className="mr-2 h-4 w-4" />
-                {showPomodoro ? "Pomodoro verbergen" : "Pomodoro starten"}
-              </Button>
             </div>
           </div>
         </CardContent>
