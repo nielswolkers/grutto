@@ -217,7 +217,7 @@ CREATE POLICY "files_shared_only_while_mutual"
 CREATE POLICY "notifications_shared_only_while_mutual"
   ON public.notifications AS RESTRICTIVE FOR SELECT TO authenticated
   USING (
-    type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share')
+    type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share', 'meeting_invite')
     OR (
       EXISTS (
         SELECT 1 FROM public.follows f1
@@ -234,7 +234,7 @@ CREATE POLICY "notifications_share_insert_requires_mutual"
   ON public.notifications AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (
     (
-      type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share')
+      type NOT IN ('file_share', 'file_shared', 'studyset_share', 'grade_share', 'meeting_invite')
       OR (
         EXISTS (
           SELECT 1 FROM public.follows f1
@@ -274,5 +274,58 @@ CREATE POLICY "publications_private_profile_visibility"
         SELECT 1 FROM public.follows f2
         WHERE f2.follower_id = publications.user_id AND f2.following_id = auth.uid()
       )
+    )
+  );
+
+-- Meeting invitations are direct sharing, so they also require mutual follows.
+CREATE POLICY "event_invitations_mutual_visibility"
+  ON public.event_invitations AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = inviter_id AND f1.following_id = invitee_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = invitee_id AND f2.following_id = inviter_id
+    )
+  );
+
+CREATE POLICY "event_invitations_mutual_insert"
+  ON public.event_invitations AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (
+    inviter_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = inviter_id AND f1.following_id = invitee_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = invitee_id AND f2.following_id = inviter_id
+    )
+  );
+
+CREATE POLICY "event_invitations_mutual_update"
+  ON public.event_invitations AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (
+    invitee_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = inviter_id AND f1.following_id = invitee_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = invitee_id AND f2.following_id = inviter_id
+    )
+  )
+  WITH CHECK (
+    invitee_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = inviter_id AND f1.following_id = invitee_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = invitee_id AND f2.following_id = inviter_id
     )
   );
