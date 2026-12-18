@@ -22,7 +22,7 @@ interface UserProfileData {
   avatar_url: string | null;
   bio: string | null;
   banner_url: string | null;
-  created_at: string;
+  created_at: string | null;
   is_private: boolean;
 }
 
@@ -43,6 +43,8 @@ export default function UserProfile() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
+  const [privacySettingsAvailable, setPrivacySettingsAvailable] = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
   const [hasPendingRequest, setHasPendingRequest] = useState(false);
@@ -56,27 +58,75 @@ export default function UserProfile() {
     if (username || profileUserId) {
       setLoading(true);
       setProfile(null);
+      setProfileLoadError(null);
+      setPrivacySettingsAvailable(true);
       loadProfile();
     }
   }, [username, user, profileUserId]);
 
   const loadProfile = async () => {
     try {
-      const profileQuery = supabase
-        .from("profiles")
-        .select("user_id, username, full_name, display_name, avatar_url, bio, banner_url, created_at, is_private");
-      // Search results carry the immutable profile user_id. Use it instead of
-      // resolving a possibly case-sensitive username copied from the URL.
-      const { data, error } = profileUserId
-        ? await profileQuery.eq("user_id", profileUserId).maybeSingle()
-        : await profileQuery.eq("username", username).maybeSingle();
+      // First load only the same basic columns used by search results. This
+      // keeps the profile discoverable even if a newer optional privacy/profile
+      // column has not yet been added to the connected Supabase database.
+      const basicColumns = "user_id, username, full_name, display_name, avatar_url";
+      let basicResult = profileUserId
+        ? await supabase.from("profiles").select(basicColumns).eq("user_id", profileUserId).maybeSingle()
+        : await supabase.from("profiles").select(basicColumns).ilike("username", username || "").maybeSingle();
 
-      if (error) throw error;
-      if (!data) {
+      // Old links may not include a user_id. Also fall back to username if a
+      // stale search result supplied an ID that no longer resolves.
+      if (!basicResult.data && username && profileUserId) {
+        basicResult = await supabase
+          .from("profiles")
+          .select(basicColumns)
+          .ilike("username", username)
+          .maybeSingle();
+      }
+
+      if (basicResult.error) throw basicResult.error;
+      const basicProfile = basicResult.data;
+      if (!basicProfile) {
         setProfile(null);
         setPublications([]);
         return;
       }
+
+      // Load optional profile details and privacy in separate requests. An
+      // unavailable optional field must not turn a real account into
+      // "Gebruiker niet gevonden".
+      const [detailsResult, privacyResult] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("bio, banner_url, created_at")
+          .eq("user_id", basicProfile.user_id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("is_private")
+          .eq("user_id", basicProfile.user_id)
+          .maybeSingle(),
+      ]);
+
+      const hasPrivacySettings =
+        !privacyResult.error && typeof privacyResult.data?.is_private === "boolean";
+      if (detailsResult.error) {
+        console.warn("Could not load optional profile details:", detailsResult.error);
+      }
+      if (!hasPrivacySettings) {
+        console.error("Could not load profile privacy setting:", privacyResult.error);
+      }
+
+      const data: UserProfileData = {
+        ...basicProfile,
+        bio: detailsResult.data?.bio ?? null,
+        banner_url: detailsResult.data?.banner_url ?? null,
+        created_at: detailsResult.data?.created_at ?? null,
+        // Fail closed: never assume an account is public when its privacy
+        // setting cannot be read.
+        is_private: hasPrivacySettings ? privacyResult.data.is_private : true,
+      };
+      setPrivacySettingsAvailable(hasPrivacySettings);
       setProfile(data);
 
       if (data) {
@@ -124,6 +174,7 @@ export default function UserProfile() {
       }
     } catch (error) {
       console.error("Failed to load profile:", error);
+      setProfileLoadError(error instanceof Error ? error.message : "Onbekende fout bij het laden van het profiel");
     } finally {
       setLoading(false);
     }
@@ -135,6 +186,10 @@ export default function UserProfile() {
 
   const handleFollow = async () => {
     if (!user || !profile || hasPendingRequest) return;
+    if (!privacySettingsAvailable) {
+      toast.error("Volgen is tijdelijk niet beschikbaar: Grutto kan de privacyinstellingen van dit account niet laden. Controleer de Supabase-migratie voor privéaccounts.");
+      return;
+    }
 
     setFollowLoading(true);
     try {
@@ -196,7 +251,7 @@ export default function UserProfile() {
       }
     } catch (error) {
       console.error("Follow error:", error);
-      toast.error("Er ging iets mis");
+      toast.error(error instanceof Error ? error.message : "Er ging iets mis bij het volgen van deze gebruiker");
     } finally {
       setFollowLoading(false);
     }
@@ -219,8 +274,8 @@ export default function UserProfile() {
     return (
       <div className="w-full text-center py-12">
         <User className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-        <h2 className="text-xl font-semibold mb-2">Gebruiker niet gevonden</h2>
-        <p className="text-muted-foreground mb-4">@{username} bestaat niet</p>
+        <h2 className="text-xl font-semibold mb-2">{profileLoadError ? "Profiel kon niet worden geladen" : "Gebruiker niet gevonden"}</h2>
+        <p className="text-muted-foreground mb-4">{profileLoadError || `@${username} bestaat niet of is niet beschikbaar.`}</p>
         <Button variant="outline" onClick={() => navigate(-1)} className="rounded-full">
           Terug
         </Button>
@@ -294,7 +349,7 @@ export default function UserProfile() {
           ) : (
             <Button
               onClick={handleFollow}
-              disabled={followLoading || hasPendingRequest}
+              disabled={followLoading || hasPendingRequest || !privacySettingsAvailable}
               className={`rounded-full ${!isFollowing && !hasPendingRequest ? 'bg-foreground text-background hover:bg-foreground/90' : ''}`}
               variant={isFollowing || hasPendingRequest ? "secondary" : "default"}
             >
@@ -310,6 +365,12 @@ export default function UserProfile() {
             </Button>
           )}
         </div>
+
+        {!privacySettingsAvailable && !isOwnProfile && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Volgen is tijdelijk niet beschikbaar omdat de privacyinstellingen van dit account niet geladen kunnen worden.
+          </p>
+        )}
 
         {/* Follow stats */}
         <div className="flex items-center gap-4 mb-4 mt-4">
@@ -335,14 +396,16 @@ export default function UserProfile() {
           </p>
         )}
 
-        <div className="flex items-center gap-4 text-sm text-muted-foreground mb-8">
-          <div className="flex items-center gap-1">
-            <Calendar className="w-4 h-4" />
-            <span>
-              Lid sinds {format(new Date(profile.created_at), "MMMM yyyy", { locale: nl })}
-            </span>
+        {profile.created_at && (
+          <div className="flex items-center gap-4 text-sm text-muted-foreground mb-8">
+            <div className="flex items-center gap-1">
+              <Calendar className="w-4 h-4" />
+              <span>
+                Lid sinds {format(new Date(profile.created_at), "MMMM yyyy", { locale: nl })}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Recent Publications - horizontally stacked */}
         {publications.length > 0 && (
