@@ -215,6 +215,7 @@ export default function Studie() {
   // Study timer state
   const [showPomodoro, setShowPomodoro] = useState(false);
   const [isPomodoroRunning, setIsPomodoroRunning] = useState(false);
+  const [isPomodoroSession, setIsPomodoroSession] = useState(false);
   const [isStudying, setIsStudying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [studyStartTime, setStudyStartTime] = useState<Date | null>(null);
@@ -496,6 +497,7 @@ export default function Studie() {
 
     setIsStudying(true);
     setIsPaused(paused);
+    setIsPomodoroSession(active.subject_name === "Pomodoro");
     setStudyStartTime(new Date(Date.now() - total * 1000));
     setCurrentSessionId(active.id);
     setCurrentSubjectName(active.subject_name ?? null);
@@ -579,6 +581,7 @@ export default function Studie() {
   const startStudySession = async (courseName: string): Promise<number | null> => {
     if (!user) return null;
 
+    if (courseName !== "Pomodoro") setIsPomodoroSession(false);
     setStartingSubject(courseName);
     try {
       // Defensive: clean any lingering active session for this user before starting a new one
@@ -695,6 +698,7 @@ export default function Studie() {
 
       setIsStudying(false);
       setIsPaused(false);
+      setIsPomodoroSession(false);
       setStudyStartTime(null);
       setCurrentSessionId(null);
       setCurrentSubjectName(null);
@@ -719,17 +723,24 @@ export default function Studie() {
 
     if (isPaused) {
       const resumedAt = await resumeStudySession();
-      if (resumedAt !== null) setIsPomodoroRunning(true);
+      if (resumedAt !== null) {
+        setIsPomodoroSession(true);
+        setIsPomodoroRunning(true);
+      }
       return resumedAt;
     }
 
     if (!isStudying) {
       const startedAt = await startStudySession("Pomodoro");
-      if (startedAt !== null) setIsPomodoroRunning(true);
+      if (startedAt !== null) {
+        setIsPomodoroSession(true);
+        setIsPomodoroRunning(true);
+      }
       return startedAt;
     }
 
     const sharedStartAt = Date.now();
+    setIsPomodoroSession(true);
     setIsPomodoroRunning(true);
     return sharedStartAt;
   };
@@ -1863,7 +1874,7 @@ export default function Studie() {
               </Button>
 
               {isStudying ? (
-                currentSubjectName === "Pomodoro" ? null : (
+                isPomodoroSession ? null : (
                   <div className="flex items-center gap-2">
                     <Button
                       size="lg"
