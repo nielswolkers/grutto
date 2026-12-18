@@ -12,6 +12,7 @@ import {
   Timer as TimerIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AnimatePresence, motion } from "framer-motion";
 
 type Phase = "focus" | "shortBreak" | "longBreak";
 type Settings = Record<Phase, number>;
@@ -337,28 +338,48 @@ export default function PomodoroTimer() {
                   aria-selected={timer.phase === phase}
                   onClick={() => selectPhase(phase)}
                   className={
-                    "rounded-full px-3 py-2 text-xs font-medium transition-colors " +
+                    "relative isolate rounded-full px-3 py-2 text-xs font-medium transition-colors duration-200 " +
                     (timer.phase === phase
-                      ? "bg-background text-foreground shadow-sm"
+                      ? "text-foreground"
                       : "text-muted-foreground hover:text-foreground")
                   }
                 >
-                  {phase === "focus" ? "Focus" : phase === "shortBreak" ? "Kort" : "Lang"}
+                  {timer.phase === phase && (
+                    <motion.span
+                      layoutId="pomodoro-phase-pill"
+                      className="absolute inset-0 -z-10 rounded-full bg-background shadow-sm"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {phase === "focus" ? "Focus" : phase === "shortBreak" ? "Kort" : "Lang"}
+                  </span>
                 </button>
               ))}
             </div>
           </div>
 
           <CardContent className="px-5 py-5 sm:px-8">
-            <div className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-10">
+            <motion.div layout transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }} className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-10">
               <div className="flex flex-col items-center">
-                <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
-                  {phaseIcon}
-                  {PHASE_LABELS[timer.phase]}
-                </div>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  {PHASE_DESCRIPTIONS[timer.phase]}
-                </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={timer.phase}
+                    initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col items-center"
+                  >
+                    <div className={"mb-1 flex items-center gap-2 text-sm font-semibold " + phaseTextColor}>
+                      {phaseIcon}
+                      {PHASE_LABELS[timer.phase]}
+                    </div>
+                    <p className="mb-3 text-xs text-muted-foreground">
+                      {PHASE_DESCRIPTIONS[timer.phase]}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
                 <div className="relative flex h-52 w-52 items-center justify-center" role="timer" aria-label={timeLabel}>
               <svg viewBox="0 0 240 240" className="absolute inset-0 h-full w-full -rotate-90">
                 <circle
@@ -370,24 +391,44 @@ export default function PomodoroTimer() {
                   strokeWidth="7"
                   className="text-muted"
                 />
-                <circle
+                <motion.circle
                   cx="120"
                   cy="120"
                   r="112"
                   fill="none"
-                  strokeWidth="7"
+                  strokeWidth="7.5"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
-                  strokeDashoffset={circumference * (1 - progress)}
-                  className={phaseColor + " transition-[stroke-dashoffset] duration-500"}
+                  initial={false}
+                  animate={{
+                    strokeDashoffset: circumference * (1 - progress),
+                    stroke: timer.phase === "focus" ? "hsl(var(--primary))" : "hsl(38 92% 50%)",
+                    opacity: timer.isRunning ? 1 : 0.9,
+                  }}
+                  transition={{
+                    strokeDashoffset: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
+                    stroke: { duration: 0.55, ease: "easeInOut" },
+                    opacity: { duration: 0.35, ease: "easeOut" },
+                  }}
                 />
               </svg>
               <div className="relative flex flex-col items-center">
                 <span className="text-6xl font-semibold tracking-tight tabular-nums text-foreground sm:text-7xl">
                   {timeLabel}
                 </span>
-                <span className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {timer.isRunning ? "Bezig" : "Gepauzeerd"}
+                <span className="mt-3 grid min-h-4 place-items-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={timer.isRunning ? "running" : "paused"}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      className="col-start-1 row-start-1"
+                    >
+                      {timer.isRunning ? "Bezig" : "Gepauzeerd"}
+                    </motion.span>
+                  </AnimatePresence>
                 </span>
               </div>
             </div>
@@ -398,20 +439,31 @@ export default function PomodoroTimer() {
               <Button
                 size="lg"
                 onClick={toggleTimer}
-                className="h-11 min-w-32 rounded-xl px-5 text-sm shadow-sm"
+                className="h-11 min-w-32 rounded-xl px-5 text-sm shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
               >
-                {timer.isRunning ? (
-                  <Pause className="mr-2 h-4 w-4" />
-                ) : (
-                  <Play className="mr-2 h-4 w-4" />
-                )}
-                {timer.isRunning ? "Pauzeren" : "Start"}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={timer.isRunning ? "pause" : "start"}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="inline-flex items-center"
+                  >
+                    {timer.isRunning ? (
+                      <Pause className="mr-2 h-4 w-4" />
+                    ) : (
+                      <Play className="mr-2 h-4 w-4" />
+                    )}
+                    {timer.isRunning ? "Pauzeren" : "Start"}
+                  </motion.span>
+                </AnimatePresence>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 onClick={resetTimer}
-                className="h-11 rounded-xl"
+                className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                 aria-label="Timer resetten"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
@@ -421,7 +473,7 @@ export default function PomodoroTimer() {
                 size="lg"
                 variant="ghost"
                 onClick={skipPhase}
-                className="h-11 rounded-xl"
+                className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
               >
                 Volgende
                 <SkipForward className="ml-2 h-4 w-4" />
@@ -501,11 +553,13 @@ export default function PomodoroTimer() {
                 aria-valuemax={4}
                 aria-valuenow={Math.min(timer.completedFocusSessions, 4)}
               >
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
-                  style={{
+                <motion.div
+                  className="h-full rounded-full bg-primary"
+                  initial={false}
+                  animate={{
                     width: Math.min(100, (timer.completedFocusSessions / 4) * 100) + "%",
                   }}
+                  transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
