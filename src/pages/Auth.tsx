@@ -86,8 +86,9 @@ export default function Auth() {
 
     try {
       if (forgotPassword) {
+        const redirectUrl = new URL('/reset-password?flow=recovery', window.location.origin);
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: redirectUrl.toString(),
         });
         if (error) throw error;
         setResetSent(true);
@@ -163,14 +164,16 @@ export default function Auth() {
           <img src={gruttoLogo} alt="Grutto" className="h-10 w-auto mx-auto mb-4" />
           <CardTitle>{forgotPassword ? 'Wachtwoord vergeten' : isLogin ? 'Inloggen' : 'Registreren'}</CardTitle>
           <CardDescription>
-            {forgotPassword ? 'Ontvang een herstel-link op het e-mailadres van je account' : isLogin 
+            {forgotPassword ? 'Ontvang een e-mail met een link om zelf een nieuw wachtwoord in te stellen' : isLogin
               ? 'Voer je gegevens in om in te loggen'
               : 'Maak een nieuw account aan'
             }
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {resetSent ? <p className="text-sm">Als dit e-mailadres bij een account hoort, ontvang je een herstel-link. Controleer ook je spamfolder.</p> : <form onSubmit={handleSubmit} className="space-y-4">
+          {resetSent ? (
+            <p className="text-sm">Als dit e-mailadres bij een account hoort, ontvang je een e-mail met een link om zelf een nieuw wachtwoord te kiezen. De link is bedoeld voor wachtwoordherstel, niet voor gewoon inloggen. Controleer ook je spamfolder.</p>
+          ) : <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && !forgotPassword && (
               <>
                 <div>
@@ -232,7 +235,7 @@ export default function Auth() {
               />
             </div>}
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Laden...' : forgotPassword ? 'Verstuur herstel-link' : isLogin ? 'Inloggen' : 'Registreren'}
+              {loading ? 'Laden...' : forgotPassword ? 'E-mail voor nieuw wachtwoord versturen' : isLogin ? 'Inloggen' : 'Registreren'}
             </Button>
           </form>}
           {isLogin && !forgotPassword && <Button variant="link" className="w-full mt-2" onClick={() => { setForgotPassword(true); setEmail(''); }}>Wachtwoord vergeten?</Button>}
@@ -246,7 +249,7 @@ export default function Auth() {
               }}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              {forgotPassword ? 'Terug naar inloggen' : isLogin 
+              {forgotPassword ? 'Terug naar inloggen' : isLogin
                 ? 'Nog geen account? Registreer hier'
                 : 'Al een account? Log hier in'
               }

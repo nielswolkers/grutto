@@ -5,3 +5,7 @@ verify_jwt = true
 
 [functions.mcp]
 verify_jwt = false
+
+[auth.email.template.recovery]
+subject = "Stel je nieuwe Grutto-wachtwoord in"
+content_path = "./supabase/templates/recovery.html"
