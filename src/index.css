@@ -345,3 +345,9 @@
     animation: none !important;
   }
 }
+
+/* Apple-inspired squircle corners for rounded rectangular surfaces across Grutto.
+   Full pills and round controls keep their existing circular geometry. */
+:where([class~="rounded"], [class*="rounded-"]:not([class*="rounded-full"])) {
+  corner-shape: squircle;
+}

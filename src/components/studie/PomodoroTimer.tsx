@@ -180,12 +180,12 @@ function loadTimerState(): TimerState {
     const isRunning = Boolean(saved.isRunning && endAt !== null);
     const savedRemaining =
       typeof saved.remainingSeconds === "number" && Number.isFinite(saved.remainingSeconds)
-        ? Math.max(0, Math.floor(saved.remainingSeconds))
+        ? Math.floor(saved.remainingSeconds)
         : settings[phase] * 60;
     const remainingSeconds =
       isRunning && endAt !== null
-        ? Math.max(0, Math.ceil((endAt - Date.now()) / 1000))
-        : savedRemaining;
+        ? Math.ceil((endAt - Date.now()) / 1000)
+        : phase === "focus" ? savedRemaining : Math.max(0, savedRemaining);
 
     return {
       phase,
@@ -205,7 +205,9 @@ function loadTimerState(): TimerState {
           : null,
       focusStartRemainingSeconds:
         typeof saved.focusStartRemainingSeconds === "number" && Number.isFinite(saved.focusStartRemainingSeconds)
-          ? Math.max(0, Math.floor(saved.focusStartRemainingSeconds))
+          ? phase === "focus"
+            ? Math.floor(saved.focusStartRemainingSeconds)
+            : Math.max(0, Math.floor(saved.focusStartRemainingSeconds))
           : savedRemaining,
       completedFocusSessions:
         saved.dateKey === localDayKey() &&
@@ -343,6 +345,13 @@ export default function PomodoroTimer({
       const current = timerRef.current;
       if (current.endAt !== deadline || !current.isRunning) return;
 
+      // Focus never ends by itself. Keep the shared study session running and
+      // let the clock show overtime until the user chooses "Neem pauze".
+      if (current.phase === "focus") {
+        completedDeadlineRef.current = deadline;
+        return;
+      }
+
       completedDeadlineRef.current = deadline;
       const completedBlocks = current.sessionFocusBlocksCompleted + 1;
       const sessionComplete = current.phase === "focus" && completedBlocks >= current.settings.focusBlocks;
@@ -435,14 +444,9 @@ export default function PomodoroTimer({
   }, [timer.isRunning, timer.endAt]);
 
   const displayRemainingSeconds =
-    timer.phase === "focus" &&
-    timer.isRunning &&
-    timer.focusStartElapsedSeconds !== null
-      ? Math.max(
-          0,
-          timer.focusStartRemainingSeconds -
-            Math.max(0, studyElapsedSeconds - timer.focusStartElapsedSeconds),
-        )
+    timer.phase === "focus" && timer.focusStartElapsedSeconds !== null
+      ? timer.focusStartRemainingSeconds -
+        Math.max(0, studyElapsedSeconds - timer.focusStartElapsedSeconds)
       : timer.remainingSeconds;
 
   const progress = useMemo(() => {
@@ -453,7 +457,10 @@ export default function PomodoroTimer({
     );
   }, [timer.phaseDurationSeconds, displayRemainingSeconds]);
 
-  const timeLabel = formatTime(displayRemainingSeconds);
+  const timeLabel =
+    displayRemainingSeconds < 0
+      ? `+${formatTime(Math.abs(displayRemainingSeconds))}`
+      : formatTime(displayRemainingSeconds);
   const circumference = 2 * Math.PI * 112;
   const phaseColor = timer.phase === "focus" ? "stroke-green-500" : "stroke-amber-500";
   const phaseTextColor = timer.phase === "focus" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400";
@@ -461,18 +468,19 @@ export default function PomodoroTimer({
   const toggleTimer = async () => {
     if (timer.isRunning && timer.endAt !== null) {
       const pausedAt = Date.now();
-      const remaining = Math.max(0, Math.ceil((timer.endAt - pausedAt) / 1000));
+      const remaining = Math.ceil((timer.endAt - pausedAt) / 1000);
       setTimer((current) => ({
         ...current,
         isRunning: false,
         endAt: null,
-        remainingSeconds: remaining,
+        // Negative focus time preserves overtime while paused; breaks never go negative.
+        remainingSeconds: current.phase === "focus" ? remaining : Math.max(0, remaining),
       }));
       if (timer.phase === "focus") await onFocusPause(pausedAt);
       return;
     }
 
-    if (timer.remainingSeconds <= 0) return;
+    if (timer.remainingSeconds <= 0 && timer.phase !== "focus") return;
     const focusStart =
       timer.phase === "focus"
         ? await onFocusStart()
@@ -526,8 +534,58 @@ export default function PomodoroTimer({
   };
 
   const skipPhase = () => {
-    const nextPhase: Phase = timer.phase === "focus" ? "shortBreak" : "focus";
-    selectPhase(nextPhase);
+    if (timer.phase !== "focus") {
+      selectPhase("focus");
+      return;
+    }
+
+    const pausedAt = Date.now();
+    const completedBlocks = timer.sessionFocusBlocksCompleted + 1;
+    const finished = completedBlocks >= timer.settings.focusBlocks;
+    const useLongBreak =
+      !finished && shouldTakeLongBreak(completedBlocks, timer.settings);
+
+    if (timer.isRunning && !finished) void onFocusPause(pausedAt);
+    if (timer.endAt !== null) completedDeadlineRef.current = timer.endAt;
+
+    if (finished) {
+      setTimer((current) => ({
+        ...current,
+        sessionFocusBlocksCompleted: completedBlocks,
+        completedFocusSessions: current.completedFocusSessions + 1,
+        cycle: completedBlocks,
+        remainingSeconds: 0,
+        endAt: null,
+        isRunning: false,
+        focusStartElapsedSeconds: null,
+      }));
+      toast.success("Pomodoro-sessie afgerond", {
+        description: `Alle ${timer.settings.focusBlocks} focusblokken zijn voltooid.`,
+      });
+      void onEndSession();
+      return;
+    }
+
+    const nextPhase: Phase = useLongBreak ? "longBreak" : "shortBreak";
+    const nextDuration = timer.settings[nextPhase] * 60;
+    setTimer((current) => ({
+      ...current,
+      phase: nextPhase,
+      remainingSeconds: nextDuration,
+      phaseDurationSeconds: nextDuration,
+      focusStartElapsedSeconds: null,
+      focusStartRemainingSeconds: nextDuration,
+      endAt: null,
+      isRunning: false,
+      cycle: completedBlocks,
+      sessionFocusBlocksCompleted: completedBlocks,
+      completedFocusSessions: current.completedFocusSessions + 1,
+    }));
+    toast.success("Focusblok afgerond", {
+      description: useLongBreak
+        ? "Tijd voor een lange pauze."
+        : "Mooi werk. Tijd voor een korte pauze.",
+    });
   };
 
   const updateDuration = (phase: Phase, value: string) => {
@@ -1124,7 +1182,7 @@ export default function PomodoroTimer({
                     onClick={skipPhase}
                     className="h-11 rounded-xl transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                   >
-                    Volgende
+                    {timer.phase === "focus" ? "Neem pauze" : "Volgende"}
                     <SkipForward className="ml-2 h-4 w-4" />
                   </Button>
                 </div>
