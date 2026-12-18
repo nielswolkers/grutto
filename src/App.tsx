@@ -77,7 +77,6 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/studie" element={<Studie />} />
-        <Route path="/pomodoro" element={<Navigate to="/studie" replace />} />
         <Route path="/cijfers" element={<PlusRoute><PlaceholderPage /></PlusRoute>} />
         <Route path="/taken" element={<PlusRoute><Taken /></PlusRoute>} />
         <Route path="/studiesets" element={<Materialen section="recent" />} />
