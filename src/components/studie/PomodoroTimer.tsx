@@ -369,11 +369,11 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
-              className="grid w-full grid-cols-[10rem_minmax(0,1fr)] items-center justify-start gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-5"
+              className="grid w-full grid-cols-[12rem_minmax(0,1fr)] items-center justify-start gap-2 sm:grid-cols-[13.2rem_minmax(0,1fr)] sm:gap-5"
             >
               <div className="flex shrink-0 items-center justify-start">
                 <div
-                  className="relative flex h-40 w-40 items-center justify-center sm:h-44 sm:w-44"
+                  className="relative flex h-48 w-48 items-center justify-center sm:h-[13.2rem] sm:w-[13.2rem]"
                   role="timer"
                   aria-label={timeLabel}
                 >
@@ -416,7 +416,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
                         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                         exit={{ opacity: 0, y: -5, filter: "blur(3px)" }}
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                        className={"flex items-center justify-center gap-2 text-sm font-semibold " + phaseTextColor}
+                        className={"flex items-center justify-center gap-1.5 text-[18px] font-semibold " + phaseTextColor}
                       >
                         {phaseIcon}
                         {PHASE_LABELS[timer.phase]}
@@ -426,7 +426,7 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
                     <span className="text-[36px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[44px]">
                       {timeLabel}
                     </span>
-                    <span className="grid min-h-4 place-items-center text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                    <span className="grid min-h-4 place-items-center text-[13px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                       <AnimatePresence mode="wait" initial={false}>
                         <motion.span
                           key={timer.isRunning ? "running" : "paused"}
