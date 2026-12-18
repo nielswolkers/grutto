@@ -56,7 +56,7 @@ export default function Cijfers() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-6">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex gap-1 overflow-x-auto rounded-full bg-muted p-1">
+        <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {years.map((y) => (
             <button key={y.id} onClick={() => setParams({ jaar: String(y.id) })}
               className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${y.id === year?.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
