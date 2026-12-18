@@ -68,6 +68,14 @@ function safeCount(value: unknown, fallback: number, min: number, max: number) {
   return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
 }
 
+function shouldTakeLongBreak(completedFocusBlocks: number, settings: Settings) {
+  for (let breakIndex = 1; breakIndex <= settings.longBreaks; breakIndex += 1) {
+    const breakAfterBlock = Math.round((breakIndex * settings.focusBlocks) / (settings.longBreaks + 1));
+    if (breakAfterBlock === completedFocusBlocks) return true;
+  }
+  return false;
+}
+
 function loadTimerState(): TimerState {
   const fallback: TimerState = {
     phase: "focus",
@@ -263,12 +271,10 @@ export default function PomodoroTimer({
       completedDeadlineRef.current = deadline;
       const completedBlocks = current.sessionFocusBlocksCompleted + 1;
       const sessionComplete = current.phase === "focus" && completedBlocks >= current.settings.focusBlocks;
-      const longBreakInterval = Math.max(1, Math.ceil(current.settings.focusBlocks / (current.settings.longBreaks + 1)));
       const startsLongBreak =
         current.phase === "focus" &&
         !sessionComplete &&
-        current.completedLongBreaks < current.settings.longBreaks &&
-        completedBlocks % longBreakInterval === 0;
+        shouldTakeLongBreak(completedBlocks, current.settings);
 
       if (current.phase === "focus" && !sessionComplete) {
         void onFocusPauseRef.current(deadline);
@@ -280,11 +286,7 @@ export default function PomodoroTimer({
         if (previous.phase === "focus") {
           const nextCompletedBlocks = previous.sessionFocusBlocksCompleted + 1;
           const finished = nextCompletedBlocks >= previous.settings.focusBlocks;
-          const interval = Math.max(1, Math.ceil(previous.settings.focusBlocks / (previous.settings.longBreaks + 1)));
-          const useLongBreak =
-            !finished &&
-            previous.completedLongBreaks < previous.settings.longBreaks &&
-            nextCompletedBlocks % interval === 0;
+          const useLongBreak = !finished && shouldTakeLongBreak(nextCompletedBlocks, previous.settings);
 
           if (finished) {
             return {
@@ -327,6 +329,7 @@ export default function PomodoroTimer({
           focusStartRemainingSeconds: nextDuration,
           endAt: null,
           isRunning: false,
+          completedLongBreaks: previous.completedLongBreaks + (previous.phase === "longBreak" ? 1 : 0),
         };
       });
 
@@ -794,7 +797,7 @@ export default function PomodoroTimer({
                 </div>
               </div>
               <div className="mb-2 flex items-baseline justify-between">
-                <span className="text-sm text-muted-foreground">Dagdoel</span>
+                <span className="text-sm text-muted-foreground">Focusblokken</span>
                 <span className="text-sm font-semibold tabular-nums text-foreground">
                   {Math.min(timer.sessionFocusBlocksCompleted, timer.settings.focusBlocks)} / {timer.settings.focusBlocks}
                 </span>
