@@ -423,7 +423,7 @@ export function Sidebar() {
         ) : (
           <div className="space-y-1" aria-hidden="true">
             {SIDEBAR_ITEMS.filter((item) => !item.plusOnly || plusEnabled).map((item) => (
-              <div key={item.id} className="h-10 rounded-lg bg-sidebar-accent/25 animate-pulse" />
+              <div key={item.id} className="h-10 rounded-lg bg-sidebar-accent/25" />
             ))}
           </div>
         )}
