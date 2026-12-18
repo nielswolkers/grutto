@@ -17,7 +17,6 @@ import FilePreview from "./pages/FilePreview";
 import Meldingen from "./pages/Meldingen";
 import Account from "./pages/Account";
 import Taken from "./pages/Taken";
-import Pomodoro from "./pages/Pomodoro";
 import Agenda from "./pages/Agenda";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import Studie from "./pages/Studie";
@@ -78,7 +77,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/studie" element={<Studie />} />
-        <Route path="/pomodoro" element={<Pomodoro />} />
+        <Route path="/pomodoro" element={<Navigate to="/studie" replace />} />
         <Route path="/cijfers" element={<PlusRoute><PlaceholderPage /></PlusRoute>} />
         <Route path="/taken" element={<PlusRoute><Taken /></PlusRoute>} />
         <Route path="/studiesets" element={<Materialen section="recent" />} />
