@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { nl } from 'date-fns/locale';
-import { BookOpen, FileText, GraduationCap } from 'lucide-react';
+import { BookOpen, FileText, GraduationCap, ArrowUpRight } from 'lucide-react';
 import { selectUpcomingTests } from '@/lib/upcomingTests';
 import { loadImportedCalendarTests } from '@/lib/importedCalendars';
 import { formatGradeIncrease, loadYears } from '@/lib/magister';
@@ -294,7 +294,7 @@ export default function Dashboard() {
                         </p>
                         {typeof grade.grade_increase === 'number' && grade.grade_increase > 0 && (
                           <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                            Met {formatGradeIncrease(grade.grade_increase)} verhoogd
+                            <ArrowUpRight className="mr-0.5 h-3 w-3" aria-hidden="true" />+{formatGradeIncrease(grade.grade_increase)}
                           </span>
                         )}
                       </div>
