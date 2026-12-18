@@ -471,7 +471,7 @@ export default function PomodoroTimer({
             </div>
           </div>
 
-          <CardContent className="px-2 py-3 sm:px-4 sm:py-3">
+          <CardContent className="px-4 py-5 sm:px-5 sm:py-5">
             <motion.div
               layout
               transition={{ layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } }}
