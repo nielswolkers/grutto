@@ -23,6 +23,8 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
   const [searchResults, setSearchResults] = useState<Profile[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [mutualFollowIds, setMutualFollowIds] = useState<Set<string>>(new Set());
+  const [followsLoaded, setFollowsLoaded] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,8 +39,37 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    const loadMutualFollows = async () => {
+      if (!user?.id) {
+        setMutualFollowIds(new Set());
+        setFollowsLoaded(true);
+        return;
+      }
+
+      const [followingResult, followerResult] = await Promise.all([
+        supabase.from("follows").select("following_id").eq("follower_id", user.id),
+        supabase.from("follows").select("follower_id").eq("following_id", user.id),
+      ]);
+      const followingIds = new Set((followingResult.data || []).map((row) => row.following_id));
+      const mutualIds = new Set((followerResult.data || [])
+        .map((row) => row.follower_id)
+        .filter((id) => followingIds.has(id)));
+
+      if (!cancelled) {
+        setMutualFollowIds(mutualIds);
+        setFollowsLoaded(true);
+      }
+    };
+
+    setFollowsLoaded(false);
+    loadMutualFollows();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  useEffect(() => {
     const searchUsers = async () => {
-      if (!searchQuery.trim() || searchQuery.length < 2) {
+      if (!followsLoaded || !searchQuery.trim() || searchQuery.length < 2) {
         setSearchResults([]);
         return;
       }
@@ -50,15 +81,15 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
           .select("user_id, username, full_name, display_name")
           .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`)
           .neq("user_id", user?.id)
-          .limit(5);
+          .limit(50);
 
         if (error) throw error;
-        
-        // Filter out already invited users
+
+        // Only mutual followers can be invited directly.
         const filtered = (data || []).filter(
-          (p) => !invitees.includes(p.user_id)
+          (p) => mutualFollowIds.has(p.user_id) && !invitees.includes(p.user_id)
         );
-        setSearchResults(filtered);
+        setSearchResults(filtered.slice(0, 5));
         setShowResults(true);
       } catch (error) {
         console.error("Failed to search users:", error);
@@ -69,7 +100,7 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
 
     const debounceTimer = setTimeout(searchUsers, 300);
     return () => clearTimeout(debounceTimer);
-  }, [searchQuery, user?.id, invitees]);
+  }, [searchQuery, user?.id, invitees, mutualFollowIds, followsLoaded]);
 
   const addInvitee = (profile: Profile) => {
     onInviteesChange([...invitees, profile.user_id]);
@@ -95,11 +126,11 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
         .select("user_id, username, full_name, display_name")
         .in("user_id", invitees);
 
-      setInviteeProfiles(data || []);
+      setInviteeProfiles((data || []).filter((profile) => mutualFollowIds.has(profile.user_id)));
     };
 
-    loadInviteeProfiles();
-  }, [invitees]);
+    if (followsLoaded) loadInviteeProfiles();
+  }, [invitees, mutualFollowIds, followsLoaded]);
 
   return (
     <div className="space-y-2" ref={searchRef}>
@@ -131,7 +162,7 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => searchResults.length > 0 && setShowResults(true)}
           className="h-9 text-sm pl-8"
-          placeholder="Zoek gebruikersnaam..."
+          placeholder="Zoek onder wederzijdse volgers..."
         />
 
         {/* Results dropdown */}
@@ -143,7 +174,7 @@ export function UserInviteSearch({ invitees, onInviteesChange }: UserInviteSearc
               </div>
             ) : searchResults.length === 0 ? (
               <div className="p-3 text-center text-sm text-muted-foreground">
-                Geen gebruikers gevonden
+                Geen wederzijdse volgers gevonden
               </div>
             ) : (
               searchResults.map((profile) => (
