@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChevronRight, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw, MessageSquare, ArrowUpRight } from "lucide-react";
+import { ChevronRight, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw, MessageSquare, ArrowUpRight, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { loadYears, getConnection, autoSync, numericGrade, formatGradeIncrease, classOf, type SchoolYear, type GradeRow } from "@/lib/magister";
 import { useMagisterConnect } from "@/components/magister/MagisterConnectFlow";
+import GradeShareDialog from "@/components/GradeShareDialog";
 
 function isMagisterCode(value?: string) {
   return !!value && /^[a-z]{2,6}\d{2,8}$/i.test(value.trim());
@@ -39,62 +40,80 @@ function LatestGradeCard({
   index,
   yearId,
   onOpen,
+  onShare,
 }: {
   grade: GradeRow;
   index: number;
   yearId: number;
   onOpen: (course: string, yearId: number) => void;
+  onShare: (grade: GradeRow) => void;
 }) {
   const featured = index === 0;
   const course = grade.course || "Overig";
   const showCourse = !isMagisterCode(course);
   const secondary = [grade.subtitle, grade.title].find((value) => value && !isMagisterCode(value)) || "Cijfer";
+  const cardStyle = featured
+    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+    : "border-border bg-card hover:border-primary/30 hover:bg-secondary/40";
+
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(course, yearId)}
-      aria-label={"Open cijfers voor " + course + ", " + (grade.grade || "feedback")}
-      className={
-        "flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 text-left transition " +
-        (featured
-          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-          : "border-border bg-card hover:border-primary/30 hover:bg-secondary/40")
-      }
-    >
-      <span className="min-w-0 flex-1">
-        {showCourse && <span className="block truncate text-[15px] font-semibold leading-5">{course}</span>}
-        {secondary && (
-          <span className={"mt-1 block truncate text-sm " + (featured ? "text-primary-foreground/85" : "text-muted-foreground")}>
-            {secondary}
+    <div className={"group flex w-full min-w-0 items-center gap-3 rounded-2xl border p-4 transition " + cardStyle}>
+      <button
+        type="button"
+        onClick={() => onOpen(course, yearId)}
+        aria-label={"Open cijfers voor " + course}
+        className="min-w-0 flex-1 text-left"
+      >
+        {showCourse && (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="block truncate text-[15px] font-semibold leading-5">{course}</span>
+            {grade.pta && (
+              <span className={"shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold " + (featured ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
+                PTA
+              </span>
+            )}
           </span>
         )}
-        <span className={(showCourse || secondary ? "mt-1 " : "") + "block text-xs " + (featured ? "text-primary-foreground/80" : "text-muted-foreground")}>
+        <span className={"mt-1 block truncate text-sm " + (featured ? "text-primary-foreground/85" : "text-muted-foreground")}>
+          {secondary}
+        </span>
+        <span className="mt-1 block text-xs text-muted-foreground" style={featured ? { color: "hsl(var(--primary-foreground) / 0.8)" } : undefined}>
           {formatGradeDate(grade.date)}
         </span>
-        {grade.pta && (
-          <span className={"mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold " + (featured ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
-            PTA
-          </span>
-        )}
         {typeof grade.grade_increase === "number" && grade.grade_increase > 0 && (
           <span className={"mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold " + (featured ? "bg-white/15 text-white" : "bg-primary/10 text-primary")}>
-<ArrowUpRight className="mr-0.5 h-3 w-3" aria-hidden="true" />+{formatGradeIncrease(grade.grade_increase)}
+            <ArrowUpRight className="mr-0.5 h-3 w-3" aria-hidden="true" />+{formatGradeIncrease(grade.grade_increase)}
           </span>
         )}
-      </span>
-      <span className="flex shrink-0 flex-col items-end justify-center">
-        {grade.grade ? (
-          <span className="text-xl font-bold tabular-nums">{grade.grade}</span>
-        ) : (
-          <MessageSquare className="h-5 w-5" />
-        )}
+      </button>
+
+      <div className="flex shrink-0 flex-col items-end justify-center">
+        <button
+          type="button"
+          onClick={() => onOpen(course, yearId)}
+          aria-label={"Open cijfer " + (grade.grade || "feedback") + " voor " + course}
+          className="text-xl font-bold tabular-nums"
+        >
+          {grade.grade || <MessageSquare className="h-5 w-5" />}
+        </button>
         {grade.weight && (
           <span className={"mt-0.5 text-xs " + (featured ? "text-primary-foreground/85" : "text-muted-foreground")}>
             {grade.weight}x
           </span>
         )}
-      </span>
-    </button>
+        <button
+          type="button"
+          aria-label={"Deel cijfer voor " + course}
+          title="Cijfer delen"
+          onClick={() => onShare(grade)}
+          className={"mt-1 rounded-full p-1 transition-opacity focus-visible:opacity-100 " +
+            (featured ? "text-primary-foreground/80 hover:bg-white/15" : "text-muted-foreground hover:bg-secondary hover:text-foreground") +
+            " opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}
+        >
+          <Share2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -105,6 +124,7 @@ export default function Cijfers() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const connect = useMagisterConnect();
+  const [gradeToShare, setGradeToShare] = useState<GradeRow | null>(null);
 
   const refresh = async () => {
     const [conn, ys] = await Promise.all([getConnection(), loadYears()]);
@@ -265,6 +285,7 @@ export default function Cijfers() {
                   index={index}
                   yearId={year.id}
                   onOpen={openCourse}
+                  onShare={setGradeToShare}
                 />
               )) : (
                 <div className="flex h-full min-h-40 flex-col items-center justify-center rounded-xl bg-muted/40 px-5 text-center">
@@ -276,6 +297,13 @@ export default function Cijfers() {
           </section>
         </aside>
       </div>
+      {gradeToShare && (
+        <GradeShareDialog
+          grade={gradeToShare}
+          open={!!gradeToShare}
+          onClose={() => setGradeToShare(null)}
+        />
+      )}
     </div>
   );
 }
