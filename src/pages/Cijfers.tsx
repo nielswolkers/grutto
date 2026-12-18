@@ -47,9 +47,8 @@ function LatestGradeCard({
 }) {
   const featured = index === 0;
   const course = grade.course || "Overig";
-  const secondaryValue = grade.subtitle || grade.title || "Cijfer";
   const showCourse = !isMagisterCode(course);
-  const secondary = isMagisterCode(secondaryValue) ? "" : secondaryValue;
+  const secondary = [grade.subtitle, grade.title].find((value) => value && !isMagisterCode(value)) || "Cijfer";
   return (
     <button
       type="button"
