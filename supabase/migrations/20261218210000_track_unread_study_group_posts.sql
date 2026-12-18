@@ -1,17 +1,22 @@
 -- Track when each user has last read the Posts feed in each study group.
-CREATE TABLE public.study_group_post_reads (
+-- IF NOT EXISTS makes this safe to re-run if an earlier SQL Editor attempt
+-- applied some DDL statements before failing during the initial seed.
+CREATE TABLE IF NOT EXISTS public.study_group_post_reads (
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   group_id UUID NOT NULL REFERENCES public.study_groups(id) ON DELETE CASCADE,
   last_read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, group_id)
 );
 
-CREATE INDEX idx_study_group_post_reads_group
+CREATE INDEX IF NOT EXISTS idx_study_group_post_reads_group
   ON public.study_group_post_reads (group_id);
 
 ALTER TABLE public.study_group_post_reads ENABLE ROW LEVEL SECURITY;
 
 GRANT SELECT ON public.study_group_post_reads TO authenticated;
+
+DROP POLICY IF EXISTS "Users can view their own study group post read markers"
+  ON public.study_group_post_reads;
 
 CREATE POLICY "Users can view their own study group post read markers"
   ON public.study_group_post_reads
@@ -21,13 +26,25 @@ CREATE POLICY "Users can view their own study group post read markers"
 
 -- Existing groups start as already read, so this feature does not suddenly
 -- mark every historical post as new when it is first enabled.
+-- Some legacy group/member records can outlive their auth.users row; exclude
+-- those orphaned IDs rather than letting them fail the foreign-key check.
 INSERT INTO public.study_group_post_reads (user_id, group_id, last_read_at)
 SELECT g.owner_id, g.id, now()
 FROM public.study_groups g
+WHERE EXISTS (
+  SELECT 1
+  FROM auth.users u
+  WHERE u.id = g.owner_id
+)
 UNION
 SELECT gm.user_id, gm.group_id, now()
 FROM public.group_members gm
 WHERE gm.status = 'accepted'
+  AND EXISTS (
+    SELECT 1
+    FROM auth.users u
+    WHERE u.id = gm.user_id
+  )
 ON CONFLICT (user_id, group_id) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.get_unread_study_group_post_groups()
