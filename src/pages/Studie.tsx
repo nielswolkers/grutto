@@ -1549,35 +1549,6 @@ export default function Studie() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Card className="rounded-2xl">
-                <CardContent className="p-4">
-                  <p className="text-sm text-muted-foreground">Totale studietijd</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">
-                    {formatMinutes(Math.floor(rankingEntries.reduce((sum, entry) => sum + entry.seconds, 0) / 60))}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="rounded-2xl">
-                <CardContent className="p-4">
-                  <p className="text-sm text-muted-foreground">Gemiddelde per lid</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums">
-                    {formatMinutes(Math.floor(rankingEntries.reduce((sum, entry) => sum + entry.seconds, 0) / 60 / Math.max(rankingEntries.length, 1)))}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="rounded-2xl">
-                <CardContent className="p-4">
-                  <p className="text-sm text-muted-foreground">Jouw positie</p>
-                  <p className="mt-1 text-xl font-bold">
-                    {rankingEntries.findIndex((entry) => entry.userId === user.id) >= 0
-                      ? "#" + (rankingEntries.findIndex((entry) => entry.userId === user.id) + 1)
-                      : "—"}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-
             <Card className="rounded-2xl overflow-hidden">
               <CardContent className="p-0">
                 {rankingLoading && rankingEntries.length === 0 ? (
