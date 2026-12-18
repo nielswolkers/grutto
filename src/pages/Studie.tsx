@@ -1934,25 +1934,29 @@ export default function Studie() {
         </CardContent>
       </Card>
 
-      <AnimatePresence initial={false}>
-        {showPomodoro && (
-          <motion.div
-            id="study-pomodoro-panel"
-            key="study-pomodoro-panel"
-            initial={{ opacity: 0, height: 0, y: -14 }}
-            animate={{ opacity: 1, height: "auto", y: 0 }}
-            exit={{ opacity: 0, height: 0, y: -10 }}
-            transition={{
-              height: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
-              opacity: { duration: 0.3, ease: "easeOut" },
-              y: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
-            }}
-            className="mt-8 mb-16 overflow-hidden"
-          >
-            <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <motion.div
+        id="study-pomodoro-panel"
+        initial={false}
+        animate={{
+          opacity: showPomodoro ? 1 : 0,
+          height: showPomodoro ? "auto" : 0,
+          y: showPomodoro ? 0 : -14,
+          marginTop: showPomodoro ? 32 : 0,
+          marginBottom: showPomodoro ? 64 : 0,
+        }}
+        transition={{
+          height: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+          opacity: { duration: 0.3, ease: "easeOut" },
+          y: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+          marginTop: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+          marginBottom: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+        }}
+        className="overflow-hidden"
+        aria-hidden={!showPomodoro}
+        style={{ pointerEvents: showPomodoro ? "auto" : "none" }}
+      >
+        <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} />
+      </motion.div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">

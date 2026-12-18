@@ -341,8 +341,8 @@ export default function PomodoroTimer({ onFocusStart, onFocusPause }: PomodoroTi
 
   return (
     <div className="mx-auto max-w-6xl space-y-7">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
-        <Card className="overflow-hidden rounded-3xl border-border/80 shadow-sm">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.8fr)]">
+        <Card className="h-fit self-start overflow-hidden rounded-3xl border-border/80 shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-1 sm:px-5">
             <h2 className="text-xl font-semibold text-foreground">Pomodoro</h2>
             <div className="inline-flex rounded-full bg-muted p-1.5" role="tablist" aria-label="Timerfase">
