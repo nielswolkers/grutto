@@ -415,7 +415,7 @@ export function Sidebar() {
                 item={item}
                 textOpacity={textOpacity}
                 isDraggingSidebar={isDragging}
-                canReorder={orderLoaded}
+                canReorder={orderLoaded && !isCollapsed}
                 onDragEnd={persistCurrentOrder}
               />
             ))}
