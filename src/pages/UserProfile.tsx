@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,8 @@ interface Publication {
 
 export default function UserProfile() {
   const { username } = useParams<{ username: string }>();
+  const [searchParams] = useSearchParams();
+  const profileUserId = searchParams.get("user_id");
   const navigate = useNavigate();
   const { user } = useAuth();
   const [profile, setProfile] = useState<UserProfileData | null>(null);
@@ -51,20 +53,30 @@ export default function UserProfile() {
   const { verifiedUserIds } = useVerifiedUsers();
 
   useEffect(() => {
-    if (username) {
+    if (username || profileUserId) {
+      setLoading(true);
+      setProfile(null);
       loadProfile();
     }
-  }, [username, user]);
+  }, [username, user, profileUserId]);
 
   const loadProfile = async () => {
     try {
-      const { data, error } = await supabase
+      const profileQuery = supabase
         .from("profiles")
-        .select("user_id, username, full_name, display_name, avatar_url, bio, banner_url, created_at, is_private")
-        .eq("username", username)
-        .single();
+        .select("user_id, username, full_name, display_name, avatar_url, bio, banner_url, created_at, is_private");
+      // Search results carry the immutable profile user_id. Use it instead of
+      // resolving a possibly case-sensitive username copied from the URL.
+      const { data, error } = profileUserId
+        ? await profileQuery.eq("user_id", profileUserId).maybeSingle()
+        : await profileQuery.eq("username", username).maybeSingle();
 
       if (error) throw error;
+      if (!data) {
+        setProfile(null);
+        setPublications([]);
+        return;
+      }
       setProfile(data);
 
       if (data) {

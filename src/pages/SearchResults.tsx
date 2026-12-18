@@ -241,7 +241,7 @@ export default function SearchResults() {
                   <Card 
                     key={p.user_id} 
                     className="cursor-pointer hover:shadow-md transition-shadow"
-                    onClick={() => navigate(`/profiel/${p.username}`)}
+                    onClick={() => navigate(`/profiel/${encodeURIComponent(p.username)}?user_id=${encodeURIComponent(p.user_id)}`)}
                   >
                     <CardContent className="p-4 flex items-center gap-3">
                       <Avatar className="w-12 h-12">
@@ -325,7 +325,7 @@ export default function SearchResults() {
                     <CardContent className="p-4">
                       <div 
                         className="flex items-center gap-3 mb-3 cursor-pointer"
-                        onClick={() => pub.profile?.username && navigate(`/profiel/${pub.profile.username}`)}
+                        onClick={() => pub.profile?.username && navigate(`/profiel/${encodeURIComponent(pub.profile.username)}?user_id=${encodeURIComponent(pub.profile.user_id)}`)}
                       >
                         <Avatar className="w-10 h-10">
                           {pub.profile?.avatar_url && <AvatarImage src={pub.profile.avatar_url} className="object-cover" />}
