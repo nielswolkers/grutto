@@ -71,9 +71,13 @@ export default {
         toolbar: "var(--shadow-toolbar)",
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        DEFAULT: "calc(0.25rem + 1px)",
+        lg: "calc(var(--radius) + 1px)",
+        md: "calc(var(--radius) - 1px)",
+        sm: "calc(var(--radius) - 3px)",
+        xl: "calc(0.75rem + 1px)",
+        "2xl": "calc(1rem + 1px)",
+        "3xl": "calc(1.5rem + 1px)",
       },
       keyframes: {
         "accordion-down": {

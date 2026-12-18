@@ -351,13 +351,3 @@
 :where([class~="rounded"], [class*="rounded-"]:not([class*="rounded-full"])) {
   corner-shape: squircle;
 }
-
-/* A subtle radius lift keeps the same hierarchy while making squircles
-   just a touch softer. Full pill and circular controls are deliberately excluded. */
-:where([class~="rounded"]) { border-radius: calc(0.25rem + 1px); }
-:where([class~="rounded-sm"]) { border-radius: calc(var(--radius) - 3px); }
-:where([class~="rounded-md"]) { border-radius: calc(var(--radius) - 1px); }
-:where([class~="rounded-lg"]) { border-radius: calc(var(--radius) + 1px); }
-:where([class~="rounded-xl"]) { border-radius: calc(0.75rem + 1px); }
-:where([class~="rounded-2xl"]) { border-radius: calc(1rem + 1px); }
-:where([class~="rounded-3xl"]) { border-radius: calc(1.5rem + 1px); }
