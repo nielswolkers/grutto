@@ -267,9 +267,23 @@ export default function PomodoroTimer({
         return;
       }
 
-      if (completedDeadlineRef.current === deadline) return;
       const current = timerRef.current;
       if (current.endAt !== deadline || !current.isRunning) return;
+
+      if (completedDeadlineRef.current === deadline) {
+        if (current.phase !== "focus") {
+          const overtimeSeconds = Math.max(0, Math.floor((Date.now() - deadline) / 1000));
+          setTimer((previous) =>
+            previous.endAt === deadline &&
+            previous.isRunning &&
+            previous.phase !== "focus" &&
+            previous.remainingSeconds !== overtimeSeconds
+              ? { ...previous, remainingSeconds: overtimeSeconds }
+              : previous,
+          );
+        }
+        return;
+      }
 
       completedDeadlineRef.current = deadline;
       const completedBlocks = current.sessionFocusBlocksCompleted + 1;
@@ -313,25 +327,21 @@ export default function PomodoroTimer({
             phaseDurationSeconds: nextDuration,
             focusStartElapsedSeconds: null,
             focusStartRemainingSeconds: nextDuration,
-            endAt: null,
-            isRunning: false,
+            endAt: deadline + nextDuration * 1000,
+            isRunning: true,
             cycle: nextCompletedBlocks,
             sessionFocusBlocksCompleted: nextCompletedBlocks,
             completedFocusSessions: previous.completedFocusSessions + 1,
           };
         }
 
-        const nextDuration = previous.settings.focus * 60;
         return {
           ...previous,
-          phase: "focus",
-          remainingSeconds: nextDuration,
-          phaseDurationSeconds: nextDuration,
-          focusStartElapsedSeconds: null,
-          focusStartRemainingSeconds: nextDuration,
-          endAt: null,
-          isRunning: false,
-          completedLongBreaks: previous.completedLongBreaks + (previous.phase === "longBreak" ? 1 : 0),
+          remainingSeconds: 0,
+          endAt: deadline,
+          isRunning: true,
+          completedLongBreaks:
+            previous.completedLongBreaks + (previous.phase === "longBreak" ? 1 : 0),
         };
       });
 
@@ -351,8 +361,8 @@ export default function PomodoroTimer({
           });
         }
       } else {
-        toast.success("Pauze afgelopen", {
-          description: "Klaar voor het volgende focusblok?",
+        toast.success("Pauzetijd voorbij", {
+          description: "De pauzeteller loopt door. Start Focus zodra je er klaar voor bent.",
         });
       }
     };
@@ -381,12 +391,38 @@ export default function PomodoroTimer({
     );
   }, [timer.phaseDurationSeconds, displayRemainingSeconds]);
 
-  const timeLabel = formatTime(displayRemainingSeconds);
+  const isBreakOvertime =
+    timer.phase !== "focus" &&
+    timer.isRunning &&
+    timer.endAt !== null &&
+    timer.endAt <= Date.now();
+  const timeLabel = isBreakOvertime
+    ? "+" + formatTime(timer.remainingSeconds)
+    : formatTime(displayRemainingSeconds);
   const circumference = 2 * Math.PI * 112;
   const phaseColor = timer.phase === "focus" ? "stroke-green-500" : "stroke-amber-500";
   const phaseTextColor = timer.phase === "focus" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400";
 
   const toggleTimer = async () => {
+    if (timer.phase !== "focus") {
+      const focusStart = await onFocusStart();
+      if (focusStart === null) return;
+
+      const seconds = timer.settings.focus * 60;
+      completedDeadlineRef.current = null;
+      setTimer((current) => ({
+        ...current,
+        phase: "focus",
+        remainingSeconds: seconds,
+        phaseDurationSeconds: seconds,
+        endAt: focusStart.startedAt + seconds * 1000,
+        isRunning: true,
+        focusStartElapsedSeconds: focusStart.elapsedSeconds,
+        focusStartRemainingSeconds: seconds,
+      }));
+      return;
+    }
+
     if (timer.isRunning && timer.endAt !== null) {
       const pausedAt = Date.now();
       const remaining = Math.max(0, Math.ceil((timer.endAt - pausedAt) / 1000));
@@ -745,19 +781,21 @@ export default function PomodoroTimer({
                   >
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span
-                        key={timer.isRunning ? "pause" : "start"}
+                        key={timer.phase !== "focus" ? "start-focus" : timer.isRunning ? "pause" : "start"}
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -5 }}
                         transition={{ duration: 0.18, ease: "easeOut" }}
                         className="inline-flex items-center"
                       >
-                        {timer.isRunning ? (
+                        {timer.phase === "focus" && timer.isRunning ? (
                           <Pause className="mr-2 h-4 w-4" />
                         ) : (
                           <Play className="mr-2 h-4 w-4" />
                         )}
-                        {timer.isRunning ? "Pauzeren" : "Start"}
+                        {timer.phase !== "focus"
+                          ? "Focus starten"
+                          : timer.isRunning ? "Pauzeren" : "Start"}
                       </motion.span>
                     </AnimatePresence>
                   </Button>
