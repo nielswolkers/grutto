@@ -348,7 +348,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           {/* Vakken selector bar + Voeg toe button */}
           <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
             <div
-              className="flex h-10 w-[85%] min-w-0 max-w-[min(85%,calc(100%_-_176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="flex h-10 w-[70%] min-w-0 max-w-[min(70%,calc(100%_-_176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               data-testid="studieset-subject-selector"
             >
               {subjects.map((subject) => {
@@ -442,7 +442,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
             return (
               <div className="min-h-[360px]">
                 {filtered.length > 0 ? (
-                  <motion.div layout className="flex gap-6 flex-wrap mb-8">
+                  <motion.div layout className="grid w-full gap-6 mb-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))" }}>
                     <AnimatePresence mode="popLayout">
                       {filtered.map((set) => (
                         <motion.div
@@ -454,7 +454,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           transition={{ type: "spring", stiffness: 380, damping: 28 }}
                         >
                           <Card
-                            className="w-[260px] cursor-pointer hover:shadow-md transition-shadow border-dashed border-2"
+                            className="w-full min-w-0 cursor-pointer hover:shadow-md transition-shadow border-dashed border-2"
                             onClick={() => setSelectedStudySetId(set.id)}
                           >
                             <CardContent className="p-5">
