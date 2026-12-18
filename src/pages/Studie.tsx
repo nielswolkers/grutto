@@ -214,6 +214,7 @@ export default function Studie() {
 
   // Study timer state
   const [showPomodoro, setShowPomodoro] = useState(false);
+  const [isPomodoroRunning, setIsPomodoroRunning] = useState(false);
   const [isStudying, setIsStudying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [studyStartTime, setStudyStartTime] = useState<Date | null>(null);
@@ -575,8 +576,8 @@ export default function Studie() {
     return created.id;
   };
 
-  const startStudySession = async (courseName: string) => {
-    if (!user) return;
+  const startStudySession = async (courseName: string): Promise<boolean> => {
+    if (!user) return false;
 
     setStartingSubject(courseName);
     try {
@@ -616,9 +617,11 @@ export default function Studie() {
       setPausedElapsedTime(0);
       setSubjectDialogOpen(false);
       toast.success(`Studiesessie gestart: ${courseName}`);
+      return true;
     } catch (error: any) {
       console.error("Failed to start session:", error);
       toast.error(error?.message || "Kon studiesessie niet starten");
+      return false;
     } finally {
       setStartingSubject(null);
     }
@@ -644,8 +647,8 @@ export default function Studie() {
     toast.success("Studiesessie gepauzeerd");
   };
 
-  const resumeStudySession = async () => {
-    if (!isPaused || !currentSessionId) return;
+  const resumeStudySession = async (): Promise<boolean> => {
+    if (!isPaused || !currentSessionId) return false;
 
     const resumedAt = new Date();
     setStudyStartTime(new Date(resumedAt.getTime() - pausedElapsedTime * 1000));
@@ -666,6 +669,7 @@ export default function Studie() {
       return;
     }
     toast.success("Studiesessie hervat");
+    return true;
   };
 
   const stopStudySession = async () => {
@@ -699,6 +703,33 @@ export default function Studie() {
       console.error("Failed to stop session:", error);
       toast.error("Kon studiesessie niet stoppen");
     }
+  };
+
+  const startPomodoroStudySession = async (): Promise<boolean> => {
+    if (isStudying && !isPaused && !isPomodoroRunning) {
+      toast.error("De gewone studietimer is al actief. Pauzeer of stop die eerst.");
+      return false;
+    }
+
+    if (isPaused) {
+      const resumed = await resumeStudySession();
+      if (resumed) setIsPomodoroRunning(true);
+      return resumed;
+    }
+
+    if (!isStudying) {
+      const started = await startStudySession("Pomodoro");
+      if (started) setIsPomodoroRunning(true);
+      return started;
+    }
+
+    setIsPomodoroRunning(true);
+    return true;
+  };
+
+  const pausePomodoroStudySession = async () => {
+    setIsPomodoroRunning(false);
+    if (isStudying && !isPaused) await pauseStudySession();
   };
 
   const formatTime = (seconds: number) => {
@@ -1818,6 +1849,7 @@ export default function Studie() {
                     size="lg"
                     variant="outline"
                     onClick={isPaused ? resumeStudySession : pauseStudySession}
+                    disabled={isPomodoroRunning}
                     className="h-12 rounded-xl px-5"
                   >
                     {isPaused ? (
@@ -1830,6 +1862,7 @@ export default function Studie() {
                   <Button
                     size="lg"
                     onClick={stopStudySession}
+                    disabled={isPomodoroRunning}
                     className="h-12 rounded-xl bg-destructive px-5 hover:bg-destructive/90"
                   >
                     <Square className="mr-2 h-4 w-4" />
@@ -1839,7 +1872,7 @@ export default function Studie() {
               ) : (
                 <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
                   <DialogTrigger asChild>
-                    <Button size="lg" className="h-12 rounded-xl px-5">
+                    <Button size="lg" disabled={isPomodoroRunning} className="h-12 rounded-xl px-5">
                       <Play className="mr-2 h-4 w-4" />
                       Timer starten
                     </Button>
@@ -1896,7 +1929,7 @@ export default function Studie() {
             }}
             className="mt-8 overflow-hidden"
           >
-            <PomodoroTimer />
+            <PomodoroTimer onFocusStart={startPomodoroStudySession} onFocusPause={pausePomodoroStudySession} />
           </motion.div>
         )}
       </AnimatePresence>
