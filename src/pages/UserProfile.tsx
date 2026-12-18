@@ -23,6 +23,7 @@ interface UserProfileData {
   bio: string | null;
   banner_url: string | null;
   created_at: string;
+  is_private: boolean;
 }
 
 interface Publication {
@@ -42,6 +43,8 @@ export default function UserProfile() {
   const [loading, setLoading] = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
+  const [hasPendingRequest, setHasPendingRequest] = useState(false);
+  const [canViewPublications, setCanViewPublications] = useState(false);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [followerCount, setFollowerCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
@@ -57,7 +60,7 @@ export default function UserProfile() {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("user_id, username, full_name, display_name, avatar_url, bio, banner_url, created_at")
+        .select("user_id, username, full_name, display_name, avatar_url, bio, banner_url, created_at, is_private")
         .eq("username", username)
         .single();
 
@@ -65,16 +68,6 @@ export default function UserProfile() {
       setProfile(data);
 
       if (data) {
-        // Load user's publications
-        const { data: pubs } = await supabase
-          .from("publications")
-          .select("*")
-          .eq("user_id", data.user_id)
-          .order("created_at", { ascending: false });
-        
-        setPublications(pubs || []);
-
-        // Load follow counts
         const { count: followers } = await supabase
           .from("follows")
           .select("*", { count: 'exact', head: true })
@@ -88,16 +81,33 @@ export default function UserProfile() {
         setFollowerCount(followers || 0);
         setFollowingCount(following || 0);
 
-        // Check if current user is following this profile
+        let mayViewPublications = !data.is_private || user?.id === data.user_id;
+
         if (user && user.id !== data.user_id) {
-          const { data: followData } = await supabase
-            .from("follows")
-            .select("id")
-            .eq("follower_id", user.id)
-            .eq("following_id", data.user_id)
-            .maybeSingle();
-          
-          setIsFollowing(!!followData);
+          const [followResult, reciprocalResult, requestResult] = await Promise.all([
+            supabase.from("follows").select("id").eq("follower_id", user.id).eq("following_id", data.user_id).maybeSingle(),
+            supabase.from("follows").select("id").eq("follower_id", data.user_id).eq("following_id", user.id).maybeSingle(),
+            supabase.from("follow_requests").select("id, status").eq("requester_id", user.id).eq("target_id", data.user_id).maybeSingle(),
+          ]);
+
+          setIsFollowing(!!followResult.data);
+          setHasPendingRequest(data.is_private && requestResult.data?.status === "pending");
+          mayViewPublications = !data.is_private || (!!followResult.data && !!reciprocalResult.data);
+        } else {
+          setIsFollowing(false);
+          setHasPendingRequest(false);
+        }
+
+        setCanViewPublications(mayViewPublications);
+        if (mayViewPublications) {
+          const { data: pubs } = await supabase
+            .from("publications")
+            .select("*")
+            .eq("user_id", data.user_id)
+            .order("created_at", { ascending: false });
+          setPublications(pubs || []);
+        } else {
+          setPublications([]);
         }
       }
     } catch (error) {
@@ -112,35 +122,59 @@ export default function UserProfile() {
   };
 
   const handleFollow = async () => {
-    if (!user || !profile) return;
+    if (!user || !profile || hasPendingRequest) return;
 
     setFollowLoading(true);
     try {
       if (isFollowing) {
-        // Unfollow
-        await supabase
+        const { error } = await supabase
           .from("follows")
           .delete()
           .eq("follower_id", user.id)
           .eq("following_id", profile.user_id);
+        if (error) throw error;
 
         setIsFollowing(false);
-        setFollowerCount(prev => prev - 1);
+        setFollowerCount(prev => Math.max(0, prev - 1));
+        if (profile.is_private) {
+          setCanViewPublications(false);
+          setPublications([]);
+        }
         toast.success("Niet meer volgend");
+      } else if (profile.is_private) {
+        const { error: deleteError } = await supabase
+          .from("follow_requests")
+          .delete()
+          .eq("requester_id", user.id)
+          .eq("target_id", profile.user_id);
+        if (deleteError) throw deleteError;
+
+        const { error: requestError } = await supabase
+          .from("follow_requests")
+          .insert({ requester_id: user.id, target_id: profile.user_id, status: "pending" });
+        if (requestError) throw requestError;
+
+        const { error: notificationError } = await supabase.from("notifications").insert({
+          recipient_id: profile.user_id,
+          sender_id: user.id,
+          type: "follow_request",
+          message: "heeft je een volgverzoek gestuurd",
+        });
+        if (notificationError) throw notificationError;
+
+        setHasPendingRequest(true);
+        toast.success("Volgverzoek verstuurd");
       } else {
-        // Follow
-        await supabase
-          .from("follows")
-          .insert({
-            follower_id: user.id,
-            following_id: profile.user_id,
-          });
+        const { error } = await supabase.from("follows").insert({
+          follower_id: user.id,
+          following_id: profile.user_id,
+        });
+        if (error) throw error;
 
         setIsFollowing(true);
         setFollowerCount(prev => prev + 1);
         toast.success("Je volgt nu deze gebruiker");
 
-        // Send notification
         await supabase.from("notifications").insert({
           recipient_id: profile.user_id,
           sender_id: user.id,
@@ -248,12 +282,14 @@ export default function UserProfile() {
           ) : (
             <Button
               onClick={handleFollow}
-              disabled={followLoading}
-              className={`rounded-full ${!isFollowing ? 'bg-foreground text-background hover:bg-foreground/90' : ''}`}
-              variant={isFollowing ? "secondary" : "default"}
+              disabled={followLoading || hasPendingRequest}
+              className={`rounded-full ${!isFollowing && !hasPendingRequest ? 'bg-foreground text-background hover:bg-foreground/90' : ''}`}
+              variant={isFollowing || hasPendingRequest ? "secondary" : "default"}
             >
               {followLoading ? (
                 <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              ) : hasPendingRequest ? (
+                "Volgverzoek verstuurd"
               ) : isFollowing ? (
                 "Volgend"
               ) : (
@@ -278,6 +314,12 @@ export default function UserProfile() {
         {profile.bio && (
           <p className="text-foreground mb-6 whitespace-pre-wrap">
             <LinkifiedText text={profile.bio} />
+          </p>
+        )}
+
+        {profile.is_private && user?.id !== profile.user_id && !canViewPublications && (
+          <p className="mb-6 text-sm text-muted-foreground">
+            Dit account is privé. Publicaties zijn zichtbaar zodra jullie elkaar volgen.
           </p>
         )}
 
