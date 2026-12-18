@@ -17,6 +17,42 @@ CREATE INDEX IF NOT EXISTS follow_requests_target_pending_idx
   ON public.follow_requests (target_id, created_at DESC)
   WHERE status = 'pending';
 
+-- Convert legacy one-way follows to pending requests for private accounts.
+-- Existing mutual relationships remain accepted in both directions.
+INSERT INTO public.follow_requests (requester_id, target_id, status, created_at)
+SELECT f.follower_id, f.following_id, 'pending', f.created_at
+FROM public.follows f
+JOIN public.profiles target_profile ON target_profile.user_id = f.following_id
+WHERE target_profile.is_private = true
+  AND NOT EXISTS (
+    SELECT 1 FROM public.follows reciprocal
+    WHERE reciprocal.follower_id = f.following_id
+      AND reciprocal.following_id = f.follower_id
+  )
+ON CONFLICT (requester_id, target_id) DO NOTHING;
+
+INSERT INTO public.notifications (recipient_id, sender_id, type, message, created_at, read_status)
+SELECT fr.target_id, fr.requester_id, 'follow_request',
+       'heeft je een volgverzoek gestuurd', fr.created_at, false
+FROM public.follow_requests fr
+WHERE fr.status = 'pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.notifications n
+    WHERE n.recipient_id = fr.target_id
+      AND n.sender_id = fr.requester_id
+      AND n.type = 'follow_request'
+  );
+
+DELETE FROM public.follows f
+USING public.profiles target_profile
+WHERE target_profile.user_id = f.following_id
+  AND target_profile.is_private = true
+  AND NOT EXISTS (
+    SELECT 1 FROM public.follows reciprocal
+    WHERE reciprocal.follower_id = f.following_id
+      AND reciprocal.following_id = f.follower_id
+  );
+
 ALTER TABLE public.follow_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, DELETE ON public.follow_requests TO authenticated;
 
