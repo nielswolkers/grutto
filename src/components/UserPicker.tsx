@@ -134,7 +134,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         <div className="space-y-2">
           <p className="text-sm font-medium">Laatst gebruikt:</p>
           <div className="relative">
-            <div className="max-h-40 overflow-y-auto rounded-lg border">
+            <div className="max-h-44 overflow-y-auto rounded-lg border">
               {recents.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
             </div>
             {recents.length > 3 && (
@@ -146,7 +146,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
 
       {visibleResults.length > 0 && (
         <div className="relative">
-          <div className="max-h-40 overflow-y-auto rounded-lg border">
+          <div className="max-h-44 overflow-y-auto rounded-lg border">
             {visibleResults.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
           </div>
           {visibleResults.length > 3 && (
