@@ -84,7 +84,7 @@ function formatSyncError(error: unknown): string {
     if (parts.length > 0) return parts.join(' · ');
 
     try {
-      return JSON.stringify(error);
+      return JSON.stringify(error) || 'Onbekende fout bij account-synchronisatie.';
     } catch {
       return 'Onbekende fout bij account-synchronisatie.';
     }
@@ -171,7 +171,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(localMetaKey, JSON.stringify({ cloudSynced, savedAt: Date.now() }));
     } catch (error) {
       console.warn('Kon de Grutto-menu-instellingen niet lokaal bewaren:', error);
-      throw new Error('De menu-instellingen konden niet lokaal worden opgeslagen: ' + (error instanceof Error ? error.message : String(error)));
+      throw new Error('De menu-instellingen konden niet lokaal worden opgeslagen: ' + (formatSyncError(error)));
     }
   }, [hiddenStorageKey, localMetaKey, storageKey]);
 
@@ -310,7 +310,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       return { cloudSynced: true };
     } catch (error) {
       writeLocalSettings(nextOrder, nextHidden, false);
-      const syncError = error instanceof Error ? error.message : String(error);
+      const syncError = formatSyncError(error);
       console.warn('Menu lokaal opgeslagen; synchronisatie met het account is mislukt:', error);
       return { cloudSynced: false, syncError };
     }
@@ -336,7 +336,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       return { cloudSynced: true };
     } catch (error) {
       writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
-      const syncError = error instanceof Error ? error.message : String(error);
+      const syncError = formatSyncError(error);
       console.warn('Examentrainer lokaal vastgezet; account-synchronisatie is mislukt:', error);
       return { cloudSynced: false, syncError };
     } finally {
