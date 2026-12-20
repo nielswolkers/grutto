@@ -5,7 +5,6 @@ import {
   deleteStudySetAsOwner,
   removeFromLibrary,
   updateStudySet,
-  addToLibrary,
   touchLastStudied,
 } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
@@ -199,8 +198,8 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
           <ArrowLeft className="w-4 h-4" /> Terug
         </Button>
 
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="relative flex min-h-12 items-start justify-between gap-4 pr-44">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
               <h1 className="text-4xl font-bold">{set.title}</h1>
@@ -214,36 +213,19 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
               </span>
             )}
           </div>
-          {!set.isOwner && (
-            <div className="w-full max-w-[260px] shrink-0 space-y-2">
-              <label className="block text-xs font-semibold uppercase text-muted-foreground">Vak in jouw bibliotheek</label>
-              <Select value={recipientSubjectId} onValueChange={setRecipientSubjectId}>
-                <SelectTrigger className="rounded-xl border-2">
-                  <SelectValue placeholder="Kies een vak" />
-                </SelectTrigger>
-                <SelectContent>
-                  {subjects.map((subject) => (
-                    <SelectItem key={subject.id} value={subject.id}>
-                      <span className="mr-2">{subject.emoji}</span>{subject.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="default"
-                size="sm"
-                className="w-full rounded-full gap-2"
-                onClick={handleSaveToLibrary}
-                disabled={savingToLib || !recipientSubjectId || (inLibrary && recipientSubjectId === set.subjectId)}
-              >
-                <Bookmark className="w-4 h-4" />
-                {savingToLib ? "Opslaan..." : inLibrary ? "Vak opslaan" : "Bewaar in studiesets"}
-              </Button>
-              {subjects.length === 0 && (
-                <p className="text-xs text-muted-foreground">Maak eerst een vak aan voordat je deze gedeelde set bewaart.</p>
-              )}
-            </div>
-          )}
+          <StudySetLiveParticipants
+            participants={set.liveParticipants || []}
+            size="detail"
+            canManage={!!set.isOwner}
+            onPermissionRevoked={async (userId) => {
+              const { error } = await supabase.rpc("revoke_study_set_live_edit", {
+                p_set_id: set.id,
+                p_user_id: userId,
+              });
+              if (error) throw error;
+              await reload();
+            }}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -261,14 +243,19 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
           <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
           <div className="flex flex-wrap gap-2">
 {set.isOwner && (
-              <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
-                <Share2 className="w-4 h-4" /> Delen
-              </Button>
+              <>
+                <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
+                  <Share2 className="w-4 h-4" /> Delen
+                </Button>
+                <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowGroupShare(true)}>
+                  <UsersRound className="w-4 h-4" /> Studiegroep
+                </Button>
+              </>
             )}
             <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={exportCards}>
               <Download className="w-4 h-4" /> Exporteren
             </Button>
-            {set.isOwner && (
+            {(set.isOwner || set.canEdit) && (
               <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={openEditor}>
                 <Pencil className="w-4 h-4" /> Bewerken
               </Button>
@@ -289,6 +276,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
         </div>
 
         <StudySetShareDialog setId={set.id} setTitle={set.title} open={showShare} onClose={() => setShowShare(false)} />
+        <StudySetGroupShareDialog setId={set.id} setTitle={set.title} open={showGroupShare} onClose={() => setShowGroupShare(false)} />
 
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <AlertDialogContent>
@@ -340,25 +328,13 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
             ))}
           </div>
           <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel van je set" className="mb-3 border-2 px-4 py-3 text-lg font-semibold" />
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_240px]">
-            <textarea
-              value={editDescription}
-              onChange={(e) => setEditDescription(e.target.value)}
-              placeholder="Voeg een beschrijving toe…"
-              rows={2}
-              className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
-            />
-            {subjects.length > 0 && (
-              <Select value={editSubjectId} onValueChange={setEditSubjectId}>
-                <SelectTrigger className="h-full min-h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
-                <SelectContent>
-                  {subjects.map((s) => (
-                    <SelectItem key={s.id} value={s.id}><span className="mr-2">{s.emoji}</span>{s.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
+          <textarea
+            value={editDescription}
+            onChange={(e) => setEditDescription(e.target.value)}
+            placeholder="Voeg een beschrijving toe…"
+            rows={2}
+            className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
+          />
         </div>
 
         <StudySetCardsEditor cards={editCards} onChange={setEditCards} />
