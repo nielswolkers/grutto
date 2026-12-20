@@ -12,6 +12,8 @@ import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import GradeSharePreview from "@/components/GradeSharePreview";
+import { parseGradeShareMessage, stripGradeShareMetadata } from "@/lib/gradeShare";
 
 interface Message {
   id: string;
@@ -287,6 +289,8 @@ export function GroupChat({ groupId, groupName = "een Community" }: GroupChatPro
             {messages.map((message) => {
               const isOwn = message.sender_id === user?.id;
               const displayName = message.sender?.display_name || message.sender?.full_name || "Onbekend";
+              const sharedGrade = parseGradeShareMessage(message.content);
+              const visibleContent = stripGradeShareMetadata(message.content);
 
               return (
                 <div
@@ -312,11 +316,13 @@ export function GroupChat({ groupId, groupName = "een Community" }: GroupChatPro
                     
                     <div className={`rounded-2xl p-3 ${isOwn ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                       {/* Text content */}
-                      {message.content && (
+                      {sharedGrade ? (
+                        <GradeSharePreview grade={sharedGrade} tone={isOwn ? "own" : "other"} />
+                      ) : visibleContent ? (
                         <p className="text-sm whitespace-pre-wrap">
-                          <LinkifiedText text={message.content} />
+                          <LinkifiedText text={visibleContent} />
                         </p>
-                      )}
+                      ) : null}
 
                       {/* File attachment */}
                       {message.file && (
