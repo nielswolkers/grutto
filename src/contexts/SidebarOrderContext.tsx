@@ -6,6 +6,7 @@ const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
 const SIDEBAR_HIDDEN_STORAGE_KEY = 'grutto-sidebar-hidden';
 const HIDDEN_ITEM_PREFIX = '__grutto_hidden__:';
 const HIDDEN_ITEMS_MARKER = '__grutto_hidden_items_v1__';
+const LOCAL_SETTINGS_META_SUFFIX = ':meta';
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
@@ -80,7 +81,7 @@ interface SidebarOrderContextValue {
   updateHiddenItems: (hiddenIds: string[], persist?: boolean) => void;
   persistCurrentOrder: () => Promise<void>;
   saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<void>;
-  setExamentrainerPinned: (pinned: boolean) => Promise<void>;
+  setExamentrainerPinned: (pinned: boolean) => Promise<boolean>;
 }
 
 const SidebarOrderContext = createContext<SidebarOrderContextValue | undefined>(undefined);
@@ -101,20 +102,26 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   const hiddenStorageKey = user?.id
     ? `${SIDEBAR_HIDDEN_STORAGE_KEY}:${user.id}`
     : `${SIDEBAR_HIDDEN_STORAGE_KEY}:guest`;
+  const localMetaKey = hiddenStorageKey + LOCAL_SETTINGS_META_SUFFIX;
 
   const persistSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
     if (!user?.id) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .update({
-        // sidebar_order already exists for users; the reserved suffix entries
-        // persist hidden IDs without requiring a second database column.
+        // Use only the original sidebar_order column. Hidden IDs are encoded
+        // as reserved entries so no additional database column is required.
         sidebar_order: encodeStoredSidebarOrder(order, hiddenIds),
       } as any)
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .select('user_id')
+      .maybeSingle();
 
     if (error) throw error;
+    if (!data) {
+      throw new Error('Je profiel is niet bijgewerkt. Controleer of de sidebar_order-kolom in Supabase bestaat en of je profiel toestemming heeft om te wijzigen.');
+    }
   }, [user?.id]);
 
   const clearPendingSave = useCallback(() => {
@@ -124,28 +131,34 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const writeLocalSettings = useCallback((order: string[], hiddenIds: string[]) => {
+  const writeLocalSettings = useCallback((order: string[], hiddenIds: string[], cloudSynced = false) => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(order));
+      // Local storage is the immediate source of truth for this browser. Cloud
+      // sync is best-effort so a missing column/RLS issue cannot discard edits.
+      localStorage.setItem(storageKey, JSON.stringify(encodeStoredSidebarOrder(order, hiddenIds)));
       localStorage.setItem(hiddenStorageKey, JSON.stringify(hiddenIds));
+      localStorage.setItem(localMetaKey, JSON.stringify({ cloudSynced, savedAt: Date.now() }));
     } catch (error) {
       console.warn('Kon de Grutto-menu-instellingen niet lokaal bewaren:', error);
+      throw new Error('De menu-instellingen konden niet lokaal worden opgeslagen: ' + (error instanceof Error ? error.message : String(error)));
     }
-  }, [hiddenStorageKey, storageKey]);
+  }, [hiddenStorageKey, localMetaKey, storageKey]);
 
   const schedulePersist = useCallback(() => {
     if (!user?.id) return;
     clearPendingSave();
-    saveOrderTimerRef.current = window.setTimeout(() => {
-      void persistSettings(itemOrderRef.current, hiddenItemIdsRef.current)
-        .catch((error) => {
-          console.warn('Kon de Grutto-menu-instellingen niet opslaan; de lokale instellingen blijven bewaard:', error);
-        })
-        .finally(() => {
-          saveOrderTimerRef.current = null;
-        });
+    saveOrderTimerRef.current = window.setTimeout(async () => {
+      try {
+        await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
+        writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, true);
+      } catch (error) {
+        writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
+        console.warn('Menu lokaal opgeslagen; synchronisatie met het account is mislukt:', error);
+      } finally {
+        saveOrderTimerRef.current = null;
+      }
     }, 450);
-  }, [clearPendingSave, persistSettings, user?.id]);
+  }, [clearPendingSave, persistSettings, user?.id, writeLocalSettings]);
 
   const updateOrder = useCallback((order: string[], persist = true) => {
     const nextOrder = normalizeItemOrder(order);
@@ -176,6 +189,20 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     const loadOrder = async () => {
       let savedOrder: unknown = readLocalValue(storageKey);
       let savedHidden: unknown = readLocalValue(hiddenStorageKey);
+      let localHasEncodedSettings = false;
+      let localCloudSynced = false;
+      try {
+        const decodedLocal = splitStoredSidebarOrder(savedOrder);
+        if (decodedLocal.hasHiddenState) {
+          savedOrder = decodedLocal.order;
+          savedHidden = decodedLocal.hidden;
+          localHasEncodedSettings = true;
+        }
+        const localMeta = JSON.parse(localStorage.getItem(localMetaKey) || 'null');
+        localCloudSynced = localMeta?.cloudSynced === true;
+      } catch {
+        // Invalid local metadata is ignored; the profile remains the fallback.
+      }
 
       if (user?.id) {
         try {
@@ -190,13 +217,17 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
           let hasCloudHiddenState = false;
           if (Array.isArray(profile?.sidebar_order)) {
             const decoded = splitStoredSidebarOrder(profile.sidebar_order);
-            savedOrder = decoded.order;
             hasCloudHiddenState = decoded.hasHiddenState;
-            if (decoded.hasHiddenState) savedHidden = decoded.hidden;
+            // Keep unsynced local edits; otherwise prefer the account's latest
+            // encoded settings so the menu follows the user across devices.
+            if (decoded.hasHiddenState && (!localHasEncodedSettings || localCloudSynced)) {
+              savedOrder = decoded.order;
+              savedHidden = decoded.hidden;
+            } else if (!decoded.hasHiddenState && !localHasEncodedSettings) {
+              savedOrder = profile.sidebar_order;
+            }
           }
-          // Read the optional legacy column only for profiles saved by the
-          // intermediate version; the encoded sidebar_order value wins.
-          if (!hasCloudHiddenState && Array.isArray(profile?.sidebar_hidden_items)) {
+          if (!hasCloudHiddenState && !localHasEncodedSettings && Array.isArray(profile?.sidebar_hidden_items)) {
             savedHidden = profile.sidebar_hidden_items;
           }
         } catch (error) {
@@ -218,16 +249,22 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, clearPendingSave, hiddenStorageKey, storageKey, user?.id]);
+  }, [authLoading, clearPendingSave, hiddenStorageKey, localMetaKey, storageKey, user?.id]);
 
   useEffect(() => clearPendingSave, [clearPendingSave]);
 
   const persistCurrentOrder = useCallback(async () => {
     clearPendingSave();
-    await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
-  }, [clearPendingSave, persistSettings]);
+    try {
+      await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
+      writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, true);
+    } catch (error) {
+      writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
+      console.warn('Menu lokaal opgeslagen; synchronisatie met het account is mislukt:', error);
+    }
+  }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
-  const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
+  const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]): Promise<boolean> => {
     const nextOrder = normalizeItemOrder(order);
     const nextHidden = normalizeHiddenItems(hiddenIds);
     clearPendingSave();
@@ -235,17 +272,23 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     hiddenItemIdsRef.current = nextHidden;
     setItemOrder(nextOrder);
     setHiddenItemIds(nextHidden);
-    writeLocalSettings(nextOrder, nextHidden);
-    await persistSettings(nextOrder, nextHidden);
+    writeLocalSettings(nextOrder, nextHidden, false);
+    try {
+      await persistSettings(nextOrder, nextHidden);
+      writeLocalSettings(nextOrder, nextHidden, true);
+      return true;
+    } catch (error) {
+      writeLocalSettings(nextOrder, nextHidden, false);
+      console.warn('Menu lokaal opgeslagen; synchronisatie met het account is mislukt:', error);
+      return false;
+    }
   }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
-  const setExamentrainerPinned = useCallback(async (pinned: boolean) => {
-    if (pinSaving) return;
+  const setExamentrainerPinned = useCallback(async (pinned: boolean): Promise<boolean> => {
+    if (pinSaving) return false;
 
-    const previousOrder = itemOrderRef.current;
-    const withoutShortcut = previousOrder.filter((id) => id !== EXAMENTRAINER_ITEM_ID);
+    const withoutShortcut = itemOrderRef.current.filter((id) => id !== EXAMENTRAINER_ITEM_ID);
     let nextOrder = withoutShortcut;
-
     if (pinned) {
       const discoverIndex = withoutShortcut.indexOf('discover');
       nextOrder = [...withoutShortcut];
@@ -253,16 +296,20 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     }
 
     updateOrder(nextOrder, false);
+    writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
     setPinSaving(true);
     try {
-      await persistSettings(normalizeItemOrder(nextOrder), hiddenItemIdsRef.current);
+      await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
+      writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, true);
+      return true;
     } catch (error) {
-      updateOrder(previousOrder, false);
-      throw error;
+      writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
+      console.warn('Examentrainer lokaal vastgezet; account-synchronisatie is mislukt:', error);
+      return false;
     } finally {
       setPinSaving(false);
     }
-  }, [pinSaving, persistSettings, updateOrder]);
+  }, [pinSaving, persistSettings, updateOrder, writeLocalSettings]);
 
   const value = useMemo<SidebarOrderContextValue>(() => ({
     itemOrder,
