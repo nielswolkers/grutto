@@ -1496,6 +1496,76 @@ export type Database = {
         }
         Relationships: []
       }
+      study_set_group_shares: {
+        Row: {
+          id: string
+          set_id: string
+          group_id: string
+          shared_by_user_id: string
+          shared_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          set_id: string
+          group_id: string
+          shared_by_user_id: string
+          shared_at?: string
+        }
+        Update: {
+          id?: string
+          set_id?: string
+          group_id?: string
+          shared_by_user_id?: string
+          shared_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_set_group_shares_set_id_fkey"
+            columns: ["set_id"]
+            isOneToOne: false
+            referencedRelation: "study_sets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_set_group_shares_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "study_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_set_group_share_members: {
+        Row: {
+          group_share_id: string
+          user_id: string
+          can_edit: boolean
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_share_id: string
+          user_id: string
+          can_edit?: boolean
+          created_at?: string
+        }
+        Update: {
+          group_share_id?: string
+          user_id?: string
+          can_edit?: boolean
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_set_group_share_members_group_share_id_fkey"
+            columns: ["group_share_id"]
+            isOneToOne: false
+            referencedRelation: "study_set_group_shares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       study_set_library: {
         Row: {
           added_at: string
