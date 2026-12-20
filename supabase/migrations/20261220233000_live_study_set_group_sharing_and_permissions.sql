@@ -613,6 +613,10 @@ CREATE POLICY "study_sets_require_owner_or_mutual_share"
     OR public.has_live_study_set_group_access(study_sets.id)
   );
 
+-- Its returned table now also includes can_edit; drop the previous Live-only
+-- signature first because PostgreSQL cannot replace a function's OUT columns.
+DROP FUNCTION IF EXISTS public.get_study_set_live_participants(uuid[]);
+
 -- Participant list powers the avatars in the overview and on the detail page.
 CREATE OR REPLACE FUNCTION public.get_study_set_live_participants(p_set_ids uuid[])
 RETURNS TABLE (
