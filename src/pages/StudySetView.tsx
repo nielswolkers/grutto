@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import StudySetDetail from "@/components/study/StudySetDetail";
+import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 
 export default function StudySetView() {
   const { setId } = useParams<{ setId: string }>();
@@ -16,11 +17,18 @@ export default function StudySetView() {
   useEffect(() => {
     if (!user || !setId) return;
     (async () => {
-      const { data } = await supabase.from("study_sets").select("id").eq("id", setId).maybeSingle();
-      setExists(!!data);
-      const { data: subs } = await supabase
-        .from("subjects").select("*").eq("user_id", user.id).order("sort_order");
-      setSubjects(subs || []);
+      const [{ data: setData }, subjectsResult, currentMagisterCourses] = await Promise.all([
+        supabase.from("study_sets").select("id").eq("id", setId).maybeSingle(),
+        supabase.from("subjects").select("*").eq("user_id", user.id).order("sort_order"),
+        getCurrentMagisterCourses(user.id),
+      ]);
+      setExists(!!setData);
+      if (subjectsResult.error) {
+        console.error("Could not load Studiesets subjects:", subjectsResult.error);
+        setSubjects([]);
+      } else {
+        setSubjects(filterVisibleStudySubjects(subjectsResult.data || [], currentMagisterCourses));
+      }
     })();
   }, [user, setId]);
 
