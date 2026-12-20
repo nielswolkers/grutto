@@ -87,7 +87,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
       for (const recipient of selected) {
         const payload = {
           share_mode: shareMode,
-          snapshot: shareMode === "copy" ? snapshot : null,
+          snapshot: shareMode === "copy" ? snapshot as any : null,
         };
         const existingId = existingByRecipient.get(recipient.id);
         let shareId: string;
