@@ -948,6 +948,11 @@ const Meldingen = () => {
                               ? 'heeft een bestand met je gedeeld.'
                               : shareMessage}
                       </>
+                    ) : notification.type === "group_post" ? (
+                      <>
+                        <span className="font-semibold">{senderFullName}</span>
+                        {" "}{notification.message}
+                      </>
                     ) : (
                       notification.message
                     )}
