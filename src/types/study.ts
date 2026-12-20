@@ -10,6 +10,7 @@ export interface StudySetLiveParticipant {
   display_name: string | null;
   full_name: string;
   avatar_url: string | null;
+  can_edit?: boolean;
 }
 
 export interface StudySet {
@@ -24,6 +25,7 @@ export interface StudySet {
   subjectId?: string;
   ownerId?: string;
   isOwner?: boolean;
+  canEdit?: boolean;
   liveParticipants?: StudySetLiveParticipant[];
 }
 
