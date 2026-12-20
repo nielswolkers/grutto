@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -122,6 +122,8 @@ interface GroupPostsProps {
 export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: GroupPostsProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetPostId = searchParams.get("postId");
   const { verifiedUserIds } = useVerifiedUsers();
   const [posts, setPosts] = useState<GroupPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -298,15 +300,26 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
 
       if (error) throw error;
 
-      if (data && data.length > 0) {
-        const userIds = [...new Set(data.map(p => p.sender_id))];
+      let postRows = data || [];
+      if (targetPostId && !postRows.some((post) => post.id === targetPostId)) {
+        const { data: targetPost } = await supabase
+          .from("group_messages")
+          .select("*")
+          .eq("id", targetPostId)
+          .eq("group_id", groupId)
+          .maybeSingle();
+        if (targetPost) postRows = [targetPost, ...postRows];
+      }
+
+      if (postRows.length > 0) {
+        const userIds = [...new Set(postRows.map(p => p.sender_id))];
         const { data: profiles } = await supabase
           .from("profiles")
           .select("user_id, username, full_name, display_name, avatar_url")
           .in("user_id", userIds);
 
         // Get comment counts from group_message_comments
-        const postIds = data.map(p => p.id);
+        const postIds = postRows.map(p => p.id);
         const { data: commentCounts } = await supabase
           .from("group_message_comments")
           .select("message_id")
@@ -317,7 +330,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
           countMap.set(c.message_id, (countMap.get(c.message_id) || 0) + 1);
         });
 
-        const studySetIds = [...new Set(data.map((post) => post.study_set_id).filter((id): id is string => !!id))];
+        const studySetIds = [...new Set(postRows.map((post) => post.study_set_id).filter((id): id is string => !!id))];
         let sharedSetMap = new Map<string, { id: string; title: string; emoji: string | null; card_count: number }>();
         if (studySetIds.length > 0) {
           const [{ data: sharedSets }, { data: sharedCards }] = await Promise.all([
@@ -333,7 +346,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
           ]));
         }
 
-        const enriched = data.map(post => ({
+        const enriched = postRows.map(post => ({
           id: post.id,
           group_id: post.group_id,
           user_id: post.sender_id,
@@ -370,6 +383,25 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!targetPostId || loading) return;
+    const target = document.getElementById("group-post-" + targetPostId);
+    if (!target) return;
+
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("ring-2", "ring-primary", "ring-offset-2");
+    const highlightTimeout = window.setTimeout(() => {
+      target.classList.remove("ring-2", "ring-primary", "ring-offset-2");
+    }, 2600);
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("groupId");
+    nextParams.delete("postId");
+    setSearchParams(nextParams, { replace: true });
+
+    return () => window.clearTimeout(highlightTimeout);
+  }, [targetPostId, loading, posts, searchParams, setSearchParams]);
 
   const loadComments = async (postId: string) => {
     const { data } = await supabase
@@ -1141,7 +1173,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         <div className="space-y-4">
           {/* Pinned posts first */}
           {posts.filter(p => p.is_pinned).map((post) => (
-            <Card key={post.id} className="overflow-hidden border-primary/50">
+            <Card id={`group-post-${post.id}`} key={post.id} className="overflow-hidden border-primary/50 transition-shadow">
               <CardContent className="p-4">
                 {/* Pinned indicator */}
                 <div className="flex items-center gap-1 text-xs text-primary mb-2">
@@ -1154,7 +1186,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
           ))}
           {/* Regular posts */}
           {posts.filter(p => !p.is_pinned).map((post) => (
-            <Card key={post.id} className="overflow-hidden">
+            <Card id={`group-post-${post.id}`} key={post.id} className="overflow-hidden transition-shadow">
               <CardContent className="p-4">
                 {renderPost(post)}
               </CardContent>
