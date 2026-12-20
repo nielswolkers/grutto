@@ -2,3 +2,6 @@
 - [ ] Voer de eerdere Flashcards-specificaties volledig uit: bediening, voortgang, animaties, samenvatting en herhaling.
 - [ ] Werk het Flashdeck-geïnspireerde overzicht en de set-/kaarteditors in Grutto-stijl af.
 - [ ] Controleer de build en de gewijzigde Studiesets-/Flashcards-flows.
+- [ ] Splits Whiteboard en Notities volledig in twee hoofdmenu-items.
+- [ ] Voeg Ontdekken met een Apps-kaart voor Examentrainer en een blijvende menubalk-pin toe.
+- [ ] Controleer de nieuwe navigatie, pin-knop en build in de preview.

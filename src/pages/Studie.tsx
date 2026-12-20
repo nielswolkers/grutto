@@ -809,7 +809,7 @@ export default function Studie() {
 
     if (isStudying && currentSessionId) {
       setIsPomodoroRunning(true);
-      return { startedAt: Date.now(), elapsedSeconds };
+      return { startedAt: Date.now(), elapsedSeconds: elapsedTime };
     }
     return null;
   };
@@ -1949,7 +1949,7 @@ export default function Studie() {
                     <Button
                       size="lg"
                       variant="outline"
-                      onClick={isPaused ? resumeStudySession : pauseStudySession}
+                      onClick={isPaused ? () => void resumeStudySession() : () => void pauseStudySession()}
                       disabled={isPomodoroRunning}
                       className="h-12 rounded-xl px-5"
                     >

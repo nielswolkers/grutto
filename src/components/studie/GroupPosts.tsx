@@ -333,7 +333,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
       }
 
       if (user?.id) {
-        const { error: readError } = await supabase.rpc("mark_study_group_posts_read", {
+        const { error: readError } = await (supabase.rpc as any)("mark_study_group_posts_read", {
           _group_id: groupId,
         });
         if (readError) {

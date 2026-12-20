@@ -108,7 +108,7 @@ function loadFavoritePresets(): FavoritePreset[] {
     if (!Array.isArray(saved)) return [];
 
     return saved
-      .filter((item): item is { id: string; settings: Partial<Settings> } =>
+      .filter((item): item is FavoritePreset =>
         Boolean(item && typeof item.id === "string" && item.settings && typeof item.settings === "object"),
       )
       .map((item) => {
@@ -116,9 +116,7 @@ function loadFavoritePresets(): FavoritePreset[] {
         return {
           id: item.id,
           settings,
-          name: typeof (item as { name?: unknown }).name === "string"
-            ? (item as { name: string }).name
-            : describeSettings(settings),
+          name: typeof item.name === "string" ? item.name : describeSettings(settings),
         };
       });
   } catch {
@@ -360,13 +358,13 @@ export default function PomodoroTimer({
 
       completedDeadlineRef.current = deadline;
       const completedBlocks = current.sessionFocusBlocksCompleted + 1;
-      const sessionComplete = current.phase === "focus" && completedBlocks >= current.settings.focusBlocks;
+      const sessionComplete = (current.phase as Phase) === "focus" && completedBlocks >= current.settings.focusBlocks;
       const startsLongBreak =
-        current.phase === "focus" &&
+        (current.phase as Phase) === "focus" &&
         !sessionComplete &&
         shouldTakeLongBreak(completedBlocks, current.settings);
 
-      if (current.phase === "focus" && !sessionComplete) {
+      if ((current.phase as Phase) === "focus" && !sessionComplete) {
         void onFocusPauseRef.current(deadline);
       }
 
@@ -422,7 +420,7 @@ export default function PomodoroTimer({
         };
       });
 
-      if (current.phase === "focus") {
+      if ((current.phase as Phase) === "focus") {
         if (sessionComplete) {
           toast.success("Pomodoro-sessie afgerond", {
             description: `Alle ${current.settings.focusBlocks} focusblokken zijn voltooid.`,

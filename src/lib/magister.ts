@@ -135,7 +135,7 @@ async function ensureMagisterSubjects(userId: string, courses: string[]) {
         sort_order: (existing?.length ?? 0) + toInsert.length,
         source: "magister",
       });
-      byName.set(key, [{ id: "", source: "magister" }]);
+      byName.set(key, [{ id: "", name: course, source: "magister" }]);
     }
   }
 

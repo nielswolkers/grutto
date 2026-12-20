@@ -13,13 +13,13 @@ export function useUnreadStudyGroupPosts(userId: string | undefined) {
       return;
     }
 
-    const { data, error } = await supabase.rpc("get_unread_study_group_post_groups");
+    const { data, error } = await (supabase.rpc as any)("get_unread_study_group_post_groups");
     if (error) {
       console.warn("Kon ongelezen groepsposts niet laden:", error);
       return;
     }
 
-    setUnreadGroupIds(new Set((data || []).map((row) => row.group_id)));
+    setUnreadGroupIds(new Set(((data || []) as Array<{ group_id: string }>).map((row) => row.group_id)));
   }, [userId]);
 
   useEffect(() => {

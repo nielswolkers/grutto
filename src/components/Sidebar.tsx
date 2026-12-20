@@ -1,6 +1,7 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
-  Compass, GraduationCap, Sparkles, Layers, GripVertical, type LucideIcon,
+  Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
+  ClipboardCheck, type LucideIcon,
 } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { NavLink } from './NavLink';
@@ -11,12 +12,11 @@ import { useSidebarState } from '@/contexts/SidebarContext';
 import { NotificationBadge } from './NotificationBadge';
 import { useGruttoPlus } from '@/contexts/GruttoPlusContext';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
 import { useUnreadStudyGroupPosts } from '@/hooks/useUnreadStudyGroupPosts';
+import { useSidebarOrder } from '@/contexts/SidebarOrderContext';
 
 const EXPANDED_WIDTH = 256;
 const COLLAPSED_WIDTH = 72;
-const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
 
 interface SidebarMenuItem {
   id: string;
@@ -24,6 +24,7 @@ interface SidebarMenuItem {
   label: string;
   Icon: LucideIcon;
   plusOnly?: boolean;
+  pinnedOnly?: boolean;
 }
 
 const SIDEBAR_ITEMS: SidebarMenuItem[] = [
@@ -35,29 +36,12 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
   { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
   { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen, plusOnly: true },
-  { id: 'communities', to: '/communities', label: 'Communities', Icon: Compass, plusOnly: true },
+  { id: 'whiteboard', to: '/whiteboard', label: 'Whiteboard', Icon: Presentation, plusOnly: true },
+  { id: 'discover', to: '/ontdekken', label: 'Ontdekken', Icon: Compass, plusOnly: true },
+  { id: 'examentrainer', to: '/ontdekken', label: 'Examentrainer', Icon: ClipboardCheck, plusOnly: true, pinnedOnly: true },
+  { id: 'communities', to: '/communities', label: 'Communities', Icon: Users, plusOnly: true },
   { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles, plusOnly: true },
 ];
-
-const DEFAULT_ITEM_ORDER = SIDEBAR_ITEMS.map((item) => item.id);
-const VALID_ITEM_IDS = new Set(DEFAULT_ITEM_ORDER);
-
-function normalizeItemOrder(value: unknown): string[] {
-  const saved = Array.isArray(value)
-    ? value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id))
-    : [];
-  const uniqueSaved = [...new Set(saved)];
-  return [...uniqueSaved, ...DEFAULT_ITEM_ORDER.filter((id) => !uniqueSaved.includes(id))];
-}
-
-function readLocalItemOrder(storageKey: string): unknown {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    return null;
-  }
-}
 
 function SidebarReorderItem({
   item,
@@ -176,144 +160,36 @@ function SidebarReorderItem({
 export function Sidebar() {
   const { isCollapsed, setIsCollapsed } = useSidebarState();
   const { enabled: plusEnabled } = useGruttoPlus();
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
+  const {
+    itemOrder,
+    orderLoaded,
+    updateOrder,
+    persistCurrentOrder,
+  } = useSidebarOrder();
   const [isDragging, setIsDragging] = useState(false);
   const [currentWidth, setCurrentWidth] = useState(isCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH);
-  const [itemOrder, setItemOrder] = useState<string[]>(DEFAULT_ITEM_ORDER);
-  const [orderLoaded, setOrderLoaded] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const dragStartXRef = useRef(0);
   const dragStartWidthRef = useRef(EXPANDED_WIDTH);
-  const itemOrderRef = useRef<string[]>(DEFAULT_ITEM_ORDER);
-  const saveOrderTimerRef = useRef<number | null>(null);
-
-  const storageKey = user?.id
-    ? `${SIDEBAR_ORDER_STORAGE_KEY}:${user.id}`
-    : `${SIDEBAR_ORDER_STORAGE_KEY}:guest`;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (saveOrderTimerRef.current !== null) {
-      window.clearTimeout(saveOrderTimerRef.current);
-      saveOrderTimerRef.current = null;
-    }
-
-    if (authLoading) {
-      setOrderLoaded(false);
-      return;
-    }
-
-    setOrderLoaded(false);
-    const loadOrder = async () => {
-      let savedOrder: unknown = readLocalItemOrder(storageKey);
-
-      if (user?.id) {
-        try {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('sidebar_order')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          if (error) throw error;
-          if (Array.isArray(data?.sidebar_order)) {
-            savedOrder = data.sidebar_order;
-          }
-        } catch (error) {
-          console.warn('Kon de Grutto-menuvolgorde niet uit het profiel laden; lokale volgorde wordt gebruikt:', error);
-        }
-      }
-
-      if (cancelled) return;
-      const nextOrder = normalizeItemOrder(savedOrder);
-      itemOrderRef.current = nextOrder;
-      setItemOrder(nextOrder);
-      setOrderLoaded(true);
-    };
-
-    void loadOrder();
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user?.id, storageKey]);
-
-  useEffect(() => {
-    return () => {
-      if (saveOrderTimerRef.current !== null) {
-        window.clearTimeout(saveOrderTimerRef.current);
-      }
-    };
-  }, []);
 
   const visibleItems = useMemo(
     () => itemOrder
       .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
-      .filter((item): item is SidebarMenuItem => !!item && (!item.plusOnly || plusEnabled)),
+      .filter((item): item is SidebarMenuItem => !!item
+        && (!item.plusOnly || plusEnabled)
+        && (!item.pinnedOnly || itemOrder.includes(item.id))),
     [itemOrder, plusEnabled],
   );
-
-  const persistCurrentOrder = () => {
-    if (saveOrderTimerRef.current !== null) {
-      window.clearTimeout(saveOrderTimerRef.current);
-      saveOrderTimerRef.current = null;
-    }
-    if (!user?.id) return;
-
-    const orderToSave = [...itemOrderRef.current];
-    void (async () => {
-      try {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ sidebar_order: orderToSave })
-          .eq('user_id', user.id);
-
-        if (error) throw error;
-      } catch (error) {
-        console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
-      }
-    })();
-  };
 
   const handleReorder = (newVisibleOrder: string[]) => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
     let visibleIndex = 0;
-    const mergedOrder = itemOrderRef.current.map((id) =>
+    const mergedOrder = itemOrder.map((id) =>
       visibleIds.has(id) ? (newVisibleOrder[visibleIndex++] ?? id) : id,
     );
-    const nextOrder = normalizeItemOrder(mergedOrder);
-
-    itemOrderRef.current = nextOrder;
-    setItemOrder(nextOrder);
-
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(nextOrder));
-    } catch (error) {
-      console.warn('Kon de Grutto-menuvolgorde niet lokaal bewaren:', error);
-    }
-
-    if (saveOrderTimerRef.current !== null) {
-      window.clearTimeout(saveOrderTimerRef.current);
-    }
-
-    if (user?.id) {
-      const userId = user.id;
-      saveOrderTimerRef.current = window.setTimeout(async () => {
-        try {
-          const { error } = await supabase
-            .from('profiles')
-            .update({ sidebar_order: itemOrderRef.current })
-            .eq('user_id', userId);
-
-          if (error) throw error;
-        } catch (error) {
-          console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
-        } finally {
-          saveOrderTimerRef.current = null;
-        }
-      }, 450);
-    }
+    updateOrder(mergedOrder);
   };
 
   // Sync currentWidth with isCollapsed state
@@ -432,13 +308,13 @@ export function Sidebar() {
                 isDraggingSidebar={isDragging}
                 canReorder={orderLoaded && !isCollapsed}
                 hasUnreadGroupPosts={item.id === 'study' && unreadGroupIds.size > 0}
-                onDragEnd={persistCurrentOrder}
+                onDragEnd={() => { void persistCurrentOrder().catch(() => undefined); }}
               />
             ))}
           </Reorder.Group>
         ) : (
           <div className="space-y-1" aria-hidden="true">
-            {SIDEBAR_ITEMS.filter((item) => !item.plusOnly || plusEnabled).map((item) => (
+            {SIDEBAR_ITEMS.filter((item) => (!item.plusOnly || plusEnabled) && !item.pinnedOnly).map((item) => (
               <div key={item.id} className="h-10 rounded-lg bg-sidebar-accent/25" />
             ))}
           </div>

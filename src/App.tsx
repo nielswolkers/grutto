@@ -1,6 +1,8 @@
 import { Toaster } from "@/components/ui/toaster";
 import Notities from "./pages/Notities";
-import Ontdekken from "./pages/Ontdekken";
+import Whiteboard from "./pages/Whiteboard";
+import Discover from "./pages/Discover";
+import Communities from "./pages/Ontdekken";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,6 +36,7 @@ import OAuthConsent from "./pages/OAuthConsent";
 import SearchResults from "./pages/SearchResults";
 import { useAuth } from "./hooks/useAuth";
 import { GruttoPlusProvider, useGruttoPlus } from "./contexts/GruttoPlusContext";
+import { SidebarOrderProvider } from "./contexts/SidebarOrderContext";
 
 const queryClient = new QueryClient();
 
@@ -92,8 +95,9 @@ function AppRoutes() {
         <Route path="/bestanden/folder/:folderId" element={<Navigate to="/bestanden" replace />} />
         <Route path="/bestanden/preview/:fileId" element={<Navigate to="/bestanden" replace />} />
         <Route path="/notities" element={<PlusRoute><Notities /></PlusRoute>} />
-        <Route path="/ontdekken" element={<Navigate to="/communities" replace />} />
-        <Route path="/communities" element={<PlusRoute><Ontdekken /></PlusRoute>} />
+        <Route path="/whiteboard" element={<PlusRoute><Whiteboard /></PlusRoute>} />
+        <Route path="/ontdekken" element={<PlusRoute><Discover /></PlusRoute>} />
+        <Route path="/communities" element={<PlusRoute><Communities /></PlusRoute>} />
         <Route path="/zoeken" element={<SearchResults />} />
         <Route path="/hashtag/:hashtag" element={<SearchResults />} />
         <Route path="/meldingen" element={<Meldingen />} />
@@ -117,12 +121,14 @@ const App = () => (
     <TooltipProvider>
       <SidebarProvider>
         <GruttoPlusProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </GruttoPlusProvider>
+          <SidebarOrderProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </SidebarOrderProvider>
+        </GruttoPlusProvider>
       </SidebarProvider>
     </TooltipProvider>
   </QueryClientProvider>
