@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { ensureStudyGroupPostNotifications } from "@/lib/studyGroupNotifications";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -627,6 +628,12 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         .single();
 
       if (error) throw error;
+
+      await ensureStudyGroupPostNotifications({
+        groupId,
+        postId: postData.id,
+        senderId: user.id,
+      });
 
       // Handle @mentions - send notifications
       const mentions = extractMentions(newContent);
