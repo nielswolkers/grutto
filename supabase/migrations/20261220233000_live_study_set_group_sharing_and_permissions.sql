@@ -299,7 +299,7 @@ BEGIN
     INSERT INTO public.study_set_library (user_id, set_id, subject_id)
     VALUES (v_share.shared_with_user_id, v_share.set_id, v_subject_id)
     ON CONFLICT (user_id, set_id)
-    DO UPDATE SET subject_id = coalesce(public.study_set_library.subject_id, EXCLUDED.subject_id);
+    DO UPDATE SET subject_id = EXCLUDED.subject_id;
   END LOOP;
 END
 $$;
@@ -462,7 +462,7 @@ BEGIN
     INSERT INTO public.study_set_library (user_id, set_id, subject_id)
     VALUES (v_member.user_id, p_set_id, v_subject_id)
     ON CONFLICT (user_id, set_id)
-    DO UPDATE SET subject_id = coalesce(public.study_set_library.subject_id, EXCLUDED.subject_id);
+    DO UPDATE SET subject_id = EXCLUDED.subject_id;
   END LOOP;
 
   INSERT INTO public.group_messages (group_id, sender_id, content, study_set_id)
@@ -525,7 +525,7 @@ BEGIN
     INSERT INTO public.study_set_library (user_id, set_id, subject_id)
     VALUES (NEW.user_id, v_share.set_id, v_subject_id)
     ON CONFLICT (user_id, set_id)
-    DO UPDATE SET subject_id = coalesce(public.study_set_library.subject_id, EXCLUDED.subject_id);
+    DO UPDATE SET subject_id = EXCLUDED.subject_id;
   END LOOP;
 
   RETURN NEW;
