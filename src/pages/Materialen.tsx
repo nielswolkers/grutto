@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { Input } from "@/components/ui/input";
-import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
+import { Plus, Clock, Users, UsersRound, BookOpen, Pencil, Sparkles } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
 import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { StudySet } from "@/types/study";
@@ -465,7 +465,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.85 }}
                           transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                          style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: "260px" }}
+                          className="min-w-[260px] basis-full sm:basis-[calc((100%_-_24px)_/_2)] lg:basis-[calc((100%_-_48px)_/_3)] 2xl:basis-[calc((100%_-_72px)_/_4)]"
                         >
                           <Card
                             className="relative w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
@@ -473,15 +473,15 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           >
                             {!selectedSubjectId && (() => {
                               const subject = subjects.find((item) => item.id === set.subjectId);
-                              return (
+                              return subject ? (
                                 <span
-                                  title={subject?.name || "Kies een vak voor deze studieset"}
+                                  title={subject.name}
                                   className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-muted/90 px-3 py-1.5 text-xs font-medium leading-none text-muted-foreground"
                                 >
-                                  <span>{subject?.emoji || "🏷️"}</span>
-                                  <span className="truncate">{subject?.name || "Vak kiezen"}</span>
+                                  <span>{subject.emoji}</span>
+                                  <span className="truncate">{subject.name}</span>
                                 </span>
-                              );
+                              ) : null;
                             })()}
                             <StudySetLiveParticipants participants={set.liveParticipants || []} />
                             <CardContent className="p-5">
@@ -490,7 +490,18 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                               </div>
                               <h3 className="font-semibold text-base truncate">{set.title}</h3>
                               <div className="flex items-center justify-between mt-1">
-                                <span className="text-xs text-muted-foreground">{set.cards.length} kaarten</span>
+                                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                  <span>{set.cards.length} kaarten</span>
+                                  {!!set.liveParticipants?.length && (
+                                    <span
+                                      aria-label="Live gedeeld"
+                                      title="Live gedeeld"
+                                      className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                                    >
+                                      <UsersRound className="h-2.5 w-2.5 fill-current" strokeWidth={2.2} />
+                                    </span>
+                                  )}
+                                </span>
                                 {set.lastStudied && (
                                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                                     <Clock className="w-3 h-3" />
