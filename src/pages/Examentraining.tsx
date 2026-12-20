@@ -163,7 +163,7 @@ export default function Examentraining() {
           user_id: user.id,
           level: importedLevel,
           exam_year: profile?.exam_year ?? 2027,
-          selected_subjects: profile?.selected_subjects ?? [],
+          selected_subjects: [initialSubject],
         }, { onConflict: "user_id" });
         if (error) console.warn("Kon het uit Magister afgeleide examenniveau niet opslaan:", error);
       }
@@ -272,12 +272,25 @@ export default function Examentraining() {
     if (topicCode && !domains.some((item) => item.code === topicCode)) setTopicCode(weakestDomain?.code || "");
   }, [weakestDomain, domains, topicCode]);
 
-  const saveProfile = async (nextLevel: ExamLevel, nextSubject: string) => {
-    if (!user) return;
+  const saveProfile = async (nextLevel: ExamLevel, nextSubject: string): Promise<boolean> => {
+    if (!user) return false;
     const { error } = await db.from("exam_profiles").upsert({
       user_id: user.id, level: nextLevel, exam_year: 2027, selected_subjects: [nextSubject],
     }, { onConflict: "user_id" });
-    if (error) toast.error("Je examengegevens konden niet worden opgeslagen.");
+    if (error) {
+      toast.error("Je examengegevens konden niet worden opgeslagen.");
+      return false;
+    }
+    return true;
+  };
+
+  const chooseInitialLevel = async (nextLevel: ExamLevel) => {
+    const nextSubject = nextLevel === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(subject)
+      ? schoolSubjects[0] || "Biologie"
+      : subject || schoolSubjects[0] || "Biologie";
+    if (!await saveProfile(nextLevel, nextSubject)) return;
+    setLevel(nextLevel);
+    setSubject(nextSubject);
   };
 
   const startSession = async (targetPaper?: ExamPaper) => {
@@ -459,18 +472,8 @@ export default function Examentraining() {
               Grutto gebruikt je niveau om de juiste examens en examenstof te laden. In je Magister-import is nog geen eenduidig niveau gevonden.
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <Button className="h-12 rounded-xl" onClick={() => {
-                setLevel("HAVO");
-                const nextSubject = schoolSubjects[0] || "Biologie";
-                setSubject(nextSubject);
-                void saveProfile("HAVO", nextSubject);
-              }}>HAVO</Button>
-              <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
-                setLevel("VWO");
-                const nextSubject = schoolSubjects[0] || "Biologie";
-                setSubject(nextSubject);
-                void saveProfile("VWO", nextSubject);
-              }}>VWO</Button>
+              <Button className="h-12 rounded-xl" onClick={() => void chooseInitialLevel("HAVO")}>HAVO</Button>
+              <Button variant="outline" className="h-12 rounded-xl" onClick={() => void chooseInitialLevel("VWO")}>VWO</Button>
             </div>
           </CardContent>
         </Card>
