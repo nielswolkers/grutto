@@ -58,10 +58,17 @@ export async function resolveSubjectIdForUser(
   if (name) {
     const target = normalizeSubjectName(name);
     const matches = (existing || [])
-      .map((subject) => ({
-        id: subject.id,
-        distance: subjectNameDistance(normalizeSubjectName(subject.name), target),
-      }))
+      .map((subject) => {
+        const candidate = normalizeSubjectName(subject.name);
+        const distinctLevelVariant =
+          candidate !== target
+          && candidate.replace(/[ab]$/, "") === target.replace(/[ab]$/, "")
+          && (/[ab]$/.test(candidate) || /[ab]$/.test(target));
+        return {
+          id: subject.id,
+          distance: distinctLevelVariant ? Number.MAX_SAFE_INTEGER : subjectNameDistance(candidate, target),
+        };
+      })
       .sort((a, b) => a.distance - b.distance);
     const threshold = target.length >= 14 ? 2 : target.length >= 7 ? 1 : 0;
     if (matches[0] && matches[0].distance <= threshold) return matches[0].id;
