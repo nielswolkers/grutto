@@ -278,7 +278,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
               </Button>
             )}
             <Button variant="outline" size="sm" className="rounded-full gap-2 text-destructive hover:text-destructive" onClick={() => setShowDeleteDialog(true)}>
-              <Trash2 className="w-4 h-4" /> Verwijderen
+              <Trash2 className="w-4 h-4" /> {set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}
             </Button>
           </div>
         </div>
@@ -298,7 +298,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>"{set.title}" verwijderen?</AlertDialogTitle>
+              <AlertDialogTitle>{set.isOwner ? `"${set.title}" definitief verwijderen?` : `"${set.title}" uit je bibliotheek verwijderen?`}</AlertDialogTitle>
               <AlertDialogDescription>
                 {set.isOwner
                   ? `Dit verwijdert de studieset en alle ${set.cards.length} kaarten permanent voor iedereen.`
