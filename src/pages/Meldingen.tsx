@@ -475,11 +475,23 @@ const Meldingen = () => {
 
       const enrichedNotifications = rows.map((notification) => {
         const postReference = getGroupPostReference(notification);
+        const groupPost = postReference.postId
+          ? postMap.get(postReference.postId) || (postReference.groupId ? {
+              id: postReference.postId,
+              group_id: postReference.groupId,
+              group_name: groupMap.get(postReference.groupId)?.name || "Studiegroep",
+              content: null,
+              image_url: null,
+              video_url: null,
+              file_name: null,
+              study_set: undefined,
+            } : undefined)
+          : undefined;
         return {
           ...notification,
           profiles: profileMap.get(notification.sender_id),
           files: notification.file_id ? fileMap.get(notification.file_id) : undefined,
-          groupPost: postReference.postId ? postMap.get(postReference.postId) : undefined,
+          groupPost,
         };
       });
 
@@ -974,7 +986,10 @@ const Meldingen = () => {
                     ) : notification.type === "group_post" ? (
                       <>
                         <span className="font-semibold">{senderFullName}</span>
-                        {" "}{notification.message}
+                        {" "}{notification.message
+                          .replace(/\\s*\\[group_id:[^\\]]+\\]/gi, "")
+                          .replace(/\\s*\\[post_id:[^\\]]+\\]/gi, "")
+                          .trim()}
                       </>
                     ) : (
                       notification.message
