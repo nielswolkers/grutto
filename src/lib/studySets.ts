@@ -20,7 +20,7 @@ export const COLOR_BG_MAP: Record<string, string> = {
 };
 
 function normalizeSubjectName(value: string) {
-  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 function subjectNameDistance(a: string, b: string) {
