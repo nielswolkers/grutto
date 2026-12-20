@@ -207,9 +207,11 @@ BEGIN
     -- Exact normalized names always match; allow one or two character
     -- differences on longer names to absorb ordinary spelling variations.
     IF v_subject_id IS NOT NULL
-       AND v_best_distance <= CASE WHEN length(v_normalized) >= 14 THEN 2
-                                   WHEN length(v_normalized) >= 7 THEN 1
-                                   ELSE 0 END THEN
+       AND (
+         (length(v_normalized) >= 14 AND v_best_distance <= 2)
+         OR (length(v_normalized) >= 7 AND v_best_distance <= 1)
+         OR (length(v_normalized) < 7 AND v_best_distance = 0)
+       ) THEN
       RETURN v_subject_id;
     END IF;
   ELSE
