@@ -439,7 +439,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.85 }}
                           transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                          style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: 0 }}
+                          style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: "260px" }}
                         >
                           <Card
                             className="w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
