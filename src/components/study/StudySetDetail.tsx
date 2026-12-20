@@ -10,7 +10,7 @@ import {
 } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, Bookmark, Loader2, Download } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, UsersRound, Loader2, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Kaarten, Leren, Oefentoets } from "./StudyModes";
 import MatchMode from "./MatchMode";
@@ -19,8 +19,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StudySetCardsEditor from "./StudySetCardsEditor";
+import StudySetLiveParticipants from "./StudySetLiveParticipants";
+import StudySetGroupShareDialog from "./StudySetGroupShareDialog";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
@@ -39,9 +40,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  const [savingToLib, setSavingToLib] = useState(false);
-  const [inLibrary, setInLibrary] = useState(false);
-  const [recipientSubjectId, setRecipientSubjectId] = useState("");
+  const [showGroupShare, setShowGroupShare] = useState(false);
 
   const [resultScore, setResultScore] = useState(0);
   const [resultTotal, setResultTotal] = useState(0);
@@ -52,7 +51,6 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editEmoji, setEditEmoji] = useState("📚");
-  const [editSubjectId, setEditSubjectId] = useState<string>("");
   const [editCards, setEditCards] = useState<Flashcard[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -102,23 +100,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
     const s = await getStudySet(setId, user?.id);
     setSet(s);
     setCards(s?.cards || []);
-    setRecipientSubjectId(s?.subjectId || "");
     setLoading(false);
-    // Check library membership
-    if (s && user) {
-      // crude: assume owner is always in library via trigger; for others, check
-      if (s.isOwner) setInLibrary(true);
-      else {
-        const { data } = await (await import("@/integrations/supabase/client")).supabase
-          .from("study_set_library").select("id").eq("user_id", user.id).eq("set_id", setId).maybeSingle();
-        setInLibrary(!!data);
-      }
-    }
-  }
-
-  async function autoAddToLibrary() {
-    if (!set || set.isOwner || inLibrary || !set.subjectId) return;
-    try { await addToLibrary(setId, set.subjectId); setInLibrary(true); } catch {}
   }
 
   async function handleDelete() {
@@ -137,42 +119,16 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
     }
   }
 
-  async function handleSaveToLibrary() {
-    if (!set) return;
-    if (!recipientSubjectId) {
-      toast.error("Kies eerst een vak voor deze studieset.");
-      return;
-    }
-
-    const wasInLibrary = inLibrary;
-    setSavingToLib(true);
-    try {
-      // For a received set this updates only the current user's library row;
-      // the original owner's study_sets.subject_id is never changed.
-      await addToLibrary(set.id, recipientSubjectId);
-      setSet((current) => current ? { ...current, subjectId: recipientSubjectId } : current);
-      setInLibrary(true);
-      toast.success(wasInLibrary ? "Vak bijgewerkt" : "Toegevoegd aan jouw studiesets");
-    } catch (e: any) {
-      toast.error(e?.message || "Bewaren mislukt");
-    } finally { setSavingToLib(false); }
-  }
-
   async function handleSaveEdit() {
     if (!set) return;
     const validCards = editCards.filter(c => c.term.trim() && c.definition.trim());
     if (!editTitle.trim() || validCards.length < 2) return;
-    if (!editSubjectId) {
-      toast.error("Kies een vak voor deze studieset.");
-      return;
-    }
     setSaving(true);
     try {
       await updateStudySet(set.id, {
         title: editTitle.trim(),
         description: editDescription.trim(),
         emoji: editEmoji,
-        subjectId: editSubjectId,
         cards: validCards.map(({ term, definition }) => ({ term, definition })),
       });
       toast.success("Opgeslagen");
@@ -192,21 +148,20 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   );
 
   function startMode(mode: "quiz" | "learn" | "match") {
-    if (!set.isOwner && (!inLibrary || !set.subjectId)) {
-      toast.error("Kies eerst een vak en bewaar de gedeelde set in jouw studiesets.");
+    if (!set.isOwner && !set.subjectId) {
+      toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
-    autoAddToLibrary();
     touchLastStudied(setId);
     setCardIndex(0);
     setViewMode(mode);
   }
   function startFlashcards() {
-    if (!set.isOwner && (!inLibrary || !set.subjectId)) {
-      toast.error("Kies eerst een vak en bewaar de gedeelde set in jouw studiesets.");
+    if (!set.isOwner && !set.subjectId) {
+      toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
-    // No auto-add per spec
+    // Shared Live sets are already in the recipient's library.
     setCardIndex(0);
     setViewMode("flashcards");
   }
@@ -227,7 +182,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   if (viewMode === "detail") {
     const openEditor = () => {
       setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
-      setEditSubjectId(set.subjectId || ""); setEditCards(set.cards); setViewMode("edit");
+      setEditCards(set.cards); setViewMode("edit");
     };
     const exportCards = async () => {
       try {
