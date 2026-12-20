@@ -104,6 +104,15 @@ const APPS = [
     pinned: true,
   },
   {
+    id: "examentrainer",
+    name: "Examentrainer",
+    description: "Bereid je voor met echte centrale examenopgaven en gerichte oefening.",
+    path: "/examentraining",
+    icon: ClipboardCheck,
+    color: "from-primary/15 to-primary/5",
+    pinned: false,
+  },
+  {
     id: "communities",
     name: "Communities",
     description: "Vind andere leerlingen en neem deel aan communities.",
@@ -120,15 +129,6 @@ const APPS = [
     icon: Sparkles,
     color: "from-fuchsia-500/15 to-violet-400/5",
     pinned: true,
-  },
-  {
-    id: "examentrainer",
-    name: "Examentrainer",
-    description: "Bereid je voor met echte centrale examenopgaven en gerichte oefening.",
-    path: "/examentraining",
-    icon: ClipboardCheck,
-    color: "from-primary/15 to-primary/5",
-    pinned: false,
   },
 ] as const;
 
