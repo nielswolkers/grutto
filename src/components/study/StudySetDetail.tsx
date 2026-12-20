@@ -220,7 +220,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
           <ArrowLeft className="w-4 h-4" /> Terug
         </Button>
 
-        <div className="relative flex min-h-12 items-start justify-between gap-4 pr-44">
+        <div className="relative flex min-h-12 items-start justify-between gap-4 pr-56">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
