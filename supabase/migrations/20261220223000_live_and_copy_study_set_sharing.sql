@@ -172,32 +172,42 @@ AS $$
         )
       )
   )
-  SELECT
-    a.id AS set_id,
-    sh.shared_with_user_id AS user_id,
-    p.username,
-    p.display_name,
-    p.full_name,
-    p.avatar_url
-  FROM accessible_sets a
-  JOIN public.study_set_shares sh
-    ON sh.set_id = a.id
-   AND sh.shared_by_user_id = a.owner_id
-   AND sh.share_mode = 'live'
-  JOIN public.profiles p
-    ON p.user_id = sh.shared_with_user_id
-  WHERE sh.shared_with_user_id <> auth.uid()
-    AND EXISTS (
+  WITH live_participants AS (
+    -- The source-set owner is a participant too. It is omitted only for
+    -- that owner because the UI shows other participants, not the viewer.
+    SELECT a.id AS set_id, a.owner_id AS user_id
+    FROM accessible_sets a
+
+    UNION
+
+    SELECT a.id AS set_id, sh.shared_with_user_id AS user_id
+    FROM accessible_sets a
+    JOIN public.study_set_shares sh
+      ON sh.set_id = a.id
+     AND sh.shared_by_user_id = a.owner_id
+     AND sh.share_mode = 'live'
+    WHERE EXISTS (
       SELECT 1 FROM public.follows f1
       WHERE f1.follower_id = a.owner_id
         AND f1.following_id = sh.shared_with_user_id
     )
-    AND EXISTS (
-      SELECT 1 FROM public.follows f2
-      WHERE f2.follower_id = sh.shared_with_user_id
-        AND f2.following_id = a.owner_id
-    )
-  ORDER BY a.id, sh.shared_at, p.username;
+      AND EXISTS (
+        SELECT 1 FROM public.follows f2
+        WHERE f2.follower_id = sh.shared_with_user_id
+          AND f2.following_id = a.owner_id
+      )
+  )
+  SELECT
+    lp.set_id,
+    lp.user_id,
+    p.username,
+    p.display_name,
+    p.full_name,
+    p.avatar_url
+  FROM live_participants lp
+  JOIN public.profiles p ON p.user_id = lp.user_id
+  WHERE lp.user_id <> auth.uid()
+  ORDER BY lp.set_id, p.username;
 $$;
 
 REVOKE ALL ON FUNCTION public.get_study_set_live_participants(uuid[]) FROM PUBLIC;
