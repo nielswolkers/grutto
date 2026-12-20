@@ -47,7 +47,9 @@ async function ensureMagisterSubjects(userId: string, courses: string[]) {
     const key = course.toLocaleLowerCase("nl-NL");
     const matches = byName.get(key);
     if (matches?.length) {
-      toMarkMagister.push(...matches.filter((row) => row.source !== "magister").map((row) => row.id));
+      // Preserve explicitly-created Studiesets subjects as manual. Only
+      // reclassify old timer-generated rows when Magister confirms that course.
+      toMarkMagister.push(...matches.filter((row) => row.source === "legacy_timer").map((row) => row.id));
     } else {
       toInsert.push({
         user_id: userId,
