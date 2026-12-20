@@ -5,6 +5,7 @@ import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { GradeRow } from "@/lib/magister";
+import { serializeGradeShare } from "@/lib/gradeShare";
 import { toast } from "sonner";
 
 interface Props {
@@ -104,7 +105,7 @@ export default function GradeShareDialog({ grade, open, onClose }: Props) {
             recipient_id: recipient.id,
             sender_id: user.id,
             type: "grade_share",
-            message: `heeft het cijfer ${value} voor ${course} met je gedeeld.`,
+            message: `heeft het cijfer ${value} voor ${course} met je gedeeld.${serializeGradeShare(grade)}`,
           }))
         );
         if (error) throw error;
@@ -115,7 +116,7 @@ export default function GradeShareDialog({ grade, open, onClose }: Props) {
         const { error } = await supabase.from("group_messages").insert({
           group_id: selectedGroupId,
           sender_id: user.id,
-          content: gradeDetails(),
+          content: `${gradeDetails()}${serializeGradeShare(grade)}`,
         });
         if (error) throw error;
         toast.success("Cijfer geplaatst in Posts");
