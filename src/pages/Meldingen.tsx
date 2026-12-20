@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight } from "lucide-react";
+import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle } from "lucide-react";
 import { notificationDestination } from "@/lib/notificationLinks";
 import { toast } from "sonner";
 import { formatRelativeDate } from "@/lib/dateUtils";
@@ -20,6 +20,18 @@ interface Notification {
   file_id: string | null;
   profiles?: { username: string; display_name: string | null; full_name: string };
   files?: { id: string; filename: string; file_size: number; deleted_at: string | null };
+  group_id?: string | null;
+  group_message_id?: string | null;
+  groupPost?: {
+    id: string;
+    group_id: string;
+    group_name: string;
+    content: string | null;
+    image_url: string | null;
+    video_url: string | null;
+    file_name: string | null;
+    study_set?: { title: string; emoji: string | null };
+  };
 }
 
 interface FollowRequest {
@@ -366,33 +378,91 @@ const Meldingen = () => {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      await supabase.from('notifications').delete().eq('recipient_id', user.id).lt('created_at', thirtyDaysAgo.toISOString());
+      await supabase
+        .from("notifications")
+        .delete()
+        .eq("recipient_id", user.id)
+        .lt("created_at", thirtyDaysAgo.toISOString());
 
-      const { data: notifData, error } = await supabase.from('notifications').select('*').eq('recipient_id', user.id).order('created_at', { ascending: false });
+      const { data: notifData, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .eq("recipient_id", user.id)
+        .order("created_at", { ascending: false });
       if (error) throw error;
 
-      const senderIds = [...new Set(notifData?.map(n => n.sender_id) || [])];
-      const { data: profiles } = await supabase.from('profiles').select('user_id, username, display_name, full_name').in('user_id', senderIds);
+      const rows = notifData || [];
+      const senderIds = [...new Set(rows.map((notification) => notification.sender_id))];
+      const fileIds = [...new Set(rows.map((notification) => notification.file_id).filter((id): id is string => !!id))];
+      const groupPostIds = [...new Set(rows
+        .map((notification) => notification.group_message_id)
+        .filter((id): id is string => !!id))];
 
-      const fileIds = [...new Set(notifData?.filter(n => n.file_id).map(n => n.file_id!) || [])];
-      let fileMap = new Map();
-      if (fileIds.length > 0) {
-        const { data: files } = await supabase
-          .from('files')
-          .select('id, filename, file_size, deleted_at')
-          .in('id', fileIds);
-        fileMap = new Map(files?.map(f => [f.id, f]) || []);
+      const [profilesResult, filesResult, groupPostsResult] = await Promise.all([
+        senderIds.length > 0
+          ? supabase.from("profiles").select("user_id, username, display_name, full_name").in("user_id", senderIds)
+          : Promise.resolve({ data: [], error: null }),
+        fileIds.length > 0
+          ? supabase.from("files").select("id, filename, file_size, deleted_at").in("id", fileIds)
+          : Promise.resolve({ data: [], error: null }),
+        groupPostIds.length > 0
+          ? supabase
+              .from("group_messages")
+              .select("id, group_id, content, image_url, video_url, file_name, study_set_id")
+              .in("id", groupPostIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (profilesResult.error) throw profilesResult.error;
+      if (filesResult.error) throw filesResult.error;
+      if (groupPostsResult.error) {
+        console.warn("Kon groepspost-previews niet laden:", groupPostsResult.error);
       }
 
-      const profileMap = new Map(profiles?.map(p => [p.user_id, p]) || []);
-      const enrichedNotifications = notifData?.map(n => ({
-        ...n,
-        profiles: profileMap.get(n.sender_id),
-        files: n.file_id ? fileMap.get(n.file_id) : undefined,
-      })) || [];
+      const postRows = groupPostsResult.data || [];
+      const groupIds = [...new Set([
+        ...rows.map((notification) => notification.group_id).filter((id): id is string => !!id),
+        ...postRows.map((post) => post.group_id),
+      ])];
+      const sharedSetIds = [...new Set(postRows
+        .map((post) => post.study_set_id)
+        .filter((id): id is string => !!id))];
+
+      const [groupsResult, sharedSetsResult] = await Promise.all([
+        groupIds.length > 0
+          ? supabase.from("study_groups").select("id, name").in("id", groupIds)
+          : Promise.resolve({ data: [], error: null }),
+        sharedSetIds.length > 0
+          ? supabase.from("study_sets").select("id, title, emoji").in("id", sharedSetIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      const profileMap = new Map((profilesResult.data || []).map((profile) => [profile.user_id, profile]));
+      const fileMap = new Map((filesResult.data || []).map((file) => [file.id, file]));
+      const groupMap = new Map((groupsResult.data || []).map((group) => [group.id, group]));
+      const sharedSetMap = new Map((sharedSetsResult.data || []).map((set) => [set.id, set]));
+      const postMap = new Map(postRows.map((post) => [post.id, {
+        id: post.id,
+        group_id: post.group_id,
+        group_name: groupMap.get(post.group_id)?.name || "Studiegroep",
+        content: post.content,
+        image_url: post.image_url,
+        video_url: post.video_url,
+        file_name: post.file_name,
+        study_set: post.study_set_id ? sharedSetMap.get(post.study_set_id) : undefined,
+      }]));
+
+      const enrichedNotifications = rows.map((notification) => ({
+        ...notification,
+        profiles: profileMap.get(notification.sender_id),
+        files: notification.file_id ? fileMap.get(notification.file_id) : undefined,
+        groupPost: notification.group_message_id
+          ? postMap.get(notification.group_message_id)
+          : undefined,
+      }));
 
       setNotifications(enrichedNotifications as Notification[]);
     } catch (error) {
+      console.error("Kon meldingen niet laden:", error);
       toast.error("Kon meldingen niet laden");
     } finally {
       setLoading(false);
@@ -849,6 +919,9 @@ const Meldingen = () => {
             const studySetDestination = notification.type === 'studyset_share'
               ? notificationDestination(notification)
               : null;
+            const groupPostDestination = notification.type === "group_post"
+              ? notificationDestination(notification)
+              : null;
             const isStudySetCopy = notification.type === "studyset_share"
               && notification.message.includes("/studieset-kopie/");
             const studySetTitle = shareMessage?.match(/studieset "([\s\S]*?)" met je gedeeld/i)?.[1]
@@ -888,6 +961,56 @@ const Meldingen = () => {
                     Wis
                   </Button>
                 </div>
+
+                {notification.groupPost && groupPostDestination && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(groupPostDestination)}
+                    className="mb-3 w-full rounded-xl border bg-secondary/40 p-3 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`Open post in ${notification.groupPost.group_name}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {notification.groupPost.image_url ? (
+                        <img
+                          src={notification.groupPost.image_url}
+                          alt=""
+                          className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <MessageCircle className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-primary">
+                          {notification.groupPost.group_name}
+                        </p>
+                        {notification.groupPost.content && (
+                          <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-foreground">
+                            {notification.groupPost.content}
+                          </p>
+                        )}
+                        {notification.groupPost.study_set && (
+                          <p className="mt-1 truncate text-sm font-medium">
+                            {notification.groupPost.study_set.emoji || "📚"} {notification.groupPost.study_set.title}
+                          </p>
+                        )}
+                        {notification.groupPost.video_url && (
+                          <p className="mt-1 text-xs text-muted-foreground">Video toegevoegd</p>
+                        )}
+                        {notification.groupPost.file_name && (
+                          <p className="mt-1 truncate text-xs text-muted-foreground">
+                            Bestand: {notification.groupPost.file_name}
+                          </p>
+                        )}
+                      </div>
+                      <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" />
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-muted-foreground">
+                      Bekijk bericht in studiegroep
+                    </p>
+                  </button>
+                )}
 
                 {studySetDestination && (
                   <button
