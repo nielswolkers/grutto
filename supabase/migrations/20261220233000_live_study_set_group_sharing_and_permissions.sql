@@ -233,7 +233,7 @@ BEGIN
   INSERT INTO public.study_set_library (user_id, set_id, subject_id)
   VALUES (NEW.shared_with_user_id, NEW.set_id, v_subject_id)
   ON CONFLICT (user_id, set_id)
-  DO UPDATE SET subject_id = coalesce(public.study_set_library.subject_id, EXCLUDED.subject_id);
+  DO UPDATE SET subject_id = EXCLUDED.subject_id;
 
   RETURN NEW;
 END;
@@ -241,7 +241,7 @@ $$;
 
 DROP TRIGGER IF EXISTS sync_direct_live_study_set_library ON public.study_set_shares;
 CREATE TRIGGER sync_direct_live_study_set_library
-AFTER INSERT OR UPDATE OF share_mode, snapshot ON public.study_set_shares
+AFTER INSERT OR UPDATE ON public.study_set_shares
 FOR EACH ROW EXECUTE FUNCTION public.sync_direct_live_study_set_library();
 
 -- Backfill library entries for existing direct Live shares.
@@ -501,7 +501,7 @@ $$;
 
 DROP TRIGGER IF EXISTS sync_group_member_live_study_sets ON public.group_members;
 CREATE TRIGGER sync_group_member_live_study_sets
-AFTER INSERT OR UPDATE OF status OR DELETE ON public.group_members
+AFTER INSERT OR UPDATE OR DELETE ON public.group_members
 FOR EACH ROW EXECUTE FUNCTION public.sync_group_member_live_study_sets();
 
 -- Owner can revoke Live edit rights for an individual, whether direct-shared or group-shared.
@@ -676,6 +676,12 @@ BEGIN
       WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'study_set_group_shares'
     ) THEN
       EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.study_set_group_shares';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'study_set_group_share_members'
+    ) THEN
+      EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.study_set_group_share_members';
     END IF;
   END IF;
 END
