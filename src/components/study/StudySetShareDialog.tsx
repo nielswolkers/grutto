@@ -131,6 +131,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
       const { error: notificationError } = await supabase.from("notifications").insert(notificationInserts);
       if (notificationError) throw notificationError;
       rememberUsers(selected);
+      window.dispatchEvent(new Event("study-set-shares-updated"));
       toast.success(shareMode === "live"
         ? `Live gedeeld met ${selected.length} gebruiker(s)`
         : `Kopie gedeeld met ${selected.length} gebruiker(s)`);
