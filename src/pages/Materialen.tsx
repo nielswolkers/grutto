@@ -429,7 +429,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
             return (
               <div className="min-h-[360px]">
                 {filtered.length > 0 ? (
-                  <motion.div layout className="mb-8 grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  <motion.div layout className="mb-8 flex w-full flex-wrap justify-start gap-x-6 gap-y-6">
                     <AnimatePresence mode="popLayout">
                       {filtered.map((set) => (
                         <motion.div
@@ -439,6 +439,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.85 }}
                           transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                          style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: "260px" }}
                         >
                           <Card
                             className="relative w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
@@ -449,7 +450,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                               return (
                                 <span
                                   title={subject?.name || "Kies een vak voor deze studieset"}
-                                  className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-muted/90 px-2.5 py-1 text-[11px] font-medium leading-none text-muted-foreground"
+                                  className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-muted/90 px-3 py-1.5 text-xs font-medium leading-none text-muted-foreground"
                                 >
                                   <span>{subject?.emoji || "🏷️"}</span>
                                   <span className="truncate">{subject?.name || "Vak kiezen"}</span>
