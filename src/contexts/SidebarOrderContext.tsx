@@ -80,7 +80,7 @@ interface SidebarOrderContextValue {
   updateOrder: (order: string[], persist?: boolean) => void;
   updateHiddenItems: (hiddenIds: string[], persist?: boolean) => void;
   persistCurrentOrder: () => Promise<void>;
-  saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<void>;
+  saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<boolean>;
   setExamentrainerPinned: (pinned: boolean) => Promise<boolean>;
 }
 
