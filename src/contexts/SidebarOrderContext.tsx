@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
 const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
+const SIDEBAR_HIDDEN_STORAGE_KEY = 'grutto-sidebar-hidden';
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
@@ -32,7 +33,12 @@ function normalizeItemOrder(value: unknown): string[] {
   return [...uniqueSaved, ...DEFAULT_ITEM_ORDER.filter((id) => !uniqueSaved.includes(id))];
 }
 
-function readLocalItemOrder(storageKey: string): unknown {
+function normalizeHiddenItems(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id)))];
+}
+
+function readLocalValue(storageKey: string): unknown {
   try {
     const saved = localStorage.getItem(storageKey);
     return saved ? JSON.parse(saved) : null;
@@ -43,11 +49,14 @@ function readLocalItemOrder(storageKey: string): unknown {
 
 interface SidebarOrderContextValue {
   itemOrder: string[];
+  hiddenItemIds: string[];
   orderLoaded: boolean;
   isExamentrainerPinned: boolean;
   pinSaving: boolean;
   updateOrder: (order: string[], persist?: boolean) => void;
+  updateHiddenItems: (hiddenIds: string[], persist?: boolean) => void;
   persistCurrentOrder: () => Promise<void>;
+  saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<void>;
   setExamentrainerPinned: (pinned: boolean) => Promise<void>;
 }
 
@@ -56,21 +65,29 @@ const SidebarOrderContext = createContext<SidebarOrderContextValue | undefined>(
 export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const [itemOrder, setItemOrder] = useState<string[]>([...DEFAULT_ITEM_ORDER]);
+  const [hiddenItemIds, setHiddenItemIds] = useState<string[]>([]);
   const [orderLoaded, setOrderLoaded] = useState(false);
   const [pinSaving, setPinSaving] = useState(false);
   const itemOrderRef = useRef<string[]>([...DEFAULT_ITEM_ORDER]);
+  const hiddenItemIdsRef = useRef<string[]>([]);
   const saveOrderTimerRef = useRef<number | null>(null);
 
   const storageKey = user?.id
     ? `${SIDEBAR_ORDER_STORAGE_KEY}:${user.id}`
     : `${SIDEBAR_ORDER_STORAGE_KEY}:guest`;
+  const hiddenStorageKey = user?.id
+    ? `${SIDEBAR_HIDDEN_STORAGE_KEY}:${user.id}`
+    : `${SIDEBAR_HIDDEN_STORAGE_KEY}:guest`;
 
-  const persistOrder = useCallback(async (order: string[]) => {
+  const persistSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
     if (!user?.id) return;
 
     const { error } = await supabase
       .from('profiles')
-      .update({ sidebar_order: order } as any)
+      .update({
+        sidebar_order: order,
+        sidebar_hidden_items: hiddenIds,
+      } as any)
       .eq('user_id', user.id);
 
     if (error) throw error;
@@ -83,30 +100,44 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateOrder = useCallback((order: string[], persist = true) => {
-    const nextOrder = normalizeItemOrder(order);
-    itemOrderRef.current = nextOrder;
-    setItemOrder(nextOrder);
-
+  const writeLocalSettings = useCallback((order: string[], hiddenIds: string[]) => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(nextOrder));
+      localStorage.setItem(storageKey, JSON.stringify(order));
+      localStorage.setItem(hiddenStorageKey, JSON.stringify(hiddenIds));
     } catch (error) {
-      console.warn('Kon de Grutto-menuvolgorde niet lokaal bewaren:', error);
+      console.warn('Kon de Grutto-menu-instellingen niet lokaal bewaren:', error);
     }
+  }, [hiddenStorageKey, storageKey]);
 
-    if (!persist || !user?.id) return;
-
+  const schedulePersist = useCallback(() => {
+    if (!user?.id) return;
     clearPendingSave();
     saveOrderTimerRef.current = window.setTimeout(() => {
-      void persistOrder(itemOrderRef.current)
+      void persistSettings(itemOrderRef.current, hiddenItemIdsRef.current)
         .catch((error) => {
-          console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
+          console.warn('Kon de Grutto-menu-instellingen niet opslaan; de lokale instellingen blijven bewaard:', error);
         })
         .finally(() => {
           saveOrderTimerRef.current = null;
         });
     }, 450);
-  }, [clearPendingSave, persistOrder, storageKey, user?.id]);
+  }, [clearPendingSave, persistSettings, user?.id]);
+
+  const updateOrder = useCallback((order: string[], persist = true) => {
+    const nextOrder = normalizeItemOrder(order);
+    itemOrderRef.current = nextOrder;
+    setItemOrder(nextOrder);
+    writeLocalSettings(nextOrder, hiddenItemIdsRef.current);
+    if (persist) schedulePersist();
+  }, [schedulePersist, writeLocalSettings]);
+
+  const updateHiddenItems = useCallback((hiddenIds: string[], persist = true) => {
+    const nextHidden = normalizeHiddenItems(hiddenIds);
+    hiddenItemIdsRef.current = nextHidden;
+    setHiddenItemIds(nextHidden);
+    writeLocalSettings(itemOrderRef.current, nextHidden);
+    if (persist) schedulePersist();
+  }, [schedulePersist, writeLocalSettings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +150,8 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
 
     setOrderLoaded(false);
     const loadOrder = async () => {
-      let savedOrder: unknown = readLocalItemOrder(storageKey);
+      let savedOrder: unknown = readLocalValue(storageKey);
+      let savedHidden: unknown = readLocalValue(hiddenStorageKey);
 
       if (user?.id) {
         try {
@@ -130,17 +162,21 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
             .maybeSingle();
 
           if (error) throw error;
-          const cloudOrder = (data as { sidebar_order?: unknown } | null)?.sidebar_order;
-          if (Array.isArray(cloudOrder)) savedOrder = cloudOrder;
+          const profile = data as { sidebar_order?: unknown; sidebar_hidden_items?: unknown } | null;
+          if (Array.isArray(profile?.sidebar_order)) savedOrder = profile.sidebar_order;
+          if (Array.isArray(profile?.sidebar_hidden_items)) savedHidden = profile.sidebar_hidden_items;
         } catch (error) {
-          console.warn('Kon de Grutto-menuvolgorde niet uit het profiel laden; lokale volgorde wordt gebruikt:', error);
+          console.warn('Kon de Grutto-menu-instellingen niet uit het profiel laden; lokale instellingen worden gebruikt:', error);
         }
       }
 
       if (cancelled) return;
       const nextOrder = normalizeItemOrder(savedOrder);
+      const nextHidden = normalizeHiddenItems(savedHidden);
       itemOrderRef.current = nextOrder;
+      hiddenItemIdsRef.current = nextHidden;
       setItemOrder(nextOrder);
+      setHiddenItemIds(nextHidden);
       setOrderLoaded(true);
     };
 
@@ -148,19 +184,26 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, clearPendingSave, storageKey, user?.id]);
+  }, [authLoading, clearPendingSave, hiddenStorageKey, storageKey, user?.id]);
 
   useEffect(() => clearPendingSave, [clearPendingSave]);
 
   const persistCurrentOrder = useCallback(async () => {
     clearPendingSave();
-    try {
-      await persistOrder(itemOrderRef.current);
-    } catch (error) {
-      console.warn('Kon de Grutto-menuvolgorde niet opslaan; de lokale volgorde blijft bewaard:', error);
-      throw error;
-    }
-  }, [clearPendingSave, persistOrder]);
+    await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
+  }, [clearPendingSave, persistSettings]);
+
+  const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
+    const nextOrder = normalizeItemOrder(order);
+    const nextHidden = normalizeHiddenItems(hiddenIds);
+    clearPendingSave();
+    itemOrderRef.current = nextOrder;
+    hiddenItemIdsRef.current = nextHidden;
+    setItemOrder(nextOrder);
+    setHiddenItemIds(nextHidden);
+    writeLocalSettings(nextOrder, nextHidden);
+    await persistSettings(nextOrder, nextHidden);
+  }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
   const setExamentrainerPinned = useCallback(async (pinned: boolean) => {
     if (pinSaving) return;
@@ -178,24 +221,27 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     updateOrder(nextOrder, false);
     setPinSaving(true);
     try {
-      await persistOrder(normalizeItemOrder(nextOrder));
+      await persistSettings(normalizeItemOrder(nextOrder), hiddenItemIdsRef.current);
     } catch (error) {
       updateOrder(previousOrder, false);
       throw error;
     } finally {
       setPinSaving(false);
     }
-  }, [pinSaving, persistOrder, updateOrder]);
+  }, [pinSaving, persistSettings, updateOrder]);
 
   const value = useMemo<SidebarOrderContextValue>(() => ({
     itemOrder,
+    hiddenItemIds,
     orderLoaded,
     isExamentrainerPinned: itemOrder.includes(EXAMENTRAINER_ITEM_ID),
     pinSaving,
     updateOrder,
+    updateHiddenItems,
     persistCurrentOrder,
+    saveSidebarSettings,
     setExamentrainerPinned,
-  }), [itemOrder, orderLoaded, pinSaving, updateOrder, persistCurrentOrder, setExamentrainerPinned]);
+  }), [itemOrder, hiddenItemIds, orderLoaded, pinSaving, updateOrder, updateHiddenItems, persistCurrentOrder, saveSidebarSettings, setExamentrainerPinned]);
 
   return <SidebarOrderContext.Provider value={value}>{children}</SidebarOrderContext.Provider>;
 }
