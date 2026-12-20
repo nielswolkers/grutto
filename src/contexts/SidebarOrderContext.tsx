@@ -90,7 +90,7 @@ function formatSyncError(error: unknown): string {
     }
   }
 
-  return formatSyncError(error);
+  return String(error);
 }
 
 function readLocalValue(storageKey: string): unknown {
