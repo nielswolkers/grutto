@@ -186,10 +186,19 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
     visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
   }
 
-  const [{ data: cards }, editResult, participantResult] = await Promise.all([
+  const [{ data: cards }, editResult, participantResult, directShareResult] = await Promise.all([
     supabase.from("study_cards").select("*").eq("set_id", id),
     supabase.rpc("can_edit_study_set", { p_set_id: id }),
     supabase.rpc("get_study_set_live_participants", { p_set_ids: [id] }),
+    currentUserId
+      ? supabase
+          .from("study_set_shares")
+          .select("can_edit")
+          .eq("set_id", id)
+          .eq("shared_with_user_id", currentUserId)
+          .eq("share_mode", "live")
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   const liveParticipants = (participantResult.data || []).map((participant) => ({
@@ -203,7 +212,9 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
 
   return {
     ...rowToSet(visibleSet, cards || [], currentUserId),
-    canEdit: currentUserId ? !!editResult.data : true,
+    canEdit: currentUserId
+      ? (set.owner_id === currentUserId || !!editResult.data || directShareResult.data?.can_edit === true)
+      : true,
     liveParticipants,
   };
 }
