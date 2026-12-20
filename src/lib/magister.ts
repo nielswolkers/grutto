@@ -11,6 +11,41 @@ export type CourseAverage = { course: string; average: string };
 export type Attendance = { total_lessons: number; absent: number; sick: number; unauthorized: number; late: number; excused: number; present: number; percentage: number };
 export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; attendance: Attendance };
 export type YearInfo = { id: number; class_label: string; period: string; begin: string };
+export type MagisterExamLevel = "HAVO" | "VWO";
+
+/** Infer the exam track only from explicit class/education labels returned by Magister. */
+export function inferExamLevelFromMagisterLabel(value?: string | null): MagisterExamLevel | null {
+  const label = (value ?? "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  const isVwo = /\\b(?:vwo|atheneum|gymnasium)\\b/.test(label)
+    || /\\b[4-6]\\s*v(?:wo)?\\b/.test(label)
+    || /\\bv\\s*[4-6]\\b/.test(label);
+  const isHavo = /\\bhavo\\b/.test(label)
+    || /\\b[4-5]\\s*h(?:avo)?\\b/.test(label)
+    || /\\bh\\s*[4-5]\\b/.test(label);
+
+  // Mixed or incomplete labels are deliberately left unresolved.
+  if (isVwo === isHavo) return null;
+  return isVwo ? "VWO" : "HAVO";
+}
+
+/**
+ * Prefer the school year active today. Fall back to the imported years only
+ * when no active range is available, and never guess when labels conflict.
+ */
+export function inferExamLevelFromMagisterYears<T extends {
+  label?: string | null;
+  begin?: string | null;
+  end?: string | null;
+  begin_date?: string | null;
+  end_date?: string | null;
+}>(years: T[], today = localDateKey()): MagisterExamLevel | null {
+  const currentYears = getCurrentSchoolYears(years, today);
+  const candidates = currentYears.length > 0 ? currentYears : years;
+  const levels = [...new Set(candidates
+    .map((year) => inferExamLevelFromMagisterLabel(year.label))
+    .filter((level): level is MagisterExamLevel => level !== null))];
+  return levels.length === 1 ? levels[0] : null;
+}
 
 function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
   const unique = new Map<string, string>();
@@ -301,6 +336,27 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
   if (currentSchoolYears.length > 0) {
     await ensureMagisterSubjects(user.id, importedCourses);
   }
+
+  // The active Magister class determines which exam syllabus the student sees.
+  // Existing exam preferences are retained; only the level is synchronized.
+  const importedLevel = inferExamLevelFromMagisterYears(yearsWithGradeChanges);
+  if (importedLevel) {
+    const { data: existingExamProfile, error: profileReadError } = await supabase
+      .from("exam_profiles")
+      .select("exam_year, selected_subjects")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (profileReadError) throw profileReadError;
+
+    const { error: profileWriteError } = await supabase.from("exam_profiles").upsert({
+      user_id: user.id,
+      level: importedLevel,
+      exam_year: existingExamProfile?.exam_year ?? 2027,
+      selected_subjects: existingExamProfile?.selected_subjects ?? [],
+    }, { onConflict: "user_id" });
+    if (profileWriteError) throw profileWriteError;
+  }
+
   window.dispatchEvent(new Event("subjects-updated"));
   window.dispatchEvent(new Event("magister-updated"));
 }
