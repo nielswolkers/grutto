@@ -73,7 +73,9 @@ export async function ensureStudyGroupPostNotifications({
       type: "group_post",
       message: taggedMessage,
     })));
-    if (fallbackError) throw fallbackError;
+    // A unique-index conflict means the database trigger already inserted
+    // this same recipient/post pair between the initial lookup and fallback.
+    if (fallbackError && fallbackError.code !== "23505") throw fallbackError;
   } catch (error) {
     // A notification failure must never roll back or make a successful post fail.
     console.error("Could not ensure study-group post notifications:", error);
