@@ -28,7 +28,9 @@ import {
   Edit,
   Pin,
   PinOff,
-  Repeat2
+  Repeat2,
+  BookOpen,
+  ChevronRight
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -66,6 +68,8 @@ interface GroupPost {
   video_url: string | null;
   file_url: string | null;
   file_name: string | null;
+  study_set_id: string | null;
+  study_set?: { id: string; title: string; emoji: string | null; card_count: number };
   is_pinned: boolean;
   created_at: string;
   profile?: {
@@ -313,6 +317,22 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
           countMap.set(c.message_id, (countMap.get(c.message_id) || 0) + 1);
         });
 
+        const studySetIds = [...new Set(data.map((post) => post.study_set_id).filter((id): id is string => !!id))];
+        let sharedSetMap = new Map<string, { id: string; title: string; emoji: string | null; card_count: number }>();
+        if (studySetIds.length > 0) {
+          const [{ data: sharedSets }, { data: sharedCards }] = await Promise.all([
+            supabase.from("study_sets").select("id, title, emoji").in("id", studySetIds),
+            supabase.from("study_cards").select("set_id").in("set_id", studySetIds),
+          ]);
+          sharedSetMap = new Map((sharedSets || []).map((set) => [
+            set.id,
+            {
+              ...set,
+              card_count: (sharedCards || []).filter((card) => card.set_id === set.id).length,
+            },
+          ]));
+        }
+
         const enriched = data.map(post => ({
           id: post.id,
           group_id: post.group_id,
@@ -322,6 +342,8 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
           video_url: (post as any).video_url || null,
           file_url: (post as any).file_url || null,
           file_name: (post as any).file_name || null,
+          study_set_id: post.study_set_id || null,
+          study_set: post.study_set_id ? sharedSetMap.get(post.study_set_id) : undefined,
           is_pinned: (post as any).is_pinned || false,
           created_at: post.created_at,
           profile: profiles?.find(p => p.user_id === post.sender_id),
@@ -771,6 +793,29 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         <p className="text-foreground whitespace-pre-wrap mb-3">
           <LinkifiedText text={post.content} />
         </p>
+      )}
+
+      {/* Shared Live study set */}
+      {post.study_set && (
+        <button
+          type="button"
+          onClick={() => navigate("/studieset/" + post.study_set!.id)}
+          className="mb-3 flex w-full items-center gap-3 rounded-xl border bg-secondary/40 p-4 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={"Open Live-studieset " + post.study_set.title}
+        >
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <BookOpen className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">
+              {post.study_set.emoji || "📚"} {post.study_set.title}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Live-flashcards · {post.study_set.card_count} kaarten · Openen in Grutto
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </button>
       )}
 
       {/* Image */}
