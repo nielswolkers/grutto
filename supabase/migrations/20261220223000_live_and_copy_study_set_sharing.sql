@@ -5,6 +5,18 @@ ALTER TABLE public.study_set_shares
   ADD COLUMN IF NOT EXISTS share_mode text NOT NULL DEFAULT 'live',
   ADD COLUMN IF NOT EXISTS snapshot jsonb;
 
+-- Older rows predate the Live/Copy mode. A row without a snapshot is Live.
+-- Also repair databases where share_mode was added earlier with DEFAULT 'copy'.
+ALTER TABLE public.study_set_shares
+  ALTER COLUMN share_mode SET DEFAULT 'live';
+
+UPDATE public.study_set_shares
+SET share_mode = CASE WHEN snapshot IS NULL THEN 'live' ELSE 'copy' END
+WHERE share_mode IS DISTINCT FROM CASE WHEN snapshot IS NULL THEN 'live' ELSE 'copy' END;
+
+ALTER TABLE public.study_set_shares
+  ALTER COLUMN share_mode SET NOT NULL;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
