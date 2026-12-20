@@ -27,9 +27,19 @@ GRANT UPDATE ON public.study_set_shares TO authenticated;
 DROP POLICY IF EXISTS "study_set_shares_update_sender" ON public.study_set_shares;
 CREATE POLICY "study_set_shares_update_sender"
   ON public.study_set_shares FOR UPDATE TO authenticated
-  USING (auth.uid() = shared_by_user_id)
+  USING (
+    auth.uid() = shared_by_user_id
+    AND EXISTS (
+      SELECT 1 FROM public.study_sets s
+      WHERE s.id = set_id AND s.owner_id = auth.uid()
+    )
+  )
   WITH CHECK (
     auth.uid() = shared_by_user_id
+    AND EXISTS (
+      SELECT 1 FROM public.study_sets s
+      WHERE s.id = set_id AND s.owner_id = auth.uid()
+    )
     AND EXISTS (
       SELECT 1 FROM public.follows f1
       WHERE f1.follower_id = shared_by_user_id
@@ -95,8 +105,19 @@ AS $$
           SELECT 1
           FROM public.study_set_shares mine
           WHERE mine.set_id = s.id
+            AND mine.shared_by_user_id = s.owner_id
             AND mine.shared_with_user_id = auth.uid()
             AND mine.share_mode = 'live'
+            AND EXISTS (
+              SELECT 1 FROM public.follows f1
+              WHERE f1.follower_id = s.owner_id
+                AND f1.following_id = auth.uid()
+            )
+            AND EXISTS (
+              SELECT 1 FROM public.follows f2
+              WHERE f2.follower_id = auth.uid()
+                AND f2.following_id = s.owner_id
+            )
         )
       )
   )
