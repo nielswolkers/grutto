@@ -40,6 +40,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   const [showShare, setShowShare] = useState(false);
   const [savingToLib, setSavingToLib] = useState(false);
   const [inLibrary, setInLibrary] = useState(false);
+  const [recipientSubjectId, setRecipientSubjectId] = useState("");
 
   const [resultScore, setResultScore] = useState(0);
   const [resultTotal, setResultTotal] = useState(0);
@@ -61,6 +62,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
     const s = await getStudySet(setId, user?.id);
     setSet(s);
     setCards(s?.cards || []);
+    setRecipientSubjectId(s?.subjectId || "");
     setLoading(false);
     // Check library membership
     if (s && user) {
@@ -75,7 +77,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   }
 
   async function autoAddToLibrary() {
-    if (!set || set.isOwner || inLibrary) return;
+    if (!set || set.isOwner || inLibrary || !set.subjectId) return;
     try { await addToLibrary(setId, set.subjectId); setInLibrary(true); } catch {}
   }
 
@@ -97,11 +99,20 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
 
   async function handleSaveToLibrary() {
     if (!set) return;
+    if (!recipientSubjectId) {
+      toast.error("Kies eerst een vak voor deze studieset.");
+      return;
+    }
+
+    const wasInLibrary = inLibrary;
     setSavingToLib(true);
     try {
-      await addToLibrary(set.id, set.subjectId);
+      // For a received set this updates only the current user's library row;
+      // the original owner's study_sets.subject_id is never changed.
+      await addToLibrary(set.id, recipientSubjectId);
+      setSet((current) => current ? { ...current, subjectId: recipientSubjectId } : current);
       setInLibrary(true);
-      toast.success("Toegevoegd aan jouw studiesets");
+      toast.success(wasInLibrary ? "Vak bijgewerkt" : "Toegevoegd aan jouw studiesets");
     } catch (e: any) {
       toast.error(e?.message || "Bewaren mislukt");
     } finally { setSavingToLib(false); }
@@ -111,13 +122,17 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
     if (!set) return;
     const validCards = editCards.filter(c => c.term.trim() && c.definition.trim());
     if (!editTitle.trim() || validCards.length < 2) return;
+    if (!editSubjectId) {
+      toast.error("Kies een vak voor deze studieset.");
+      return;
+    }
     setSaving(true);
     try {
       await updateStudySet(set.id, {
         title: editTitle.trim(),
         description: editDescription.trim(),
         emoji: editEmoji,
-        subjectId: editSubjectId || set.subjectId,
+        subjectId: editSubjectId,
         cards: validCards.map(({ term, definition }) => ({ term, definition })),
       });
       toast.success("Opgeslagen");
@@ -137,12 +152,20 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   );
 
   function startMode(mode: "quiz" | "learn" | "match") {
+    if (!set.isOwner && (!inLibrary || !set.subjectId)) {
+      toast.error("Kies eerst een vak en bewaar de gedeelde set in jouw studiesets.");
+      return;
+    }
     autoAddToLibrary();
     touchLastStudied(setId);
     setCardIndex(0);
     setViewMode(mode);
   }
   function startFlashcards() {
+    if (!set.isOwner && (!inLibrary || !set.subjectId)) {
+      toast.error("Kies eerst een vak en bewaar de gedeelde set in jouw studiesets.");
+      return;
+    }
     // No auto-add per spec
     setCardIndex(0);
     setViewMode("flashcards");
@@ -183,17 +206,48 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
 
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
               <h1 className="text-4xl font-bold">{set.title}</h1>
               <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
             </div>
             {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
+            {set.subjectId && subjects.some((subject) => subject.id === set.subjectId) && (
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <span>{subjects.find((subject) => subject.id === set.subjectId)?.emoji}</span>
+                <span>{subjects.find((subject) => subject.id === set.subjectId)?.name}</span>
+              </span>
+            )}
           </div>
-          {!set.isOwner && !inLibrary && (
-            <Button variant="default" size="sm" className="shrink-0 rounded-full gap-2" onClick={handleSaveToLibrary} disabled={savingToLib}>
-              <Bookmark className="w-4 h-4" /> Bewaar
-            </Button>
+          {!set.isOwner && (
+            <div className="w-full max-w-[260px] shrink-0 space-y-2">
+              <label className="block text-xs font-semibold uppercase text-muted-foreground">Vak in jouw bibliotheek</label>
+              <Select value={recipientSubjectId} onValueChange={setRecipientSubjectId}>
+                <SelectTrigger className="rounded-xl border-2">
+                  <SelectValue placeholder="Kies een vak" />
+                </SelectTrigger>
+                <SelectContent>
+                  {subjects.map((subject) => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      <span className="mr-2">{subject.emoji}</span>{subject.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="default"
+                size="sm"
+                className="w-full rounded-full gap-2"
+                onClick={handleSaveToLibrary}
+                disabled={savingToLib || !recipientSubjectId || (inLibrary && recipientSubjectId === set.subjectId)}
+              >
+                <Bookmark className="w-4 h-4" />
+                {savingToLib ? "Opslaan..." : inLibrary ? "Vak opslaan" : "Bewaar in studiesets"}
+              </Button>
+              {subjects.length === 0 && (
+                <p className="text-xs text-muted-foreground">Maak eerst een vak aan voordat je deze gedeelde set bewaart.</p>
+              )}
+            </div>
           )}
         </div>
 
