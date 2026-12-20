@@ -26,7 +26,9 @@ export async function ensureStudyGroupPostNotifications({
 
     if (groupResult.error) throw groupResult.error;
     if (membersResult.error) throw membersResult.error;
-    if (adminsResult.error) throw adminsResult.error;
+    if (adminsResult.error) {
+      console.warn("Could not load study-group admins for notifications:", adminsResult.error);
+    }
 
     const recipients = new Set<string>();
     if (groupResult.data?.owner_id) recipients.add(groupResult.data.owner_id);
