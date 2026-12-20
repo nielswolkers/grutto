@@ -24,13 +24,12 @@ import StudySetGroupShareDialog from "./StudySetGroupShareDialog";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
-interface SubjectOption { id: string; name: string; emoji: string; }
-interface Props { setId: string; onBack: () => void; subjects?: SubjectOption[]; }
+interface Props { setId: string; onBack: () => void; }
 
 const EMOJIS = ["📚", "🧬", "🌍", "🇪🇸", "🔢", "⚛️", "🎨", "💡", "🏛️", "🌱", "🎵", "💻"];
 const genId = () => Math.random().toString(36).slice(2, 9);
 
-export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) {
+export default function StudySetDetail({ setId, onBack }: Props) {
   const { user } = useAuth();
   const [set, setSet] = useState<StudySet | null>(null);
   const [loading, setLoading] = useState(true);
@@ -229,12 +228,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
               <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
             </div>
             {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
-            {set.subjectId && subjects.some((subject) => subject.id === set.subjectId) && (
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                <span>{subjects.find((subject) => subject.id === set.subjectId)?.emoji}</span>
-                <span>{subjects.find((subject) => subject.id === set.subjectId)?.name}</span>
-              </span>
-            )}
+
           </div>
           <StudySetLiveParticipants
             participants={set.liveParticipants || []}
