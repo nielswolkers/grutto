@@ -107,6 +107,9 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
     if (!user) return;
     void reloadStudySets();
 
+    const refreshSharedSets = () => { void reloadStudySets(); };
+    window.addEventListener("study-set-shares-updated", refreshSharedSets);
+
     const channel = supabase
       .channel(`study-set-library-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "study_sets" }, () => {
@@ -120,7 +123,10 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       })
       .subscribe();
 
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      window.removeEventListener("study-set-shares-updated", refreshSharedSets);
+      void supabase.removeChannel(channel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
