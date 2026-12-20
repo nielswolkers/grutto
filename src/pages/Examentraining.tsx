@@ -16,6 +16,7 @@ import {
   examDomainSeeds, EXAM_DOMAINS_SOURCES, EXAM_SUBJECT_OPTIONS, BIOLOGY_THEME_SEEDS,
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
+import { inferExamLevelFromMagisterYears } from "@/lib/magister";
 
 type ExamPaper = {
   id: string;
@@ -129,21 +130,41 @@ export default function Examentraining() {
     if (!user) return;
     let cancelled = false;
     const load = async () => {
-      const [profileResult, subjectResult, progressResult, sessionResult, domainResult] = await Promise.all([
+      const [profileResult, subjectResult, progressResult, sessionResult, domainResult, magisterYearsResult] = await Promise.all([
         db.from("exam_profiles").select("*").eq("user_id", user.id).maybeSingle(),
         db.from("subjects").select("name,sort_order").eq("user_id", user.id).order("sort_order"),
         db.from("exam_progress").select("*").eq("user_id", user.id),
         db.from("exam_sessions").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12),
         db.from("exam_domains").select("*").eq("syllabus_year", 2027),
+        db.from("magister_years").select("label,begin_date,end_date").eq("user_id", user.id),
       ]);
       if (cancelled) return;
       const profile = profileResult.data;
-      if (profile?.level === "HAVO" || profile?.level === "VWO") setLevel(profile.level);
+      const savedLevel = profile?.level === "HAVO" || profile?.level === "VWO" ? profile.level as ExamLevel : "";
+      const importedLevel = inferExamLevelFromMagisterYears(magisterYearsResult.data || []);
+      const initialLevel = savedLevel || importedLevel || "";
+      if (initialLevel) setLevel(initialLevel);
+
       const names = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
       const matching = names.filter((name: string) => EXAM_SUBJECT_OPTIONS.includes(name));
-      setSchoolSubjects([...new Set(matching)]);
-      const firstSubject = matching[0] || "Biologie";
-      setSubject(profile?.selected_subjects?.[0] || firstSubject);
+      const availableSubjects = [...new Set(matching)];
+      setSchoolSubjects(availableSubjects);
+      const firstSubject = availableSubjects[0] || "Biologie";
+      const initialSubject = profile?.selected_subjects?.[0] || firstSubject;
+      setSubject(initialSubject);
+
+      // Older Magister imports may predate automatic level detection. Recover
+      // the level from their saved class labels the first time Examentraining opens.
+      if (!savedLevel && importedLevel) {
+        const { error } = await db.from("exam_profiles").upsert({
+          user_id: user.id,
+          level: importedLevel,
+          exam_year: profile?.exam_year ?? 2027,
+          selected_subjects: profile?.selected_subjects ?? [],
+        }, { onConflict: "user_id" });
+        if (error) console.warn("Kon het uit Magister afgeleide examenniveau niet opslaan:", error);
+      }
+
       setProgressRows(progressResult.data || []);
       setDomainRows(domainResult.data || []);
       setSessions((sessionResult.data || []) as SessionRow[]);
@@ -413,6 +434,46 @@ export default function Examentraining() {
       toast.success("Oefensessie afgerond. Je voortgang is bijgewerkt.");
     }
   };
+
+  if (!profileReady) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-sm text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" /> Je examengegevens worden geladen…
+      </div>
+    );
+  }
+
+  if (!level) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center">
+        <Card className="w-full overflow-hidden rounded-2xl">
+          <CardContent className="p-7 text-center md:p-9">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <h1 className="text-2xl font-semibold">Doe je HAVO of VWO?</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Grutto gebruikt je niveau om de juiste examens en examenstof te laden. In je Magister-import is nog geen eenduidig niveau gevonden.
+            </p>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <Button className="h-12 rounded-xl" onClick={() => {
+                setLevel("HAVO");
+                const nextSubject = schoolSubjects[0] || "Biologie";
+                setSubject(nextSubject);
+                void saveProfile("HAVO", nextSubject);
+              }}>HAVO</Button>
+              <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
+                setLevel("VWO");
+                const nextSubject = schoolSubjects[0] || "Biologie";
+                setSubject(nextSubject);
+                void saveProfile("VWO", nextSubject);
+              }}>VWO</Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (activeSession) {
     return <ExamSessionRunner
