@@ -9,6 +9,8 @@ import { formatRelativeDate } from "@/lib/dateUtils";
 import { useAuth } from "@/hooks/useAuth";
 import { format, parseISO } from "date-fns";
 import { nl } from "date-fns/locale";
+import GradeSharePreview from "@/components/GradeSharePreview";
+import { parseGradeShareMessage, stripGradeShareMetadata } from "@/lib/gradeShare";
 
 interface Notification {
   id: string;
@@ -949,7 +951,8 @@ const Meldingen = () => {
               notification.profiles?.display_name?.trim() ||
               notification.profiles?.username ||
               'Onbekende afzender';
-            const shareMessage = notification.message?.trim();
+            const shareMessage = stripGradeShareMetadata(notification.message?.trim());
+            const sharedGrade = notification.type === "grade_share" ? parseGradeShareMessage(notification.message) : null;
             const canOpenFile = notification.file_id && notification.files && !notification.files.deleted_at;
             const studySetDestination = notification.type === 'studyset_share'
               ? notificationDestination(notification)
@@ -1004,6 +1007,8 @@ const Meldingen = () => {
                     Wis
                   </Button>
                 </div>
+
+                {sharedGrade && <GradeSharePreview grade={sharedGrade} tone="notification" className="mb-3" />}
 
                 {notification.groupPost && groupPostDestination && (
                   <button
