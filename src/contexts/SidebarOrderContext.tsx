@@ -30,11 +30,12 @@ export const DEFAULT_ITEM_ORDER = SIDEBAR_ITEM_IDS.filter((id) => id !== EXAMENT
 const VALID_ITEM_IDS = new Set<string>(SIDEBAR_ITEM_IDS);
 
 function normalizeItemOrder(value: unknown): string[] {
+  // Missing storage means first-time defaults; an explicitly saved array is
+  // the exact set of pinned apps, so intentionally absent items stay unpinned.
   const saved = Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id))
-    : [];
-  const uniqueSaved = [...new Set(saved)];
-  return [...uniqueSaved, ...DEFAULT_ITEM_ORDER.filter((id) => !uniqueSaved.includes(id))];
+    : [...DEFAULT_ITEM_ORDER];
+  return [...new Set(saved)];
 }
 
 function normalizeHiddenItems(value: unknown): string[] {
@@ -56,11 +57,10 @@ function splitStoredSidebarOrder(value: unknown): { order: unknown; hidden: stri
 }
 
 function encodeStoredSidebarOrder(order: string[], hiddenIds: string[]): string[] {
-  return [
-    ...normalizeItemOrder(order),
-    HIDDEN_ITEMS_MARKER,
-    ...normalizeHiddenItems(hiddenIds).map((id) => HIDDEN_ITEM_PREFIX + id),
-  ];
+  // Store only pinned apps. The decoder still understands the legacy hidden
+  // marker so existing accounts migrate cleanly on their next load/save.
+  const unpinned = new Set(normalizeHiddenItems(hiddenIds));
+  return normalizeItemOrder(order).filter((id) => !unpinned.has(id));
 }
 
 function formatSyncError(error: unknown): string {
@@ -150,8 +150,8 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
         ...existingMetadata,
         [AUTH_SIDEBAR_SETTINGS_KEY]: {
           version: 1,
-          order: normalizeItemOrder(order),
-          hidden: normalizeHiddenItems(hiddenIds),
+          order: encodeStoredSidebarOrder(order, hiddenIds),
+          hidden: [],
         },
       },
     });
@@ -204,10 +204,14 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   }, [schedulePersist, writeLocalSettings]);
 
   const updateHiddenItems = useCallback((hiddenIds: string[], persist = true) => {
-    const nextHidden = normalizeHiddenItems(hiddenIds);
-    hiddenItemIdsRef.current = nextHidden;
-    setHiddenItemIds(nextHidden);
-    writeLocalSettings(itemOrderRef.current, nextHidden);
+    // Backward-compatible API: legacy "hidden" now means unpinned.
+    const unpinned = new Set(normalizeHiddenItems(hiddenIds));
+    const nextOrder = normalizeItemOrder(itemOrderRef.current).filter((id) => !unpinned.has(id));
+    itemOrderRef.current = nextOrder;
+    hiddenItemIdsRef.current = [];
+    setItemOrder(nextOrder);
+    setHiddenItemIds([]);
+    writeLocalSettings(nextOrder, []);
     if (persist) schedulePersist();
   }, [schedulePersist, writeLocalSettings]);
 
@@ -224,14 +228,14 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     const loadOrder = async () => {
       let savedOrder: unknown = readLocalValue(storageKey);
       let savedHidden: unknown = readLocalValue(hiddenStorageKey);
-      let localHasEncodedSettings = false;
+      let hasLocalOrder = Array.isArray(savedOrder);
       let localCloudSynced = false;
       try {
         const decodedLocal = splitStoredSidebarOrder(savedOrder);
-        if (decodedLocal.hasHiddenState) {
+        if (Array.isArray(savedOrder)) {
           savedOrder = decodedLocal.order;
-          savedHidden = decodedLocal.hidden;
-          localHasEncodedSettings = true;
+          if (decodedLocal.hasHiddenState) savedHidden = decodedLocal.hidden;
+          hasLocalOrder = true;
         }
         const localMeta = JSON.parse(localStorage.getItem(localMetaKey) || 'null');
         localCloudSynced = localMeta?.cloudSynced === true;
@@ -246,7 +250,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
         if (remote.version === 1 && Array.isArray(remote.order) && Array.isArray(remote.hidden)) {
           hasAccountSettings = true;
           // Pending local edits win; otherwise use the account copy across devices.
-          if (!localHasEncodedSettings || localCloudSynced) {
+          if (!hasLocalOrder || localCloudSynced) {
             savedOrder = remote.order;
             savedHidden = remote.hidden;
           }
@@ -254,27 +258,20 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       }
 
       if (cancelled) return;
-      const nextOrder = normalizeItemOrder(savedOrder);
-      const nextHidden = normalizeHiddenItems(savedHidden);
+      const legacyHiddenIds = new Set(normalizeHiddenItems(savedHidden));
+      const nextOrder = normalizeItemOrder(savedOrder).filter((id) => !legacyHiddenIds.has(id));
       itemOrderRef.current = nextOrder;
-      hiddenItemIdsRef.current = nextHidden;
+      hiddenItemIdsRef.current = [];
       setItemOrder(nextOrder);
-      setHiddenItemIds(nextHidden);
+      setHiddenItemIds([]);
       setOrderLoaded(true);
 
       // Migrate settings saved by older Grutto builds from local storage to
       // account metadata once, without requiring the removed profiles column.
-      if (user?.id && localHasEncodedSettings && !localCloudSynced) {
+      if (user?.id && hasLocalOrder && (!localCloudSynced || !hasAccountSettings || legacyHiddenIds.size > 0)) {
         try {
-          await persistSettings(nextOrder, nextHidden);
-          if (!cancelled) writeLocalSettings(nextOrder, nextHidden, true);
-        } catch (error) {
-          console.warn('Lokale menu-instellingen blijven bewaard; migratie naar accountmetadata is mislukt:', error);
-        }
-      } else if (user?.id && localHasEncodedSettings && !hasAccountSettings) {
-        try {
-          await persistSettings(nextOrder, nextHidden);
-          if (!cancelled) writeLocalSettings(nextOrder, nextHidden, true);
+          await persistSettings(nextOrder, []);
+          if (!cancelled) writeLocalSettings(nextOrder, [], true);
         } catch (error) {
           console.warn('Lokale menu-instellingen blijven bewaard; migratie naar accountmetadata is mislukt:', error);
         }
@@ -301,8 +298,9 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
   const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]): Promise<{ cloudSynced: boolean; syncError?: string }> => {
-    const nextOrder = normalizeItemOrder(order);
-    const nextHidden = normalizeHiddenItems(hiddenIds);
+    const unpinned = new Set(normalizeHiddenItems(hiddenIds));
+    const nextOrder = normalizeItemOrder(order).filter((id) => !unpinned.has(id));
+    const nextHidden: string[] = [];
     clearPendingSave();
     itemOrderRef.current = nextOrder;
     hiddenItemIdsRef.current = nextHidden;
