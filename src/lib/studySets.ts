@@ -56,7 +56,13 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
     .filter((l: any) => l.study_sets)
     .map((l: any) => {
       const setCards = (cards || []).filter((c: any) => c.set_id === l.set_id);
-      const s = rowToSet({ ...l.study_sets, subject_id: l.subject_id || l.study_sets.subject_id }, setCards, userId);
+      const isOwner = l.study_sets.owner_id === userId;
+      // A shared set uses the recipient's personal subject assignment.
+      // Never fall back to the owner's subject ID for another user's library.
+      const subjectId = isOwner
+        ? (l.subject_id || l.study_sets.subject_id || null)
+        : (l.subject_id ?? null);
+      const s = rowToSet({ ...l.study_sets, subject_id: subjectId }, setCards, userId);
       s.lastStudied = l.last_studied ? new Date(l.last_studied).getTime() : undefined;
       return s;
     });
@@ -65,8 +71,22 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
 export async function getStudySet(id: string, currentUserId?: string): Promise<StudySet | null> {
   const { data: set, error } = await supabase.from("study_sets").select("*").eq("id", id).maybeSingle();
   if (error || !set) return null;
+
+  let visibleSet = set;
+  if (currentUserId && set.owner_id !== currentUserId) {
+    // Recipients manage a shared set's subject in their own library.
+    // If it has not been saved yet, it intentionally has no local subject.
+    const { data: libraryEntry } = await supabase
+      .from("study_set_library")
+      .select("subject_id")
+      .eq("user_id", currentUserId)
+      .eq("set_id", id)
+      .maybeSingle();
+    visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
+  }
+
   const { data: cards } = await supabase.from("study_cards").select("*").eq("set_id", id);
-  return rowToSet(set, cards || [], currentUserId);
+  return rowToSet(visibleSet, cards || [], currentUserId);
 }
 
 export async function createStudySet(input: {
@@ -78,6 +98,7 @@ export async function createStudySet(input: {
 }): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
+  if (!input.subjectId?.trim()) throw new Error("Kies een vak voor deze studieset.");
   const { data: set, error } = await supabase
     .from("study_sets")
     .insert({
@@ -166,15 +187,18 @@ export async function removeFromLibrary(setId: string) {
   if (error) throw error;
 }
 
-export async function addToLibrary(setId: string, subjectId?: string | null) {
+export async function addToLibrary(setId: string, subjectId: string) {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
-  await supabase
+  if (!user) throw new Error("Je moet ingelogd zijn om een studieset op te slaan.");
+  if (!subjectId?.trim()) throw new Error("Kies een vak voordat je deze studieset opslaat.");
+
+  const { error } = await supabase
     .from("study_set_library")
     .upsert(
-      { user_id: user.id, set_id: setId, subject_id: subjectId ?? null },
-      { onConflict: "user_id,set_id", ignoreDuplicates: true },
+      { user_id: user.id, set_id: setId, subject_id: subjectId },
+      { onConflict: "user_id,set_id" },
     );
+  if (error) throw error;
 }
 
 export async function touchLastStudied(setId: string) {
