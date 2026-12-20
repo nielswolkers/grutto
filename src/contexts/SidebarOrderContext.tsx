@@ -62,6 +62,37 @@ function encodeStoredSidebarOrder(order: string[], hiddenIds: string[]): string[
   ];
 }
 
+function formatSyncError(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (typeof error === 'number' || typeof error === 'boolean') return String(error);
+
+  if (error && typeof error === 'object') {
+    const value = error as Record<string, unknown>;
+    const parts: string[] = [];
+    const message = value.message ?? value.error_description ?? value.msg;
+    const details = value.details ?? value.detail;
+    const hint = value.hint;
+    const code = value.code;
+    const status = value.status ?? value.statusCode;
+
+    if (typeof message === 'string' && message.trim()) parts.push(message.trim());
+    if (typeof code === 'string' && code.trim()) parts.push(`Code: ${code.trim()}`);
+    if (typeof status === 'number' || typeof status === 'string') parts.push(`Status: ${status}`);
+    if (typeof details === 'string' && details.trim()) parts.push(`Details: ${details.trim()}`);
+    if (typeof hint === 'string' && hint.trim()) parts.push(`Hint: ${hint.trim()}`);
+
+    if (parts.length > 0) return parts.join(' · ');
+
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return 'Onbekende fout bij account-synchronisatie.';
+    }
+  }
+
+  return formatSyncError(error);
+}
+
 function readLocalValue(storageKey: string): unknown {
   try {
     const saved = localStorage.getItem(storageKey);
@@ -118,7 +149,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       .select('user_id')
       .maybeSingle();
 
-    if (error) throw error;
+    if (error) throw new Error(formatSyncError(error));
     if (!data) {
       throw new Error('Je profiel is niet bijgewerkt. Controleer of de sidebar_order-kolom in Supabase bestaat en of je profiel toestemming heeft om te wijzigen.');
     }
