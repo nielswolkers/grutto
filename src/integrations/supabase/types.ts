@@ -1529,6 +1529,8 @@ export type Database = {
           shared_at: string
           shared_by_user_id: string
           shared_with_user_id: string
+          share_mode: string
+          snapshot: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -1537,6 +1539,8 @@ export type Database = {
           shared_at?: string
           shared_by_user_id: string
           shared_with_user_id: string
+          share_mode?: string
+          snapshot?: Json | null
         }
         Update: {
           id?: string
@@ -1544,6 +1548,8 @@ export type Database = {
           shared_at?: string
           shared_by_user_id?: string
           shared_with_user_id?: string
+          share_mode?: string
+          snapshot?: Json | null
         }
         Relationships: [
           {
@@ -1701,6 +1707,17 @@ export type Database = {
       respond_to_follow_request: {
         Args: { p_accept: boolean; p_request_id: string }
         Returns: undefined
+      }
+      get_study_set_live_participants: {
+        Args: { p_set_ids: string[] }
+        Returns: {
+          set_id: string
+          user_id: string
+          username: string
+          display_name: string | null
+          full_name: string
+          avatar_url: string | null
+        }[]
       }
     }
     Enums: {
