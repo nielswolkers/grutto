@@ -6,6 +6,12 @@ verify_jwt = true
 [functions.mcp]
 verify_jwt = false
 
+[functions.exam-catalog]
+verify_jwt = true
+
+[functions.exam-coach]
+verify_jwt = true
+
 [auth.email.template.recovery]
 subject = "Stel je nieuwe Grutto-wachtwoord in"
 content_path = "./supabase/templates/recovery.html"

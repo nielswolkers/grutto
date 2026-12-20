@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Loader2, Pin, PinOff } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowUpRight, Loader2, Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
 
 export default function Discover() {
+  const navigate = useNavigate();
   const {
     orderLoaded,
     isExamentrainerPinned,
@@ -40,7 +42,10 @@ export default function Discover() {
               <span className="text-5xl">🎓</span>
             </div>
             <h3 className="text-base font-semibold">Examentrainer</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Jouw examentrainer binnen Grutto.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Jouw persoonlijke voorbereiding met echte centrale examenopgaven.</p>
+            <Button type="button" className="mt-4 w-full rounded-full" onClick={() => navigate("/examentraining")}>
+              Open examentrainer <ArrowUpRight className="ml-2 h-4 w-4" />
+            </Button>
             <Button
               type="button"
               variant={isExamentrainerPinned ? "secondary" : "outline"}

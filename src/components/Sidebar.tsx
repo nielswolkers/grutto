@@ -37,8 +37,8 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
   { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen, plusOnly: true },
   { id: 'whiteboard', to: '/whiteboard', label: 'Whiteboard', Icon: Presentation, plusOnly: true },
-  { id: 'discover', to: '/ontdekken', label: 'Ontdekken', Icon: Compass, plusOnly: true },
-  { id: 'examentrainer', to: '/ontdekken', label: 'Examentrainer', Icon: ClipboardCheck, plusOnly: true, pinnedOnly: true },
+  { id: 'discover', to: '/ontdekken', label: 'Ontdekken', Icon: Compass },
+  { id: 'examentrainer', to: '/examentraining', label: 'Examentrainer', Icon: ClipboardCheck, pinnedOnly: true },
   { id: 'communities', to: '/communities', label: 'Communities', Icon: Users, plusOnly: true },
   { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles, plusOnly: true },
 ];

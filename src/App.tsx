@@ -13,6 +13,7 @@ import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Materialen from "./pages/Materialen";
 import Scholar from "./pages/Scholar";
+import Examentraining from "./pages/Examentraining";
 import StudySetView from "./pages/StudySetView";
 import FolderView from "./pages/FolderView";
 import FilePreview from "./pages/FilePreview";
@@ -96,7 +97,8 @@ function AppRoutes() {
         <Route path="/bestanden/preview/:fileId" element={<Navigate to="/bestanden" replace />} />
         <Route path="/notities" element={<PlusRoute><Notities /></PlusRoute>} />
         <Route path="/whiteboard" element={<PlusRoute><Whiteboard /></PlusRoute>} />
-        <Route path="/ontdekken" element={<PlusRoute><Discover /></PlusRoute>} />
+        <Route path="/ontdekken" element={<Discover />} />
+        <Route path="/examentraining" element={<Examentraining />} />
         <Route path="/communities" element={<PlusRoute><Communities /></PlusRoute>} />
         <Route path="/zoeken" element={<SearchResults />} />
         <Route path="/hashtag/:hashtag" element={<SearchResults />} />

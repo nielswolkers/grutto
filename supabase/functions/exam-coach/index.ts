@@ -1,0 +1,198 @@
+// deno-lint-ignore-file no-explicit-any
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+const MODEL = "google/gemini-2.5-flash";
+const ALLOWED_HOSTS = ["alleexamens.nl", "examenblad.nl", "natuurkundeuitgelegd.nl", "biologiepagina.nl"];
+
+function isAllowedHost(host: string) {
+  const clean = host.toLowerCase();
+  return ALLOWED_HOSTS.some((domain) => clean === domain || clean.endsWith("." + domain));
+}
+function validateSourceUrl(raw: string): URL {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || !isAllowedHost(url.hostname)) throw new Error("Deze examenbron is niet toegestaan.");
+  return url;
+}
+async function fetchSource(rawUrl: string) {
+  let url = validateSourceUrl(rawUrl);
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    response = await fetch(url.toString(), {
+      redirect: "manual",
+      headers: { "User-Agent": "GruttoExamTrainer/1.0 (+https://grutto.app)", "Accept": "application/pdf,text/html,application/xhtml+xml,*/*" },
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("De examenbron stuurde een ongeldige doorverwijzing.");
+      url = validateSourceUrl(new URL(location, url).toString());
+      continue;
+    }
+    break;
+  }
+  if (!response || !response.ok) throw new Error("Examenbron niet bereikbaar (" + (response?.status || "netwerk") + ").");
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > 10 * 1024 * 1024) throw new Error("Een examenbestand is groter dan 10 MB.");
+  if (!bytes.length) throw new Error("De examenbron is leeg.");
+  const isPdf = contentType.includes("pdf") || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+  if (isPdf) {
+    return { kind: "pdf", name: url.pathname.split("/").pop() || "examen.pdf", dataUrl: "data:application/pdf;base64," + bytesToBase64(bytes) };
+  }
+  const html = new TextDecoder().decode(bytes);
+  const links = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  const answerAnchor = links.find((match) => /^(antw\\.?|antwoorden|antwoord|uitwerking|correctievoorschrift)$/i.test(match[2].replace(/<[^>]+>/g, " ").trim()));
+  let answerUrl: string | null = null;
+  if (answerAnchor) {
+    try { answerUrl = validateSourceUrl(new URL(answerAnchor[1].replace(/&amp;/gi, "&"), url).toString()).toString(); } catch { answerUrl = null; }
+  }
+  const plain = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/td|\/th)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+    .replace(/[ \t]+/g, " ").replace(/\n\s+/g, "\n")
+    .trim().slice(0, 60000);
+  if (plain.length < 60) throw new Error("Er kon geen leesbare examenvraag uit deze bron worden opgehaald.");
+  return { kind: "text", name: url.hostname + " - examenbron", text: plain, url: url.toString(), answerUrl };
+}
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const size = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += size) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + size, bytes.length)));
+  return btoa(binary);
+}
+function parseJson(raw: string) {
+  let text = raw.trim().replace(/^\x60{3}json\s*/i, "").replace(/^\x60{3}\s*/i, "").replace(/\x60{3}\s*$/i, "").trim();
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) text = text.slice(start, end + 1);
+  return JSON.parse(text);
+}
+function sourceContentPart(source: any) {
+  if (source.kind === "pdf") return { type: "file", file: { filename: source.name, file_data: source.dataUrl } };
+  return { type: "text", text: "[Leesbare bron: " + source.url + "]\n" + source.text };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const json = (body: any, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  if (!LOVABLE_API_KEY) return json({ error: "De AI-verbinding is niet ingesteld." }, 500);
+  try {
+    const body = await req.json();
+    const mode = body.mode === "find" ? "find" : body.mode === "review" ? "review" : "explain";
+    const questionUrl = String(body.question_url || "").trim();
+    const markingUrl = String(body.marking_url || "").trim();
+    if (!questionUrl) return json({ error: "De oorspronkelijke examenopgave ontbreekt." }, 400);
+    if (questionUrl.length > 1200 || markingUrl.length > 1200) return json({ error: "Ongeldige bronverwijzing." }, 400);
+    const questionSource = await fetchSource(questionUrl);
+    const resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
+    const markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
+    const topic = String(body.topic || "").slice(0, 180);
+    const questionNumber = String(body.question_number || "").slice(0, 80);
+    const studentAnswer = String(body.student_answer || "").slice(0, 12000);
+    const questionTitle = String(body.question_title || "").slice(0, 180);
+
+    let task: string;
+    if (mode === "find") {
+      task = [
+        "DOEL: haal bestaande, genummerde examenvragen uit de aangeleverde originele examenopgave.",
+        "De leerling wil een oefenmix over: " + (topic || "een representatieve mix van de inhoud van dit examen") + ".",
+        "Bekijk de volledige vraag-PDF/bron en gebruik indien aanwezig het officiële correctievoorschrift.",
+        "Geef uitsluitend vraagonderdelen terug die aantoonbaar in de aangeleverde bron staan. Verzin, herschrijf of genereer GEEN examenvragen.",
+        "Gebruik de exacte vraag- en deelvraagnummering zoals in de bron (bijv. 4, 4a, 4b).",
+        "Geef per gevonden vraag een korte eigen label/titel, het relevante onderwerp, maximumscore als die letterlijk uit de bron of correctievoorschrift blijkt, en paginanummer als dat betrouwbaar zichtbaar is.",
+        "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
+        "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"reason\":\"...\"}],\"note\":\"...\"}.",
+        "Maximaal 40 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
+      ].join("\n");
+    } else if (mode === "explain") {
+      task = [
+        "Je bent Grutto's vakdocent. Leg uitsluitend deze BESTAANDE examenopgave uit; genereer geen enkele nieuwe vraag.",
+        "Opgave: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
+        "Vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
+        "Gebruik de originele vraag en eventuele antwoordbron. Leg concepten en oplossingsstappen uit in eigen woorden.",
+        "Geef geen cijfer, punten, officiële beoordelingscriteria of verzonnen correctievoorschrift.",
+        "Gebruik in je JSON exact deze veldnamen: score (null), max_points (null), verdict, criteria (lege array), explanation, next_step, confidence en source_note.",
+      ].join("\n");
+    } else {
+      task = [
+        "Je bent Grutto's vakdocent en beoordelaar voor een BESTAANDE vraag uit een Nederlands centraal examen.",
+        "Gebruik uitsluitend de aangeleverde oorspronkelijke examenvraag en, indien aanwezig, het officiële correctievoorschrift. Alleen een officieel document van Examenblad of AlleExamens is een officiële scorebron; een website-eigen antwoord/uitwerking is uitsluitend een hulpbron voor uitleg.",
+        "Dit is de echte vraag: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
+        "Beoordeel het antwoord van de leerling: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
+        "Gebruik alleen scorepunten/criteria die daadwerkelijk in een officieel centraal correctievoorschrift staan. Als dit ontbreekt of onleesbaar is, geef GEEN verzonnen score of correctiecriteria: zet score op null en meld dit duidelijk. Een antwoordbron van NatuurkundeUitgelegd is nuttig voor uitleg, maar is niet automatisch het officiële CE-correctievoorschrift.",
+        "Leg de officiële oplossingsstappen uit in eigen woorden. Maak duidelijk waar de redenering goed gaat en waar punten verloren gaan.",
+        "Beantwoord ook deze vraag van de leerling als die is ingevuld: " + String(body.student_question || "").slice(0, 4000) + ".",
+        "Maak geen nieuwe examenvragen en geef geen alternatieve, verzonnen vraagstellingen.",
+        "Gebruik Nederlandse vaktaal. Wees precies, constructief en niet te streng bij inhoudelijk equivalente formuleringen die het officiële voorschrift toestaat.",
+        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\"}.",
+      ].join("\n");
+    }
+
+    const contentParts: any[] = [{ type: "text", text: task }, sourceContentPart(questionSource)];
+    if (markingSource) contentParts.push(sourceContentPart(markingSource));
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + LOVABLE_API_KEY },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: "system", content: "Je werkt uitsluitend met aangeleverde originele examenbestanden. Examenvragen mogen nooit door jou worden opgesteld, aangevuld of verzonnen. Als iets niet in de bron staat, zeg dat eerlijk. Bewaar de vraagnummering en herkomst. Output uitsluitend geldig JSON." },
+          { role: "user", content: contentParts },
+        ],
+        response_format: { type: "json_object" },
+        stream: false,
+      }),
+    });
+    if (response.status === 429) return json({ error: "De AI is tijdelijk druk. Probeer het zo opnieuw." }, 429);
+    if (response.status === 402) return json({ error: "De AI-tegoedlimiet is bereikt." }, 402);
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error("exam-coach gateway:", response.status, detail.slice(0, 500));
+      return json({ error: "De AI kon de examenbron niet analyseren." }, 502);
+    }
+    const result = await response.json();
+    const raw = result.choices?.[0]?.message?.content || "{}";
+    let payload: any;
+    try { payload = parseJson(raw); }
+    catch { return json({ error: "De AI gaf geen controleerbaar antwoord. Probeer de bron opnieuw." }, 502); }
+
+    if (mode === "find") {
+      const officialFindMarking = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
+      const questions = Array.isArray(payload.questions) ? payload.questions
+        .filter((item: any) => item && typeof item.number === "string" && item.number.length <= 30)
+        .slice(0, 40).map((item: any) => ({
+          number: item.number,
+          title: String(item.title || "Examenvraag " + item.number).slice(0, 160),
+          domain: String(item.domain || topic || "").slice(0, 160),
+          max_points: officialFindMarking && item.max_points !== null && item.max_points !== undefined && Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
+          page: item.page !== null && item.page !== undefined && Number.isFinite(Number(item.page)) ? Number(item.page) : null,
+          reason: String(item.reason || "").slice(0, 500),
+        })) : [];
+      return json({ questions, note: String(payload.note || ""), source_url: questionUrl, marking_url: resolvedMarkingUrl || null });
+    }
+    const officialMarkingSource = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
+    return json({
+      score: mode === "review" && officialMarkingSource && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score)) ? Number(payload.score) : null,
+      max_points: mode === "review" && officialMarkingSource && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points)) ? Number(payload.max_points) : null,
+      verdict: String(payload.verdict || ""),
+      criteria: Array.isArray(payload.criteria) ? payload.criteria.slice(0, 12) : [],
+      explanation: String(payload.explanation || ""),
+      next_step: String(payload.next_step || ""),
+      confidence: ["hoog", "gemiddeld", "laag"].includes(payload.confidence) ? payload.confidence : "laag",
+      source_note: String(payload.source_note || (!officialMarkingSource ? "Er is geen officieel CE-correctievoorschrift beschikbaar. Daarom wordt geen officiële puntenscore toegekend." : "")),
+      source_url: questionUrl,
+      marking_url: resolvedMarkingUrl || null,
+    });
+  } catch (error) {
+    console.error("exam-coach:", error);
+    return json({ error: error instanceof Error ? error.message : "De examenopgave kon niet worden verwerkt." }, 400);
+  }
+});
