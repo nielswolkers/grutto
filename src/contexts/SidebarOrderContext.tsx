@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
 const SIDEBAR_HIDDEN_STORAGE_KEY = 'grutto-sidebar-hidden';
+const HIDDEN_ITEM_PREFIX = '__grutto_hidden__:';
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
@@ -36,6 +37,25 @@ function normalizeItemOrder(value: unknown): string[] {
 function normalizeHiddenItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id)))];
+}
+
+/** Keep hidden-item preferences inside the existing sidebar_order text[] column. */
+function splitStoredSidebarOrder(value: unknown): { order: unknown; hidden: string[] } {
+  if (!Array.isArray(value)) return { order: value, hidden: [] };
+  const entries = value.filter((id): id is string => typeof id === 'string');
+  return {
+    order: entries.filter((id) => !id.startsWith(HIDDEN_ITEM_PREFIX)),
+    hidden: entries
+      .filter((id) => id.startsWith(HIDDEN_ITEM_PREFIX))
+      .map((id) => id.slice(HIDDEN_ITEM_PREFIX.length)),
+  };
+}
+
+function encodeStoredSidebarOrder(order: string[], hiddenIds: string[]): string[] {
+  return [
+    ...normalizeItemOrder(order),
+    ...normalizeHiddenItems(hiddenIds).map((id) => HIDDEN_ITEM_PREFIX + id),
+  ];
 }
 
 function readLocalValue(storageKey: string): unknown {
@@ -85,8 +105,9 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase
       .from('profiles')
       .update({
-        sidebar_order: order,
-        sidebar_hidden_items: hiddenIds,
+        // sidebar_order already exists for users; the reserved suffix entries
+        // persist hidden IDs without requiring a second database column.
+        sidebar_order: encodeStoredSidebarOrder(order, hiddenIds),
       } as any)
       .eq('user_id', user.id);
 
@@ -163,7 +184,13 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
 
           if (error) throw error;
           const profile = data as { sidebar_order?: unknown; sidebar_hidden_items?: unknown } | null;
-          if (Array.isArray(profile?.sidebar_order)) savedOrder = profile.sidebar_order;
+          if (Array.isArray(profile?.sidebar_order)) {
+            const decoded = splitStoredSidebarOrder(profile.sidebar_order);
+            savedOrder = decoded.order;
+            if (decoded.hidden.length > 0) savedHidden = decoded.hidden;
+          }
+          // Read the optional legacy column when it happens to exist, but never
+          // require it for saving or loading a profile.
           if (Array.isArray(profile?.sidebar_hidden_items)) savedHidden = profile.sidebar_hidden_items;
         } catch (error) {
           console.warn('Kon de Grutto-menu-instellingen niet uit het profiel laden; lokale instellingen worden gebruikt:', error);
