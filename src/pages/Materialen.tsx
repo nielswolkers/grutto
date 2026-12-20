@@ -442,9 +442,21 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: "260px" }}
                         >
                           <Card
-                            className="w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
+                            className="relative w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
                             onClick={() => setSelectedStudySetId(set.id)}
                           >
+                            {!selectedSubjectId && (() => {
+                              const subject = subjects.find((item) => item.id === set.subjectId);
+                              return subject ? (
+                                <span
+                                  title={subject.name}
+                                  className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-muted/90 px-2.5 py-1 text-[11px] font-medium leading-none text-muted-foreground"
+                                >
+                                  <span>{subject.emoji}</span>
+                                  <span className="truncate">{subject.name}</span>
+                                </span>
+                              ) : null;
+                            })()}
                             <CardContent className="p-5">
                               <div className="h-24 flex items-center justify-center mb-3">
                                 <span className="text-5xl">{set.emoji}</span>
