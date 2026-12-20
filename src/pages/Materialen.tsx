@@ -442,7 +442,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           style={{ flex: "0 0 calc((100% - 72px) / 4)", minWidth: "260px" }}
                         >
                           <Card
-                            className="w-full min-w-0 cursor-pointer hover:shadow-md transition-shadow border-dashed border-2"
+                            className="w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
                             onClick={() => setSelectedStudySetId(set.id)}
                           >
                             <CardContent className="p-5">
