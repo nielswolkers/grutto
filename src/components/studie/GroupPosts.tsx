@@ -36,6 +36,8 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
+import GradeSharePreview from "@/components/GradeSharePreview";
+import { parseGradeShareMessage, stripGradeShareMetadata } from "@/lib/gradeShare";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -753,7 +755,10 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
   const isUserVerified = (userId: string) => verifiedUserIds.includes(userId);
 
   // Render a single post
-  const renderPost = (post: GroupPost) => (
+  const renderPost = (post: GroupPost) => {
+    const sharedGrade = parseGradeShareMessage(post.content);
+    const visibleContent = stripGradeShareMetadata(post.content);
+    return (
     <>
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
@@ -828,11 +833,13 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
       </div>
 
       {/* Content */}
-      {post.content && (
+      {sharedGrade ? (
+        <GradeSharePreview grade={sharedGrade} tone="notification" className="mb-3" />
+      ) : visibleContent ? (
         <p className="text-foreground whitespace-pre-wrap mb-3">
-          <LinkifiedText text={post.content} />
+          <LinkifiedText text={visibleContent} />
         </p>
-      )}
+      ) : null}
 
       {/* Shared Live study set */}
       {post.study_set && (
@@ -989,7 +996,8 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         )}
       </div>
     </>
-  );
+    );
+  };
 
   if (loading) {
     return (
