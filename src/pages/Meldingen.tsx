@@ -112,8 +112,8 @@ interface AdminRequest {
 }
 
 const getGroupPostReference = (notification: { group_id?: string | null; group_message_id?: string | null; message: string }) => ({
-  groupId: notification.group_id || notification.message.match(/\\[group_id:([0-9a-f-]{36})\\]/i)?.[1] || null,
-  postId: notification.group_message_id || notification.message.match(/\\[post_id:([0-9a-f-]{36})\\]/i)?.[1] || null,
+  groupId: notification.group_id || notification.message.match(/\[group_id:([0-9a-f-]{36})\]/i)?.[1] || null,
+  postId: notification.group_message_id || notification.message.match(/\[post_id:([0-9a-f-]{36})\]/i)?.[1] || null,
 });
 
 const formatFileSize = (bytes: number): string => {
