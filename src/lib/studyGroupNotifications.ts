@@ -57,7 +57,7 @@ export async function ensureStudyGroupPostNotifications({
         group_id: groupId,
         group_message_id: postId,
       })));
-      if (!error) return;
+      if (!error || error.code === "23505") return;
 
       if (!(error.code === "42703" || /group_message_id|group_id|column .* does not exist/i.test(error.message || ""))) {
         throw error;
