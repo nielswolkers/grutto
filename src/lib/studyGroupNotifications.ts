@@ -17,18 +17,21 @@ export async function ensureStudyGroupPostNotifications({
   senderId,
 }: EnsureGroupPostNotificationsArgs): Promise<void> {
   try {
-    const [groupResult, membersResult, existingResult] = await Promise.all([
+    const [groupResult, membersResult, adminsResult, existingResult] = await Promise.all([
       supabase.from("study_groups").select("name, owner_id").eq("id", groupId).maybeSingle(),
       supabase.from("group_members").select("user_id").eq("group_id", groupId).eq("status", "accepted"),
+      supabase.from("group_admins").select("user_id").eq("group_id", groupId),
       supabase.from("notifications").select("recipient_id").eq("group_message_id", postId),
     ]);
 
     if (groupResult.error) throw groupResult.error;
     if (membersResult.error) throw membersResult.error;
+    if (adminsResult.error) throw adminsResult.error;
 
     const recipients = new Set<string>();
     if (groupResult.data?.owner_id) recipients.add(groupResult.data.owner_id);
     (membersResult.data || []).forEach((member) => recipients.add(member.user_id));
+    (adminsResult.data || []).forEach((admin) => recipients.add(admin.user_id));
     recipients.delete(senderId);
 
     if (recipients.size === 0) return;
