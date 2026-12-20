@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Check, Link as LinkIcon, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
@@ -23,6 +24,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareMode, setShareMode] = useState<ShareMode>("live");
+  const [allowEditing, setAllowEditing] = useState(true);
   const shareUrl = studySetShareUrl(setId);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
       setSelected([]);
       setCopied(false);
       setShareMode("live");
+      setAllowEditing(true);
     }
   }, [open]);
 
@@ -103,7 +106,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
         const payload = {
           share_mode: shareMode,
           snapshot: shareMode === "copy" ? snapshot as any : null,
-          can_edit: true,
+          can_edit: shareMode === "live" ? allowEditing : false,
         };
         const existingId = existingByRecipient.get(recipient.id);
         let shareId: string;
@@ -212,6 +215,25 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
             ? "De Live-set verschijnt automatisch in de eigen bibliotheek en wordt aan het best passende vak gekoppeld."
             : "Iedere ontvanger krijgt een persoonlijke kopie-uitnodiging. Wijzigingen aan de kopie komen nooit bij jou terug."}
         </p>
+
+        {shareMode === "live" && (
+          <div className="flex items-center justify-between gap-4 rounded-xl border bg-card px-3 py-3">
+            <div className="min-w-0">
+              <Label htmlFor="study-set-allow-editing" className="cursor-pointer text-sm font-semibold">
+                Bewerken toestaan
+              </Label>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Staat standaard aan. Ontvangers mogen de set en flashcards aanpassen; alleen jij kunt de volledige set verwijderen.
+              </p>
+            </div>
+            <Switch
+              id="study-set-allow-editing"
+              checked={allowEditing}
+              onCheckedChange={setAllowEditing}
+              aria-label="Bewerken toestaan"
+            />
+          </div>
+        )}
 
         <UserPicker selected={selected} onChange={setSelected} />
 
