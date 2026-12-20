@@ -191,3 +191,31 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_study_set_live_participants(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_study_set_live_participants(uuid[]) TO authenticated;
+
+-- Publish source, card, and share changes so Live recipients and participant
+-- avatars refresh while the library or a Live set is already open.
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'study_sets'
+    ) THEN
+      EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.study_sets';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'study_cards'
+    ) THEN
+      EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.study_cards';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'study_set_shares'
+    ) THEN
+      EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.study_set_shares';
+    END IF;
+  END IF;
+END
+$;
+
