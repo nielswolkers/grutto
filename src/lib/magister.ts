@@ -267,12 +267,9 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
     return { ...year, grades };
   });
 
-  // Subjects offered to the study timer and auto-created for flashcards
-  // must come only from the most recent school year included in this import.
+  // Subject options are based on the school year whose date range contains
+  // today, not whichever historical year happens to sort last.
   // Grade history for every selected year is still persisted above.
-  const latestSchoolYear = [...yearsWithGradeChanges].sort((a, b) =>
-    b.begin.localeCompare(a.begin)
-  )[0];
   const currentSchoolYears = getCurrentSchoolYears(yearsWithGradeChanges);
   const importedCourses = uniqueCourseNames(currentSchoolYears.flatMap((year) => [
     ...(year.courses ?? []),
