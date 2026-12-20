@@ -987,8 +987,8 @@ const Meldingen = () => {
                       <>
                         <span className="font-semibold">{senderFullName}</span>
                         {" "}{notification.message
-                          .replace(/\\s*\\[group_id:[^\\]]+\\]/gi, "")
-                          .replace(/\\s*\\[post_id:[^\\]]+\\]/gi, "")
+                          .replace(/\s*\[group_id:[^\]]+\]/gi, "")
+                          .replace(/\s*\[post_id:[^\]]+\]/gi, "")
                           .trim()}
                       </>
                     ) : (
