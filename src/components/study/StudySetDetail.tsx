@@ -307,7 +307,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel className="rounded-full">Annuleren</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">Verwijderen</AlertDialogAction>
+              <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">{set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
