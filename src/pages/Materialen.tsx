@@ -10,6 +10,7 @@ import { getLibrarySets } from "@/lib/studySets";
 import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { StudySet } from "@/types/study";
 import StudySetDetail from "@/components/study/StudySetDetail";
+import StudySetLiveParticipants from "@/components/study/StudySetLiveParticipants";
 import CreateStudySet from "@/components/study/CreateStudySet";
 import SubjectEditDialog from "@/components/study/SubjectEditDialog";
 import ImportStudySetDialog from "@/components/study/ImportStudySetDialog";
@@ -102,7 +103,26 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
     catch (e) { console.error(e); }
   };
 
-  useEffect(() => { if (user) reloadStudySets(); /* eslint-disable-next-line */ }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    void reloadStudySets();
+
+    const channel = supabase
+      .channel(`study-set-library-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_sets" }, () => {
+        void reloadStudySets();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_cards" }, () => {
+        void reloadStudySets();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_set_shares" }, () => {
+        void reloadStudySets();
+      })
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Bestanden tab state
   const [fileActiveView, setFileActiveView] = useState<"recent" | "shared" | "favorites">("recent");
@@ -457,6 +477,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                                 </span>
                               );
                             })()}
+                            <StudySetLiveParticipants participants={set.liveParticipants || []} />
                             <CardContent className="p-5">
                               <div className="h-24 flex items-center justify-center mb-3">
                                 <span className="text-5xl">{set.emoji}</span>
