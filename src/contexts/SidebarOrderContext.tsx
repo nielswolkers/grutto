@@ -80,8 +80,8 @@ interface SidebarOrderContextValue {
   updateOrder: (order: string[], persist?: boolean) => void;
   updateHiddenItems: (hiddenIds: string[], persist?: boolean) => void;
   persistCurrentOrder: () => Promise<void>;
-  saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<boolean>;
-  setExamentrainerPinned: (pinned: boolean) => Promise<boolean>;
+  saveSidebarSettings: (order: string[], hiddenIds: string[]) => Promise<{ cloudSynced: boolean; syncError?: string }>;
+  setExamentrainerPinned: (pinned: boolean) => Promise<{ cloudSynced: boolean; syncError?: string }>;
 }
 
 const SidebarOrderContext = createContext<SidebarOrderContextValue | undefined>(undefined);
@@ -105,7 +105,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   const localMetaKey = hiddenStorageKey + LOCAL_SETTINGS_META_SUFFIX;
 
   const persistSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
-    if (!user?.id) return;
+    if (!user?.id) throw new Error('Je bent niet ingelogd; alleen lokale opslag is beschikbaar.');
 
     const { data, error } = await supabase
       .from('profiles')
@@ -264,7 +264,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     }
   }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
-  const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]): Promise<boolean> => {
+  const saveSidebarSettings = useCallback(async (order: string[], hiddenIds: string[]): Promise<{ cloudSynced: boolean; syncError?: string }> => {
     const nextOrder = normalizeItemOrder(order);
     const nextHidden = normalizeHiddenItems(hiddenIds);
     clearPendingSave();
@@ -276,16 +276,17 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     try {
       await persistSettings(nextOrder, nextHidden);
       writeLocalSettings(nextOrder, nextHidden, true);
-      return true;
+      return { cloudSynced: true };
     } catch (error) {
       writeLocalSettings(nextOrder, nextHidden, false);
+      const syncError = error instanceof Error ? error.message : String(error);
       console.warn('Menu lokaal opgeslagen; synchronisatie met het account is mislukt:', error);
-      return false;
+      return { cloudSynced: false, syncError };
     }
   }, [clearPendingSave, persistSettings, writeLocalSettings]);
 
-  const setExamentrainerPinned = useCallback(async (pinned: boolean): Promise<boolean> => {
-    if (pinSaving) return false;
+  const setExamentrainerPinned = useCallback(async (pinned: boolean): Promise<{ cloudSynced: boolean; syncError?: string }> => {
+    if (pinSaving) return { cloudSynced: false, syncError: 'Er wordt al een wijziging opgeslagen.' };
 
     const withoutShortcut = itemOrderRef.current.filter((id) => id !== EXAMENTRAINER_ITEM_ID);
     let nextOrder = withoutShortcut;
@@ -301,11 +302,12 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
     try {
       await persistSettings(itemOrderRef.current, hiddenItemIdsRef.current);
       writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, true);
-      return true;
+      return { cloudSynced: true };
     } catch (error) {
       writeLocalSettings(itemOrderRef.current, hiddenItemIdsRef.current, false);
+      const syncError = error instanceof Error ? error.message : String(error);
       console.warn('Examentrainer lokaal vastgezet; account-synchronisatie is mislukt:', error);
-      return false;
+      return { cloudSynced: false, syncError };
     } finally {
       setPinSaving(false);
     }
