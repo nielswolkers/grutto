@@ -7,6 +7,7 @@ import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { Input } from "@/components/ui/input";
 import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
+import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { StudySet } from "@/types/study";
 import StudySetDetail from "@/components/study/StudySetDetail";
 import CreateStudySet from "@/components/study/CreateStudySet";
@@ -118,10 +119,18 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
   const [loadingGroups, setLoadingGroups] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      loadSubjects();
-      loadFolders(user.id);
-    }
+    if (!user) return;
+    void loadSubjects();
+    void loadFolders(user.id);
+
+    // Magister imports can finish while this page remains mounted.
+    const refreshSubjects = () => { void loadSubjects(); };
+    window.addEventListener("magister-updated", refreshSubjects);
+    window.addEventListener("subjects-updated", refreshSubjects);
+    return () => {
+      window.removeEventListener("magister-updated", refreshSubjects);
+      window.removeEventListener("subjects-updated", refreshSubjects);
+    };
   }, [user]);
 
   useEffect(() => {
@@ -138,13 +147,16 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
   const loadSubjects = async () => {
     if (!user) return;
-    const { data, error } = await supabase
-      .from("subjects")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("sort_order");
-    if (error) { console.error(error); return; }
-    setSubjects(data || []);
+    const [subjectsResult, currentMagisterCourses] = await Promise.all([
+      supabase
+        .from("subjects")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("sort_order"),
+      getCurrentMagisterCourses(user.id),
+    ]);
+    if (subjectsResult.error) { console.error(subjectsResult.error); return; }
+    setSubjects(filterVisibleStudySubjects(subjectsResult.data || [], currentMagisterCourses));
   };
 
   const loadLessons = async (subjectId: string) => {
