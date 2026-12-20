@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -185,6 +185,7 @@ export default function Studie() {
   const { user } = useAuth();
   const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const groupsRef = useRef<StudyGroup[]>([]);
   groupsRef.current = groups;
@@ -291,7 +292,6 @@ export default function Studie() {
     if (user) {
       loadGroups();
       checkActiveSession();
-      loadActiveSessions();
       loadMyTodayStudyTime();
 
       const channel = supabase
@@ -846,81 +846,111 @@ export default function Studie() {
     setLoading(true);
 
     try {
-      const { data: ownedGroups, error: ownedError } = await supabase
-        .from("study_groups")
-        .select("*")
-        .eq("owner_id", user.id);
+      // Discover owned, joined and administered groups in parallel.
+      const [ownedResult, memberResult, adminResult] = await Promise.all([
+        supabase
+          .from("study_groups")
+          .select("id, name, bio, owner_id, avatar_url, banner_url, is_public, created_at")
+          .eq("owner_id", user.id),
+        supabase
+          .from("group_members")
+          .select("group_id")
+          .eq("user_id", user.id)
+          .eq("status", "accepted"),
+        supabase
+          .from("group_admins")
+          .select("group_id")
+          .eq("user_id", user.id),
+      ]);
 
-      if (ownedError) {
-        console.error("Error loading owned groups:", ownedError);
-      }
+      if (ownedResult.error) throw ownedResult.error;
+      if (memberResult.error) throw memberResult.error;
+      if (adminResult.error) throw adminResult.error;
 
-      const { data: memberGroups, error: memberError } = await supabase
-        .from("group_members")
-        .select("group_id")
-        .eq("user_id", user.id)
-        .eq("status", "accepted");
+      const relatedGroupIds = Array.from(new Set([
+        ...(memberResult.data || []).map((member) => member.group_id),
+        ...(adminResult.data || []).map((admin) => admin.group_id),
+      ]));
 
-      if (memberError) {
-        console.error("Error loading member groups:", memberError);
-      }
-
-      const memberGroupIds = memberGroups?.map(m => m.group_id) || [];
-
-      const { data: adminGroups, error: adminError } = await supabase
-        .from("group_admins")
-        .select("group_id")
-        .eq("user_id", user.id);
-
-      if (adminError) {
-        console.error("Error loading admin groups:", adminError);
-      }
-
-      const adminGroupIds = adminGroups?.map(a => a.group_id) || [];
-      const relatedGroupIds = Array.from(new Set([...memberGroupIds, ...adminGroupIds]));
-      
       let joinedGroups: StudyGroup[] = [];
       if (relatedGroupIds.length > 0) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("study_groups")
-          .select("*")
+          .select("id, name, bio, owner_id, avatar_url, banner_url, is_public, created_at")
           .in("id", relatedGroupIds);
-        joinedGroups = (data || []).map(g => ({ ...g, is_public: g.is_public ?? false }));
+        if (error) throw error;
+        joinedGroups = (data || []).map((group) => ({
+          ...group,
+          is_public: group.is_public ?? false,
+        }));
       }
 
-      const allGroups = [...(ownedGroups || []).map(g => ({ ...g, is_public: g.is_public ?? false })), ...joinedGroups];
-      const uniqueGroups = allGroups.filter((group, index, self) => 
-        index === self.findIndex(g => g.id === group.id)
+      const allGroups = [
+        ...(ownedResult.data || []).map((group) => ({
+          ...group,
+          is_public: group.is_public ?? false,
+        })),
+        ...joinedGroups,
+      ];
+      const uniqueGroups = Array.from(
+        new Map(allGroups.map((group) => [group.id, group])).values(),
       );
 
-      const groupsWithMembers: StudyGroup[] = [];
-      for (const group of uniqueGroups) {
-        const { data: members } = await supabase
-          .from("group_members")
-          .select("id, user_id, status")
-          .eq("group_id", group.id);
-
-        let enrichedMembers: GroupMember[] = [];
-        if (members && members.length > 0) {
-          const userIds = members.map(m => m.user_id);
-          const { data: profiles } = await supabase
-            .from("profiles")
-            .select("user_id, username, full_name, display_name, avatar_url")
-            .in("user_id", userIds);
-
-          enrichedMembers = members.map(m => ({
-            ...m,
-            profile: profiles?.find(p => p.user_id === m.user_id)
-          }));
+      // Show the group cards immediately; participant details fill in below in bulk.
+      setGroups(uniqueGroups);
+      const requestedGroupId = searchParams.get("groupId");
+      if (requestedGroupId) {
+        const requestedGroup = uniqueGroups.find((group) => group.id === requestedGroupId);
+        if (requestedGroup) {
+          setSelectedGroup(requestedGroup);
+          setActiveTab(searchParams.get("postId") ? "posts" : "members");
         }
-        
-        groupsWithMembers.push({
-          ...group,
-          members: enrichedMembers
-        });
+      }
+      setLoading(false);
+
+      if (uniqueGroups.length === 0) {
+        setTodayStudyTimes(new Map());
+        return;
       }
 
-      setGroups(groupsWithMembers);
+      const groupIds = uniqueGroups.map((group) => group.id);
+      const { data: members, error: membersError } = await supabase
+        .from("group_members")
+        .select("id, group_id, user_id, status")
+        .in("group_id", groupIds);
+      if (membersError) throw membersError;
+
+      const memberRows = members || [];
+      const memberUserIds = Array.from(new Set(memberRows.map((member) => member.user_id)));
+      const { data: profiles, error: profilesError } = memberUserIds.length > 0
+        ? await supabase
+            .from("profiles")
+            .select("user_id, username, full_name, display_name, avatar_url")
+            .in("user_id", memberUserIds)
+        : { data: [], error: null };
+      if (profilesError) throw profilesError;
+
+      const profileMap = new Map((profiles || []).map((profile) => [profile.user_id, profile]));
+      const membersByGroup = new Map<string, GroupMember[]>();
+      for (const member of memberRows) {
+        const groupMembers = membersByGroup.get(member.group_id) || [];
+        groupMembers.push({
+          id: member.id,
+          user_id: member.user_id,
+          status: member.status,
+          profile: profileMap.get(member.user_id),
+        });
+        membersByGroup.set(member.group_id, groupMembers);
+      }
+
+      const enrichedGroups = uniqueGroups.map((group) => ({
+        ...group,
+        members: membersByGroup.get(group.id) || [],
+      }));
+      setGroups(enrichedGroups);
+      setSelectedGroup((current) => current
+        ? enrichedGroups.find((group) => group.id === current.id) || current
+        : null);
     } catch (error: any) {
       console.error("Failed to load groups:", error);
       toast.error(error?.message || "Kon groepen niet laden");
