@@ -16,6 +16,7 @@ import { Kaarten, Leren, Oefentoets } from "./StudyModes";
 import MatchMode from "./MatchMode";
 import StudySetShareDialog from "./StudySetShareDialog";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -56,6 +57,45 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
+
+  useEffect(() => {
+    if (!user || !set || set.isOwner) return;
+
+    let active = true;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshLatest = async () => {
+      const latest = await getStudySet(setId, user.id);
+      if (!active || !latest) return;
+      setSet((current) => ({ ...latest, subjectId: current?.subjectId ?? latest.subjectId }));
+      setCards(latest.cards);
+    };
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void refreshLatest(); }, 180);
+    };
+
+    const channel = supabase
+      .channel(`live-study-set-${setId}-${user.id}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_sets",
+        filter: `id=eq.${setId}`,
+      }, scheduleRefresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_cards",
+        filter: `set_id=eq.${setId}`,
+      }, scheduleRefresh)
+      .subscribe();
+
+    return () => {
+      active = false;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
+  }, [setId, user?.id, set?.isOwner]);
 
   async function reload() {
     setLoading(true);
