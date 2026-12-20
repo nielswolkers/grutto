@@ -110,6 +110,7 @@ function makeSessionTitle(subject: string, topic: string, mode: string) {
 export default function Examentraining() {
   const { user } = useAuth();
   const [level, setLevel] = useState<ExamLevel | "">("");
+  const [levelFromMagister, setLevelFromMagister] = useState(false);
   const [subject, setSubject] = useState("");
   const [profileReady, setProfileReady] = useState(false);
   const [schoolSubjects, setSchoolSubjects] = useState<string[]>([]);
@@ -145,6 +146,7 @@ export default function Examentraining() {
       // A clear current Magister class is authoritative over an older saved choice.
       const initialLevel = importedLevel || savedLevel || "";
       if (initialLevel) setLevel(initialLevel);
+      setLevelFromMagister(Boolean(importedLevel));
 
       const names = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
       const matching = names.filter((name: string) => EXAM_SUBJECT_OPTIONS.includes(name));
@@ -541,8 +543,8 @@ export default function Examentraining() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1.5 text-sm">
-                  <span className="text-muted-foreground">Niveau</span>
-                  <select value={level} onChange={(event) => {
+                  <span className="text-muted-foreground">Niveau{levelFromMagister ? " · Magister" : ""}</span>
+                  <select value={level} disabled={levelFromMagister} onChange={(event) => {
                     const value = event.target.value as ExamLevel | "";
                     setLevel(value);
                     setSelectedTopic("");
