@@ -21,16 +21,32 @@ AS $$
   OR EXISTS (
     SELECT 1
     FROM public.study_set_shares sh
+    JOIN public.study_sets s ON s.id = sh.set_id
     WHERE sh.set_id = p_set_id
+      AND sh.shared_by_user_id = s.owner_id
       AND sh.shared_with_user_id = auth.uid()
       AND sh.share_mode = 'live'
       AND sh.can_edit = true
+      AND EXISTS (
+        SELECT 1
+        FROM public.follows f1
+        WHERE f1.follower_id = sh.shared_by_user_id
+          AND f1.following_id = sh.shared_with_user_id
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM public.follows f2
+        WHERE f2.follower_id = sh.shared_with_user_id
+          AND f2.following_id = sh.shared_by_user_id
+      )
   )
   OR EXISTS (
     SELECT 1
     FROM public.study_set_group_share_members gm
     JOIN public.study_set_group_shares gs ON gs.id = gm.group_share_id
+    JOIN public.study_sets s ON s.id = gs.set_id
     WHERE gs.set_id = p_set_id
+      AND gs.shared_by_user_id = s.owner_id
       AND gm.user_id = auth.uid()
       AND gm.can_edit = true
   );
