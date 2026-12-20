@@ -179,11 +179,17 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
     return { ...year, grades };
   });
 
-  const importedCourses = uniqueCourseNames(yearsWithGradeChanges.flatMap((year) => [
-    ...(year.courses ?? []),
-    ...year.grades.map((grade) => grade.course),
-    ...year.course_averages.map((average) => average.course),
-  ]));
+  // Subjects offered to the study timer and auto-created for flashcards
+  // must come only from the most recent school year included in this import.
+  // Grade history for every selected year is still persisted above.
+  const latestSchoolYear = [...yearsWithGradeChanges].sort((a, b) =>
+    b.begin.localeCompare(a.begin)
+  )[0];
+  const importedCourses = uniqueCourseNames(latestSchoolYear ? [
+    ...(latestSchoolYear.courses ?? []),
+    ...latestSchoolYear.grades.map((grade) => grade.course),
+    ...latestSchoolYear.course_averages.map((average) => average.course),
+  ] : []);
 
   const now = new Date().toISOString();
   const { error } = await supabase.from("magister_connections").upsert({
