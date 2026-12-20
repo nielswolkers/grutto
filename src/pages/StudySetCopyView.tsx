@@ -2,10 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
-import { createStudySet } from "@/lib/studySets";
+import { createStudySet, resolveSubjectIdForUser } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +13,8 @@ interface Snapshot {
   description: string;
   emoji: string;
   color?: string;
+  subject_name?: string;
+  subject_emoji?: string;
   cards: Array<{ term: string; definition: string }>;
 }
 
@@ -23,7 +23,6 @@ export default function StudySetCopyView() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [subjectId, setSubjectId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,17 +35,13 @@ export default function StudySetCopyView() {
     const load = async () => {
       setLoading(true);
       try {
-        const [shareResult, subjectResult, currentMagisterCourses] = await Promise.all([
-          supabase
-            .from("study_set_shares")
-            .select("shared_with_user_id, share_mode, snapshot")
-            .eq("id", shareId)
-            .eq("shared_with_user_id", user.id)
-            .eq("share_mode", "copy")
-            .maybeSingle(),
-          supabase.from("subjects").select("*").eq("user_id", user.id).order("sort_order"),
-          getCurrentMagisterCourses(user.id),
-        ]);
+        const shareResult = await supabase
+          .from("study_set_shares")
+          .select("shared_with_user_id, share_mode, snapshot")
+          .eq("id", shareId)
+          .eq("shared_with_user_id", user.id)
+          .eq("share_mode", "copy")
+          .maybeSingle();
         if (shareResult.error) throw shareResult.error;
         if (!shareResult.data?.snapshot) {
           throw new Error("Deze kopie-uitnodiging is niet gevonden of is niet meer beschikbaar.");
@@ -61,7 +56,13 @@ export default function StudySetCopyView() {
         if (!raw.title || safeCards.length < 2) {
           throw new Error("De gedeelde momentopname bevat geen geldige studieset.");
         }
-        if (subjectResult.error) throw subjectResult.error;
+        if (!active) return;
+
+        const resolvedSubjectId = await resolveSubjectIdForUser(
+          user.id,
+          String(raw.subject_name || ""),
+          String(raw.subject_emoji || "📚"),
+        );
         if (!active) return;
 
         setSnapshot({
@@ -69,11 +70,11 @@ export default function StudySetCopyView() {
           description: String(raw.description || ""),
           emoji: String(raw.emoji || "📚"),
           color: String(raw.color || "indigo"),
+          subject_name: String(raw.subject_name || ""),
+          subject_emoji: String(raw.subject_emoji || "📚"),
           cards: safeCards,
         });
-        const visibleSubjects = filterVisibleStudySubjects(subjectResult.data || [], currentMagisterCourses);
-        setSubjects(visibleSubjects);
-        setSubjectId(visibleSubjects.length === 1 ? visibleSubjects[0].id : "");
+        setSubjectId(resolvedSubjectId);
         setLoadError("");
       } catch (error: any) {
         if (active) setLoadError(error?.message || "Deze kopie kon niet worden geladen.");
@@ -88,7 +89,7 @@ export default function StudySetCopyView() {
 
   const saveCopy = async () => {
     if (!snapshot || !subjectId) {
-      toast.error("Kies eerst een vak voor deze kopie.");
+      toast.error("De automatische vak-koppeling is nog niet klaar.");
       return;
     }
     setSaving(true);
@@ -144,23 +145,7 @@ export default function StudySetCopyView() {
         <p className="mt-3 text-sm text-muted-foreground">
           Dit is een vaste momentopname. Na toevoegen wordt het jouw eigen studieset. Aanpassingen blijven alleen in jouw kopie.
         </p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase text-muted-foreground">Vak voor jouw kopie</label>
-            <Select value={subjectId} onValueChange={setSubjectId}>
-              <SelectTrigger className="rounded-xl border-2">
-                <SelectValue placeholder="Kies een vak" />
-              </SelectTrigger>
-              <SelectContent>
-                {subjects.map((subject) => (
-                  <SelectItem key={subject.id} value={subject.id}>
-                    <span className="mr-2">{subject.emoji}</span>{subject.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {subjects.length === 0 && <p className="text-xs text-muted-foreground">Maak eerst een vak aan.</p>}
-          </div>
+        <div className="mt-6 flex justify-end">
           <Button onClick={saveCopy} disabled={saving || !subjectId} className="rounded-full gap-2">
             <Copy className="h-4 w-4" /> {saving ? "Kopie toevoegen..." : "Kopie toevoegen"}
           </Button>
