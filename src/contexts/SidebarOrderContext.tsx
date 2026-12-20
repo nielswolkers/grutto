@@ -7,6 +7,7 @@ const SIDEBAR_HIDDEN_STORAGE_KEY = 'grutto-sidebar-hidden';
 const HIDDEN_ITEM_PREFIX = '__grutto_hidden__:';
 const HIDDEN_ITEMS_MARKER = '__grutto_hidden_items_v1__';
 const LOCAL_SETTINGS_META_SUFFIX = ':meta';
+const AUTH_SIDEBAR_SETTINGS_KEY = 'grutto_sidebar_settings';
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
@@ -41,7 +42,7 @@ function normalizeHiddenItems(value: unknown): string[] {
   return [...new Set(value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id)))];
 }
 
-/** Keep hidden-item preferences inside the existing sidebar_order text[] column. */
+/** Decode the compact local representation used for browser-side fallback. */
 function splitStoredSidebarOrder(value: unknown): { order: unknown; hidden: string[]; hasHiddenState: boolean } {
   if (!Array.isArray(value)) return { order: value, hidden: [], hasHiddenState: false };
   const entries = value.filter((id): id is string => typeof id === 'string');
@@ -138,22 +139,25 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
   const persistSettings = useCallback(async (order: string[], hiddenIds: string[]) => {
     if (!user?.id) throw new Error('Je bent niet ingelogd; alleen lokale opslag is beschikbaar.');
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({
-        // Use only the original sidebar_order column. Hidden IDs are encoded
-        // as reserved entries so no additional database column is required.
-        sidebar_order: encodeStoredSidebarOrder(order, hiddenIds),
-      } as any)
-      .eq('user_id', user.id)
-      .select('user_id')
-      .maybeSingle();
+    // Store personal UI preferences in the authenticated user's own metadata.
+    // This uses Supabase Auth directly and does not require a profiles column,
+    // a database migration, an Edge Function, or a new RLS policy.
+    const existingMetadata = user.user_metadata && typeof user.user_metadata === 'object'
+      ? user.user_metadata
+      : {};
+    const { error } = await supabase.auth.updateUser({
+      data: {
+        ...existingMetadata,
+        [AUTH_SIDEBAR_SETTINGS_KEY]: {
+          version: 1,
+          order: normalizeItemOrder(order),
+          hidden: normalizeHiddenItems(hiddenIds),
+        },
+      },
+    });
 
     if (error) throw new Error(formatSyncError(error));
-    if (!data) {
-      throw new Error('Je profiel is niet bijgewerkt. Controleer of de sidebar_order-kolom in Supabase bestaat en of je profiel toestemming heeft om te wijzigen.');
-    }
-  }, [user?.id]);
+  }, [user?.id, user?.user_metadata]);
 
   const clearPendingSave = useCallback(() => {
     if (saveOrderTimerRef.current !== null) {
@@ -235,34 +239,17 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
         // Invalid local metadata is ignored; the profile remains the fallback.
       }
 
-      if (user?.id) {
-        try {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          if (error) throw error;
-          const profile = data as { sidebar_order?: unknown; sidebar_hidden_items?: unknown } | null;
-          let hasCloudHiddenState = false;
-          if (Array.isArray(profile?.sidebar_order)) {
-            const decoded = splitStoredSidebarOrder(profile.sidebar_order);
-            hasCloudHiddenState = decoded.hasHiddenState;
-            // Keep unsynced local edits; otherwise prefer the account's latest
-            // encoded settings so the menu follows the user across devices.
-            if (decoded.hasHiddenState && (!localHasEncodedSettings || localCloudSynced)) {
-              savedOrder = decoded.order;
-              savedHidden = decoded.hidden;
-            } else if (!decoded.hasHiddenState && !localHasEncodedSettings) {
-              savedOrder = profile.sidebar_order;
-            }
+      const accountSettings = user?.user_metadata?.[AUTH_SIDEBAR_SETTINGS_KEY];
+      let hasAccountSettings = false;
+      if (accountSettings && typeof accountSettings === 'object') {
+        const remote = accountSettings as { version?: unknown; order?: unknown; hidden?: unknown };
+        if (remote.version === 1 && Array.isArray(remote.order) && Array.isArray(remote.hidden)) {
+          hasAccountSettings = true;
+          // Pending local edits win; otherwise use the account copy across devices.
+          if (!localHasEncodedSettings || localCloudSynced) {
+            savedOrder = remote.order;
+            savedHidden = remote.hidden;
           }
-          if (!hasCloudHiddenState && !localHasEncodedSettings && Array.isArray(profile?.sidebar_hidden_items)) {
-            savedHidden = profile.sidebar_hidden_items;
-          }
-        } catch (error) {
-          console.warn('Kon de Grutto-menu-instellingen niet uit het profiel laden; lokale instellingen worden gebruikt:', error);
         }
       }
 
@@ -274,13 +261,31 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       setItemOrder(nextOrder);
       setHiddenItemIds(nextHidden);
       setOrderLoaded(true);
+
+      // Migrate settings saved by older Grutto builds from local storage to
+      // account metadata once, without requiring the removed profiles column.
+      if (user?.id && localHasEncodedSettings && !localCloudSynced) {
+        try {
+          await persistSettings(nextOrder, nextHidden);
+          if (!cancelled) writeLocalSettings(nextOrder, nextHidden, true);
+        } catch (error) {
+          console.warn('Lokale menu-instellingen blijven bewaard; migratie naar accountmetadata is mislukt:', error);
+        }
+      } else if (user?.id && localHasEncodedSettings && !hasAccountSettings) {
+        try {
+          await persistSettings(nextOrder, nextHidden);
+          if (!cancelled) writeLocalSettings(nextOrder, nextHidden, true);
+        } catch (error) {
+          console.warn('Lokale menu-instellingen blijven bewaard; migratie naar accountmetadata is mislukt:', error);
+        }
+      }
     };
 
     void loadOrder();
     return () => {
       cancelled = true;
     };
-  }, [authLoading, clearPendingSave, hiddenStorageKey, localMetaKey, storageKey, user?.id]);
+  }, [authLoading, clearPendingSave, hiddenStorageKey, localMetaKey, persistSettings, storageKey, user?.id, user?.user_metadata, writeLocalSettings]);
 
   useEffect(() => clearPendingSave, [clearPendingSave]);
 
