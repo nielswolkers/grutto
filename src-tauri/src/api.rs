@@ -48,6 +48,45 @@ fn course_name(g: &Value) -> String {
         s(&g["vak"]["Omschrijving"]), s(&g["vak"]["omschrijving"]), s(&g["vak"]["Naam"]),
     ])
 }
+
+fn subject_name(subject: &Value) -> String {
+    first_string(&[
+        s(&subject["Omschrijving"]), s(&subject["omschrijving"]),
+        s(&subject["Naam"]), s(&subject["naam"]),
+        s(&subject["VakOmschrijving"]), s(&subject["vakOmschrijving"]),
+        s(&subject["VakNaam"]), s(&subject["vakNaam"]),
+    ])
+}
+
+fn add_course(courses: &mut Vec<String>, name: String) {
+    let name = name.trim().to_string();
+    if name.is_empty() { return; }
+    if !courses.iter().any(|existing| existing.eq_ignore_ascii_case(&name)) {
+        courses.push(name);
+    }
+}
+
+/// Magister includes the student's enrolled subjects on enrollments and
+/// appointment records as a Vakken array. Keep this separate from grades:
+/// a course with no posted grades must still be available in the study timer.
+fn collect_courses(value: &Value, courses: &mut Vec<String>) {
+    for key in ["Vakken", "vakken"] {
+        if let Some(subjects) = value[key].as_array() {
+            for subject in subjects {
+                add_course(courses, subject_name(subject));
+            }
+        }
+    }
+
+    for key in ["Vak", "vak"] {
+        let subject = &value[key];
+        if subject.is_object() {
+            add_course(courses, subject_name(subject));
+        } else if let Some(name) = s(subject) {
+            add_course(courses, name);
+        }
+    }
+}
 fn grade_string(g: &Value) -> String {
     first_string(&[s(&g["CijferStr"]), s(&g["waarde"])])
 }
@@ -159,9 +198,12 @@ impl MagisterClient {
             let all = items(&grades_json);
             let mut grades = Vec::new();
             let mut averages: Vec<CourseAverage> = Vec::new();
+            let mut courses = Vec::new();
 
+            collect_courses(&year, &mut courses);
             for g in &all {
                 let course = course_name(g);
+                add_course(&mut courses, course.clone());
                 let value = grade_string(g);
                 if is_average(g) && !course.is_empty() && !value.is_empty() {
                     if let Some(existing) = averages.iter_mut().find(|a| a.course == course) {
@@ -193,11 +235,39 @@ impl MagisterClient {
                 grades.push(GradeRow { course, title, grade: value, weight, subtitle, date, period, pta, passed, column_id: col });
             }
 
+            for course in self.fetch_courses(pid, &begin, &end).await {
+                add_course(&mut courses, course);
+            }
+            courses.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
+
             let attendance = self.fetch_attendance(pid, &begin, &end).await.unwrap_or_default();
-            result.push(SchoolYearData { id: yid, label, begin, end, grades, course_averages: averages, attendance });
+            result.push(SchoolYearData { id: yid, label, begin, end, grades, course_averages: averages, courses, attendance });
         }
         if result.is_empty() { return Err("No usable school years were returned by Magister".into()); }
         Ok(result)
+    }
+
+    async fn fetch_courses(&mut self, pid: i64, begin: &str, end: &str) -> Vec<String> {
+        let b = self.base.clone();
+        let from = date_only(begin);
+        let until = date_only(end);
+        let url = format!("{b}/api/leerlingen/{pid}/afspraken?status=actief&begin={from}&einde={until}");
+        let mut courses = Vec::new();
+
+        match self.get_json(&url).await {
+            Ok(appointments) => {
+                for appointment in items(&appointments) {
+                    collect_courses(&appointment, &mut courses);
+                }
+            }
+            Err(error) => {
+                // Grade overview / enrollment data remain usable when the
+                // school disables timetable access for this Magister account.
+                eprintln!("Magister vakken uit lesafspraken konden niet worden geladen: {error}");
+            }
+        }
+
+        courses
     }
 
     async fn fetch_attendance(&mut self, pid: i64, begin: &str, end: &str) -> Result<AttendanceSummary, String> {

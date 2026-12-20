@@ -9,8 +9,70 @@ export type GradeRow = {
 };
 export type CourseAverage = { course: string; average: string };
 export type Attendance = { total_lessons: number; absent: number; sick: number; unauthorized: number; late: number; excused: number; present: number; percentage: number };
-export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; attendance: Attendance };
+export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; attendance: Attendance };
 export type YearInfo = { id: number; class_label: string; period: string; begin: string };
+
+function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
+  const unique = new Map<string, string>();
+  for (const raw of names) {
+    const name = raw?.trim();
+    if (!name) continue;
+    const key = name.toLocaleLowerCase("nl-NL");
+    if (!unique.has(key)) unique.set(key, name);
+  }
+  return [...unique.values()].sort((a, b) => a.localeCompare(b, "nl-NL"));
+}
+
+async function ensureMagisterSubjects(userId: string, courses: string[]) {
+  if (courses.length === 0) return;
+
+  const { data: existing, error: readError } = await supabase
+    .from("subjects")
+    .select("id, name, source, sort_order")
+    .eq("user_id", userId)
+    .order("sort_order", { ascending: true });
+  if (readError) throw readError;
+
+  const byName = new Map<string, Array<{ id: string; source: string | null }>>();
+  for (const subject of existing ?? []) {
+    const key = subject.name.trim().toLocaleLowerCase("nl-NL");
+    const rows = byName.get(key) ?? [];
+    rows.push({ id: subject.id, source: subject.source });
+    byName.set(key, rows);
+  }
+
+  const toInsert: Array<{ user_id: string; name: string; emoji: string; sort_order: number; source: string }> = [];
+  const toMarkMagister: string[] = [];
+  for (const course of courses) {
+    const key = course.toLocaleLowerCase("nl-NL");
+    const matches = byName.get(key);
+    if (matches?.length) {
+      toMarkMagister.push(...matches.filter((row) => row.source !== "magister").map((row) => row.id));
+    } else {
+      toInsert.push({
+        user_id: userId,
+        name: course,
+        emoji: "📚",
+        sort_order: (existing?.length ?? 0) + toInsert.length,
+        source: "magister",
+      });
+      byName.set(key, [{ id: "", source: "magister" }]);
+    }
+  }
+
+  if (toMarkMagister.length > 0) {
+    const { error } = await supabase
+      .from("subjects")
+      .update({ source: "magister" })
+      .in("id", toMarkMagister);
+    if (error) throw error;
+  }
+
+  if (toInsert.length > 0) {
+    const { error } = await supabase.from("subjects").insert(toInsert);
+    if (error) throw error;
+  }
+}
 
 export function formatGradeIncrease(value: number): string {
   const rounded = Math.round(value * 100) / 100;
@@ -115,18 +177,33 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
     return { ...year, grades };
   });
 
+  const importedCourses = uniqueCourseNames(yearsWithGradeChanges.flatMap((year) => [
+    ...(year.courses ?? []),
+    ...year.grades.map((grade) => grade.course),
+    ...year.course_averages.map((average) => average.course),
+  ]));
+
   const now = new Date().toISOString();
   const { error } = await supabase.from("magister_connections").upsert({
-    user_id: user.id, refresh_token: refreshToken, selected_year_ids: yearIds, last_synced_at: now, updated_at: now,
+    user_id: user.id,
+    refresh_token: refreshToken,
+    selected_year_ids: yearIds,
+    courses: importedCourses,
+    last_synced_at: now,
+    updated_at: now,
   });
   if (error) throw error;
   if (yearsWithGradeChanges.length) {
     const { error: e2 } = await supabase.from("magister_years").upsert(yearsWithGradeChanges.map((y) => ({
       user_id: user.id, year_id: y.id, label: y.label, begin_date: y.begin, end_date: y.end,
-      grades: y.grades as any, course_averages: y.course_averages as any, attendance: y.attendance as any, synced_at: now,
+      grades: y.grades as any, course_averages: y.course_averages as any,
+      courses: uniqueCourseNames([...(y.courses ?? []), ...y.grades.map((grade) => grade.course), ...y.course_averages.map((average) => average.course)]) as any,
+      attendance: y.attendance as any, synced_at: now,
     })), { onConflict: "user_id,year_id" });
     if (e2) throw e2;
   }
+  await ensureMagisterSubjects(user.id, importedCourses);
+  window.dispatchEvent(new Event("subjects-updated"));
   window.dispatchEvent(new Event("magister-updated"));
 }
 
@@ -134,7 +211,9 @@ export async function loadYears(): Promise<SchoolYear[]> {
   const { data } = await supabase.from("magister_years").select("*").order("begin_date", { ascending: false });
   return (data ?? []).map((r: any) => ({
     id: Number(r.year_id), label: r.label, begin: r.begin_date ?? "", end: r.end_date ?? "",
-    grades: r.grades ?? [], course_averages: r.course_averages ?? [], attendance: r.attendance ?? {},
+    grades: r.grades ?? [], course_averages: r.course_averages ?? [],
+    courses: Array.isArray(r.courses) ? r.courses : [],
+    attendance: r.attendance ?? {},
   }));
 }
 

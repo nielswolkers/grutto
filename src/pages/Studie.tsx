@@ -68,6 +68,24 @@ interface StudySession {
   duration_minutes?: number;
 }
 
+const DEFAULT_STUDY_COURSES = [
+  "Natuurkunde", "Wiskunde", "Scheikunde", "Biologie", "Economie",
+  "Bedrijfseconomie", "Geschiedenis", "BSM", "Engels", "Duits",
+  "Frans", "Nederlands", "Spaans", "Informatica",
+  "Maatschappijwetenschappen", "Aardrijkskunde",
+];
+
+function uniqueTimerCourseNames(names: Array<string | null | undefined>): string[] {
+  const unique = new Map<string, string>();
+  for (const raw of names) {
+    const name = raw?.trim();
+    if (!name) continue;
+    const key = name.toLocaleLowerCase("nl-NL");
+    if (!unique.has(key)) unique.set(key, name);
+  }
+  return [...unique.values()].sort((a, b) => a.localeCompare(b, "nl-NL"));
+}
+
 // Owner Member Card Component
 function OwnerMemberCard({
   ownerId,
@@ -228,6 +246,7 @@ export default function Studie() {
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [currentSubjectName, setCurrentSubjectName] = useState<string | null>(null);
   const [startingSubject, setStartingSubject] = useState<string | null>(null);
+  const [timerCourses, setTimerCourses] = useState<string[]>(DEFAULT_STUDY_COURSES);
 
   // Confetti for first visit
   const [showConfetti, setShowConfetti] = useState(false);
@@ -547,37 +566,96 @@ export default function Studie() {
     setTodayStudyTimes(timesMap);
   };
 
-  const COURSES = [
-    "Natuurkunde", "Wiskunde", "Scheikunde", "Biologie", "Economie",
-    "Bedrijfseconomie", "Geschiedenis", "BSM", "Engels", "Duits",
-    "Frans", "Nederlands", "Spaans", "Informatica",
-    "Maatschappijwetenschappen", "Aardrijkskunde",
-  ];
+  const loadTimerCourses = async () => {
+    if (!user) {
+      setTimerCourses(DEFAULT_STUDY_COURSES);
+      return;
+    }
 
-  // Finds the user's subject by name, creating it when it doesn't exist yet
-  const ensureSubject = async (name: string) => {
+    try {
+      const [connectionResult, subjectsResult] = await Promise.all([
+        supabase
+          .from("magister_connections")
+          .select("courses")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("subjects")
+          .select("id, name, source, sort_order")
+          .eq("user_id", user.id)
+          .order("sort_order", { ascending: true }),
+      ]);
+
+      if (connectionResult.error) throw connectionResult.error;
+      if (subjectsResult.error) throw subjectsResult.error;
+
+      const subjectRows = subjectsResult.data ?? [];
+      const connected = Boolean(connectionResult.data);
+      let importedCourses = uniqueTimerCourseNames(connectionResult.data?.courses ?? []);
+
+      // Older Magister connections may not yet have a populated course list.
+      // Recover it from the saved years if necessary.
+      if (connected && importedCourses.length === 0) {
+        const { data: savedYears, error } = await supabase
+          .from("magister_years")
+          .select("courses, grades, course_averages")
+          .eq("user_id", user.id);
+        if (error) throw error;
+        importedCourses = uniqueTimerCourseNames((savedYears ?? []).flatMap((year: any) => [
+          ...(Array.isArray(year.courses) ? year.courses : []),
+          ...(Array.isArray(year.grades) ? year.grades.map((grade: any) => grade.course) : []),
+          ...(Array.isArray(year.course_averages) ? year.course_averages.map((average: any) => average.course) : []),
+        ]));
+      }
+
+      const managedSubjects = subjectRows
+        .filter((subject) => subject.source === "manual")
+        .map((subject) => subject.name);
+      const importedSubjectRows = subjectRows
+        .filter((subject) => subject.source === "magister")
+        .map((subject) => subject.name);
+
+      const nextCourses = connected
+        ? uniqueTimerCourseNames([...importedCourses, ...importedSubjectRows, ...managedSubjects])
+        : uniqueTimerCourseNames([
+            ...DEFAULT_STUDY_COURSES,
+            ...subjectRows.filter((subject) => subject.source !== "legacy_timer").map((subject) => subject.name),
+          ]);
+
+      setTimerCourses(nextCourses);
+    } catch (error) {
+      console.error("Kon de vakken voor de studietimer niet laden:", error);
+      // Keep the timer usable if Magister or the subject list is temporarily unavailable.
+      setTimerCourses(DEFAULT_STUDY_COURSES);
+    }
+  };
+
+  useEffect(() => {
+    void loadTimerCourses();
+    const reloadTimerCourses = () => { void loadTimerCourses(); };
+    window.addEventListener("magister-updated", reloadTimerCourses);
+    window.addEventListener("subjects-updated", reloadTimerCourses);
+    return () => {
+      window.removeEventListener("magister-updated", reloadTimerCourses);
+      window.removeEventListener("subjects-updated", reloadTimerCourses);
+    };
+  }, [user?.id]);
+
+  // A timer selection is only linked to an existing Studiesets subject.
+  // Starting a session must never create a new subject as a side effect.
+  const findExistingSubjectId = async (name: string) => {
     if (!user) return null;
-
-    const { data: existing } = await supabase
+    const { data, error } = await supabase
       .from("subjects")
       .select("id")
       .eq("user_id", user.id)
       .eq("name", name)
       .maybeSingle();
-
-    if (existing?.id) return existing.id;
-
-    const { data: created, error } = await supabase
-      .from("subjects")
-      .insert({ user_id: user.id, name })
-      .select("id")
-      .single();
-
     if (error) {
-      console.error("Failed to create subject:", error);
+      console.warn("Could not link timer session to a saved subject:", error);
       return null;
     }
-    return created.id;
+    return data?.id ?? null;
   };
 
   const startStudySession = async (courseName: string, isPomodoro = false): Promise<number | null> => {
@@ -592,7 +670,7 @@ export default function Studie() {
         .eq("user_id", user.id)
         .eq("is_active", true);
 
-      const subjectId = await ensureSubject(courseName);
+      const subjectId = await findExistingSubjectId(courseName);
 
       const nowIso = new Date().toISOString();
       const { data, error } = await supabase
@@ -1924,7 +2002,7 @@ export default function Studie() {
                       <DialogTitle>Welk vak ga je studeren?</DialogTitle>
                     </DialogHeader>
                     <div className="grid grid-cols-2 gap-2 pt-2">
-                      {COURSES.map((course) => (
+                      {timerCourses.map((course) => (
                         <Button
                           key={course}
                           variant="outline"
@@ -1950,7 +2028,7 @@ export default function Studie() {
           onFocusPause={pausePomodoroStudySession}
           onStartSession={startPomodoroStudySession}
           onEndSession={stopStudySession}
-          courses={COURSES}
+          courses={timerCourses}
           settingsRequest={pomodoroSettingsRequest}
           onSettingsRequestHandled={() => setPomodoroSettingsRequest(0)}
           studyElapsedSeconds={elapsedTime}

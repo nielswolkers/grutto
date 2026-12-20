@@ -790,6 +790,7 @@ export type Database = {
       magister_connections: {
         Row: {
           connected_at: string
+          courses: string[]
           last_synced_at: string | null
           refresh_token: string | null
           selected_year_ids: number[]
@@ -799,6 +800,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           connected_at?: string
+          courses?: string[]
           last_synced_at?: string | null
           refresh_token?: string | null
           selected_year_ids?: number[]
@@ -807,6 +809,7 @@ export type Database = {
         }
         Update: {
           connected_at?: string
+          courses?: string[]
           last_synced_at?: string | null
           refresh_token?: string | null
           selected_year_ids?: number[]
@@ -820,6 +823,7 @@ export type Database = {
           attendance: NonNullable<Json>
           begin_date: string | null
           course_averages: NonNullable<Json>
+          courses: NonNullable<Json>
           end_date: string | null
           grades: NonNullable<Json>
           id: string
@@ -833,6 +837,7 @@ export type Database = {
           attendance?: NonNullable<Json>
           begin_date?: string | null
           course_averages?: NonNullable<Json>
+          courses?: NonNullable<Json>
           end_date?: string | null
           grades?: NonNullable<Json>
           id?: string
@@ -845,6 +850,7 @@ export type Database = {
           attendance?: NonNullable<Json>
           begin_date?: string | null
           course_averages?: NonNullable<Json>
+          courses?: NonNullable<Json>
           end_date?: string | null
           grades?: NonNullable<Json>
           id?: string
@@ -1595,6 +1601,7 @@ export type Database = {
           id: string
           name: string
           sort_order: number | null
+          source: string
           updated_at: string
           user_id: string
         }
@@ -1606,6 +1613,7 @@ export type Database = {
           id?: string
           name: string
           sort_order?: number | null
+          source?: string
           updated_at?: string
           user_id: string
         }
@@ -1616,6 +1624,7 @@ export type Database = {
           id?: string
           name?: string
           sort_order?: number | null
+          source?: string
           updated_at?: string
           user_id?: string
         }

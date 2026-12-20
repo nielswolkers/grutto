@@ -38,10 +38,11 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
     if (!v?.name.trim()) return;
     const { error } = await supabase
       .from("subjects")
-      .update({ name: v.name.trim(), emoji: v.emoji || "📚" })
+      .update({ name: v.name.trim(), emoji: v.emoji || "📚", source: "manual" })
       .eq("id", id);
     if (error) return toast.error("Kon vak niet opslaan");
     toast.success("Opgeslagen");
+    window.dispatchEvent(new Event("subjects-updated"));
     onChanged();
   }
 
@@ -50,6 +51,7 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
     const { error } = await supabase.from("subjects").delete().eq("id", id);
     if (error) return toast.error("Kon vak niet verwijderen");
     toast.success("Vak verwijderd");
+    window.dispatchEvent(new Event("subjects-updated"));
     onChanged();
   }
 
@@ -64,6 +66,7 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
           name: newSubjectName.trim(),
           emoji: newSubjectEmoji || "📚",
           sort_order: subjects.length,
+          source: "manual",
         })
         .select("id")
         .single();
@@ -72,6 +75,7 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
       setNewSubjectName("");
       setNewSubjectEmoji("📚");
       toast.success("Vak toegevoegd");
+      window.dispatchEvent(new Event("subjects-updated"));
       await onChanged(data.id);
     } catch (error) {
       console.error("Kon vak niet toevoegen:", error);

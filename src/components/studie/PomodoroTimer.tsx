@@ -278,6 +278,12 @@ export default function PomodoroTimer({
   }, [onFocusPause]);
 
   useEffect(() => {
+    setSelectedSubject((current) =>
+      current && courses.includes(current) ? current : (courses[0] ?? "")
+    );
+  }, [courses]);
+
+  useEffect(() => {
     onEndSessionRef.current = onEndSession;
   }, [onEndSession]);
 

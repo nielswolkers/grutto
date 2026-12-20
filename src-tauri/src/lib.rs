@@ -20,7 +20,7 @@ pub struct AttendanceSummary {
 pub struct SchoolYearData {
     pub id: i64, pub label: String, pub begin: String, pub end: String,
     pub grades: Vec<GradeRow>, pub course_averages: Vec<CourseAverage>,
-    pub attendance: AttendanceSummary,
+    pub courses: Vec<String>, pub attendance: AttendanceSummary,
 }
 #[derive(Serialize, Clone)]
 pub struct YearInfo { pub id: i64, pub class_label: String, pub period: String, pub begin: String }
