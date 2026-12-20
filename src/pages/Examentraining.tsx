@@ -154,8 +154,9 @@ export default function Examentraining() {
       const eligibleSubjects = availableSubjects.filter((name) => initialLevel !== "HAVO" || !havoExcludedSubjects.includes(name));
       const firstSubject = eligibleSubjects[0] || "Biologie";
       const savedSubject = profile?.selected_subjects?.[0];
-      const savedSubjectAllowed = Boolean(savedSubject && (initialLevel !== "HAVO" || !havoExcludedSubjects.includes(savedSubject)));
-      const initialSubject = savedSubjectAllowed ? savedSubject : firstSubject;
+      const initialSubject = savedSubject && (initialLevel !== "HAVO" || !havoExcludedSubjects.includes(savedSubject))
+        ? savedSubject
+        : firstSubject;
       setSubject(initialSubject);
 
       // Recover missing levels from existing imports and correct outdated
