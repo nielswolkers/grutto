@@ -111,6 +111,11 @@ interface AdminRequest {
   requester?: { full_name: string; display_name: string | null; username: string };
 }
 
+const getGroupPostReference = (notification: { group_id?: string | null; group_message_id?: string | null; message: string }) => ({
+  groupId: notification.group_id || notification.message.match(/\\[group_id:([0-9a-f-]{36})\\]/i)?.[1] || null,
+  postId: notification.group_message_id || notification.message.match(/\\[post_id:([0-9a-f-]{36})\\]/i)?.[1] || null,
+});
+
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
@@ -130,15 +135,29 @@ const Meldingen = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
-      loadNotifications();
-      loadFollowRequests();
-      loadEventInvitations();
-      loadGroupInvitations();
-      loadGroupJoinRequests();
-      loadAdminRequests();
-      markAllAsReadOnOpen();
-    }
+    if (!user) return;
+
+    void loadNotifications();
+    void loadFollowRequests();
+    void loadEventInvitations();
+    void loadGroupInvitations();
+    void loadGroupJoinRequests();
+    void loadAdminRequests();
+    void markAllAsReadOnOpen();
+
+    const channel = supabase
+      .channel("notifications-page-" + user.id)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: "recipient_id=eq." + user.id,
+      }, () => {
+        void loadNotifications();
+      })
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
   }, [user]);
 
   const loadAdminRequests = async () => {
@@ -394,8 +413,11 @@ const Meldingen = () => {
       const rows = notifData || [];
       const senderIds = [...new Set(rows.map((notification) => notification.sender_id))];
       const fileIds = [...new Set(rows.map((notification) => notification.file_id).filter((id): id is string => !!id))];
-      const groupPostIds = [...new Set(rows
-        .map((notification) => notification.group_message_id)
+      const groupPostRefs = rows
+        .filter((notification) => notification.type === "group_post")
+        .map((notification) => getGroupPostReference(notification));
+      const groupPostIds = [...new Set(groupPostRefs
+        .map((reference) => reference.postId)
         .filter((id): id is string => !!id))];
 
       const [profilesResult, filesResult, groupPostsResult] = await Promise.all([
@@ -420,7 +442,7 @@ const Meldingen = () => {
 
       const postRows = groupPostsResult.data || [];
       const groupIds = [...new Set([
-        ...rows.map((notification) => notification.group_id).filter((id): id is string => !!id),
+        ...rows.map((notification) => getGroupPostReference(notification).groupId).filter((id): id is string => !!id),
         ...postRows.map((post) => post.group_id),
       ])];
       const sharedSetIds = [...new Set(postRows
@@ -451,14 +473,15 @@ const Meldingen = () => {
         study_set: post.study_set_id ? sharedSetMap.get(post.study_set_id) : undefined,
       }]));
 
-      const enrichedNotifications = rows.map((notification) => ({
-        ...notification,
-        profiles: profileMap.get(notification.sender_id),
-        files: notification.file_id ? fileMap.get(notification.file_id) : undefined,
-        groupPost: notification.group_message_id
-          ? postMap.get(notification.group_message_id)
-          : undefined,
-      }));
+      const enrichedNotifications = rows.map((notification) => {
+        const postReference = getGroupPostReference(notification);
+        return {
+          ...notification,
+          profiles: profileMap.get(notification.sender_id),
+          files: notification.file_id ? fileMap.get(notification.file_id) : undefined,
+          groupPost: postReference.postId ? postMap.get(postReference.postId) : undefined,
+        };
+      });
 
       setNotifications(enrichedNotifications as Notification[]);
     } catch (error) {
