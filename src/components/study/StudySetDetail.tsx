@@ -56,7 +56,7 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
 
   useEffect(() => {
-    if (!user || !set || set.isOwner) return;
+    if (!user || !set) return;
 
     let active = true;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +70,10 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => { void refreshLatest(); }, 180);
     };
+
+    const refreshFromShareEvent = () => scheduleRefresh();
+    window.addEventListener("study-set-shares-updated", refreshFromShareEvent);
+    window.addEventListener("study-set-group-shared", refreshFromShareEvent);
 
     const channel = supabase
       .channel(`live-study-set-${setId}-${user.id}`)
@@ -85,11 +89,30 @@ export default function StudySetDetail({ setId, onBack, subjects = [] }: Props) 
         table: "study_cards",
         filter: `set_id=eq.${setId}`,
       }, scheduleRefresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_set_shares",
+        filter: `set_id=eq.${setId}`,
+      }, scheduleRefresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_set_group_shares",
+        filter: `set_id=eq.${setId}`,
+      }, scheduleRefresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "study_set_group_share_members",
+      }, scheduleRefresh)
       .subscribe();
 
     return () => {
       active = false;
       if (refreshTimer) clearTimeout(refreshTimer);
+      window.removeEventListener("study-set-shares-updated", refreshFromShareEvent);
+      window.removeEventListener("study-set-group-shared", refreshFromShareEvent);
       void supabase.removeChannel(channel);
     };
   }, [setId, user?.id, set?.isOwner]);
