@@ -446,15 +446,15 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           >
                             {!selectedSubjectId && (() => {
                               const subject = subjects.find((item) => item.id === set.subjectId);
-                              return subject ? (
+                              return (
                                 <span
-                                  title={subject.name}
+                                  title={subject?.name || "Kies een vak voor deze studieset"}
                                   className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-muted/90 px-2.5 py-1 text-[11px] font-medium leading-none text-muted-foreground"
                                 >
-                                  <span>{subject.emoji}</span>
-                                  <span className="truncate">{subject.name}</span>
+                                  <span>{subject?.emoji || "🏷️"}</span>
+                                  <span className="truncate">{subject?.name || "Vak kiezen"}</span>
                                 </span>
-                              ) : null;
+                              );
                             })()}
                             <CardContent className="p-5">
                               <div className="h-24 flex items-center justify-center mb-3">
