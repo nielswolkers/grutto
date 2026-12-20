@@ -20,8 +20,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-SET row_security = off
-AS $$
+AS $
 DECLARE
   v_group_name text;
 BEGIN
