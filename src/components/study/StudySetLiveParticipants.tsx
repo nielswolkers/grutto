@@ -52,7 +52,7 @@ export default function StudySetLiveParticipants({ participants }: Props) {
               type="button"
               aria-label={`Toon ${participants.length - 2} overige deelnemers`}
               onClick={(event) => event.stopPropagation()}
-              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted text-[11px] font-bold tracking-[1px] text-foreground shadow-sm transition-transform hover:z-30 hover:scale-110"
+              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted text-[11px] font-bold tracking-[1px] text-black shadow-sm transition-transform hover:z-30 hover:scale-110"
             >
               •••
             </button>
