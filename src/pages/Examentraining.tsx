@@ -759,6 +759,11 @@ function ExamSessionRunner({
     onFinish();
   };
 
+  const closeAndSave = async () => {
+    if (item) await persistAnswer(answer, studentQuestion, review);
+    onClose();
+  };
+
   const changeItem = async (nextIndex: number) => {
     if (item) await persistAnswer(answer, studentQuestion, review);
     setIndex(Math.max(0, Math.min(items.length - 1, nextIndex)));
@@ -772,7 +777,7 @@ function ExamSessionRunner({
   return (
     <div className="mx-auto flex min-h-[calc(100vh-7rem)] max-w-7xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={onClose} className="-ml-2"><ArrowLeft className="mr-2 h-4 w-4" /> Terug naar overzicht</Button>
+        <Button variant="ghost" onClick={() => void closeAndSave()} className="-ml-2"><ArrowLeft className="mr-2 h-4 w-4" /> Terug naar overzicht</Button>
         <div className="text-sm text-muted-foreground">{session.subject} · {session.level} · {session.topic_title || "Oefenmix"}</div>
         <Button variant="outline" className="rounded-full" onClick={() => void finishCurrentSession()}><CheckCircle2 className="mr-2 h-4 w-4" /> Sessie afronden</Button>
       </div>
