@@ -337,7 +337,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && selectedStudySetId && (
         <StudySetDetail
           setId={selectedStudySetId}
-          subjects={subjects}
           onBack={() => { setSelectedStudySetId(null); reloadStudySets(); }}
         />
       )}
