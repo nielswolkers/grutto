@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Activity, ArrowUpRight, BarChart3, BookOpen, Calendar, Check,
+  ArrowUpRight, BarChart3, BookOpen, Calendar, Check, ClipboardCheck,
   CheckSquare, Compass, FileText, GraduationCap, Home, Layers,
   Loader2, Pin, Presentation, Sparkles, Users,
 } from "lucide-react";
@@ -36,7 +36,7 @@ const APPS = [
     name: "Studie",
     description: "Start studiesessies, gebruik timers en werk samen in studiegroepen.",
     path: "/studie",
-    icon: Activity,
+    icon: GraduationCap,
     color: "from-emerald-500/15 to-teal-400/5",
     pinned: true,
   },
@@ -126,7 +126,7 @@ const APPS = [
     name: "Examentrainer",
     description: "Bereid je voor met echte centrale examenopgaven en gerichte oefening.",
     path: "/examentraining",
-    icon: GraduationCap,
+    icon: ClipboardCheck,
     color: "from-primary/15 to-primary/5",
     pinned: false,
   },
