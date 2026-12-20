@@ -283,14 +283,14 @@ export function Sidebar() {
     if (savingMenu) return;
     setSavingMenu(true);
     try {
-      const cloudSynced = await saveSidebarSettings(draftOrder, draftHiddenItemIds);
+      const saveResult = await saveSidebarSettings(draftOrder, draftHiddenItemIds);
       setIsEditingMenu(false);
-      if (cloudSynced) {
+      if (saveResult.cloudSynced) {
         toast.success('Je menu-instellingen zijn opgeslagen.');
       } else {
         toast.success('Je menu-instellingen zijn lokaal opgeslagen.', {
-          description: 'Synchronisatie met je account is niet gelukt. De instellingen blijven op deze browser bewaard.',
-          duration: 6000,
+          description: `Account-synchronisatie mislukt: ${saveResult.syncError || 'onbekende fout'}`,
+          duration: 9000,
         });
       }
     } catch (error) {
