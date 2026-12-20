@@ -619,14 +619,15 @@ export default function Studie() {
         ? uniqueTimerCourseNames([...importedCourses, ...importedSubjectRows, ...managedSubjects])
         : uniqueTimerCourseNames([
             ...DEFAULT_STUDY_COURSES,
-            ...subjectRows.filter((subject) => subject.source !== "legacy_timer").map((subject) => subject.name),
+            ...subjectRows.filter((subject) => subject.source === "manual").map((subject) => subject.name),
           ]);
 
       setTimerCourses(nextCourses);
     } catch (error) {
       console.error("Kon de vakken voor de studietimer niet laden:", error);
-      // Keep the timer usable if Magister or the subject list is temporarily unavailable.
-      setTimerCourses(DEFAULT_STUDY_COURSES);
+      // Do not show the generic list when the app cannot determine whether
+      // this account has an imported Magister schedule.
+      setTimerCourses([]);
     }
   };
 
@@ -2002,7 +2003,11 @@ export default function Studie() {
                       <DialogTitle>Welk vak ga je studeren?</DialogTitle>
                     </DialogHeader>
                     <div className="grid grid-cols-2 gap-2 pt-2">
-                      {timerCourses.map((course) => (
+                      {timerCourses.length === 0 ? (
+                        <p className="col-span-2 text-sm text-muted-foreground">
+                          Geen vakken beschikbaar. Synchroniseer Magister of voeg een vak toe bij Studiesets.
+                        </p>
+                      ) : timerCourses.map((course) => (
                         <Button
                           key={course}
                           variant="outline"
