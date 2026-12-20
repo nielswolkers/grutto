@@ -109,7 +109,6 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         .limit(50);
       setResults((data || [])
         .filter((p: any) => mutualIds.has(p.user_id))
-        .slice(0, 10)
         .map((p: any) => ({
           id: p.user_id,
           username: p.username,
@@ -121,7 +120,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
   }, [query, mutualIds, followsLoaded]);
 
   const add = (u: PickedUser) => { onChange([...selected, u]); setQuery(""); setResults([]); };
-  const recents = getRecentUsers().filter((u) => !hidden(u.id)).slice(0, 5);
+  const recents = getRecentUsers().filter((u) => !hidden(u.id));
   const visibleResults = results.filter((u) => !hidden(u.id));
 
   return (
@@ -134,15 +133,25 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
       {query === "" && recents.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium">Laatst gebruikt:</p>
-          <div className="border rounded-lg overflow-hidden">
-            {recents.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
+          <div className="relative">
+            <div className="max-h-40 overflow-y-auto rounded-lg border">
+              {recents.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
+            </div>
+            {recents.length > 3 && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-9 rounded-b-lg bg-gradient-to-t from-background via-background/75 to-transparent" />
+            )}
           </div>
         </div>
       )}
 
       {visibleResults.length > 0 && (
-        <div className="border rounded-lg max-h-56 overflow-y-auto">
-          {visibleResults.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
+        <div className="relative">
+          <div className="max-h-40 overflow-y-auto rounded-lg border">
+            {visibleResults.map((u) => <UserRow key={u.id} u={u} onClick={() => add(u)} />)}
+          </div>
+          {visibleResults.length > 3 && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-9 rounded-b-lg bg-gradient-to-t from-background via-background/75 to-transparent" />
+          )}
         </div>
       )}
       {query.trim().length >= 2 && followsLoaded && visibleResults.length === 0 && (
