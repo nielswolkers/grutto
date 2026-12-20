@@ -25,6 +25,7 @@ import { fireConfetti } from "@/components/ConfettiOverlay";
 import PomodoroTimer from "@/components/studie/PomodoroTimer";
 import { AnimatePresence, motion } from "framer-motion";
 import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
+import { getCurrentMagisterCourses } from "@/lib/magister";
 
 interface StudyGroup {
   id: string;
@@ -573,12 +574,8 @@ export default function Studie() {
     }
 
     try {
-      const [connectionResult, subjectsResult] = await Promise.all([
-        supabase
-          .from("magister_connections")
-          .select("courses")
-          .eq("user_id", user.id)
-          .maybeSingle(),
+      const [currentMagisterCourses, subjectsResult] = await Promise.all([
+        getCurrentMagisterCourses(user.id),
         supabase
           .from("subjects")
           .select("id, name, source, sort_order")
@@ -586,40 +583,24 @@ export default function Studie() {
           .order("sort_order", { ascending: true }),
       ]);
 
-      if (connectionResult.error) throw connectionResult.error;
       if (subjectsResult.error) throw subjectsResult.error;
 
       const subjectRows = subjectsResult.data ?? [];
-      const connected = Boolean(connectionResult.data);
-      let importedCourses = uniqueTimerCourseNames(connectionResult.data?.courses ?? []);
-
-      // Older Magister connections may not yet have a populated course list.
-      // Recover it from the saved years if necessary.
-      if (connected && importedCourses.length === 0) {
-        const { data: savedYears, error } = await supabase
-          .from("magister_years")
-          .select("courses, grades, course_averages")
-          .eq("user_id", user.id);
-        if (error) throw error;
-        importedCourses = uniqueTimerCourseNames((savedYears ?? []).flatMap((year: any) => [
-          ...(Array.isArray(year.courses) ? year.courses : []),
-          ...(Array.isArray(year.grades) ? year.grades.map((grade: any) => grade.course) : []),
-          ...(Array.isArray(year.course_averages) ? year.course_averages.map((average: any) => average.course) : []),
-        ]));
-      }
+      const connected = currentMagisterCourses !== null;
+      const importedCourses = currentMagisterCourses ?? [];
 
       const managedSubjects = subjectRows
         .filter((subject) => subject.source === "manual")
         .map((subject) => subject.name);
-      const importedSubjectRows = subjectRows
-        .filter((subject) => subject.source === "magister")
-        .map((subject) => subject.name);
 
+      // For a connected Magister account, the saved, date-verified current
+      // school year is the only source of imported timer options. Historical
+      // Magister rows remain stored for Studiesets history but are not options.
       const nextCourses = connected
-        ? uniqueTimerCourseNames([...importedCourses, ...importedSubjectRows, ...managedSubjects])
+        ? uniqueTimerCourseNames([...importedCourses, ...managedSubjects])
         : uniqueTimerCourseNames([
             ...DEFAULT_STUDY_COURSES,
-            ...subjectRows.filter((subject) => subject.source === "manual").map((subject) => subject.name),
+            ...managedSubjects,
           ]);
 
       setTimerCourses(nextCourses);
