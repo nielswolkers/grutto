@@ -44,7 +44,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.study_set_group_shares gs
@@ -52,7 +52,7 @@ AS $
     WHERE gs.id = p_group_share_id
       AND s.owner_id = auth.uid()
   );
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.has_live_study_set_group_access(p_set_id uuid)
 RETURNS boolean
@@ -60,7 +60,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.study_set_group_shares gs
@@ -70,7 +70,7 @@ AS $
       AND gs.shared_by_user_id = s.owner_id
       AND gm.user_id = auth.uid()
   );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.is_study_set_group_share_owner(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.has_live_study_set_group_access(uuid) FROM PUBLIC;
