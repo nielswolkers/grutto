@@ -393,12 +393,12 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
     target.classList.add("ring-2", "ring-primary", "ring-offset-2");
     const highlightTimeout = window.setTimeout(() => {
       target.classList.remove("ring-2", "ring-primary", "ring-offset-2");
-    }, 2600);
 
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete("groupId");
-    nextParams.delete("postId");
-    setSearchParams(nextParams, { replace: true });
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("groupId");
+      nextParams.delete("postId");
+      setSearchParams(nextParams, { replace: true });
+    }, 2600);
 
     return () => window.clearTimeout(highlightTimeout);
   }, [targetPostId, loading, posts, searchParams, setSearchParams]);
