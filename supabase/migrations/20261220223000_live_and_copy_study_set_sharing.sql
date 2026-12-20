@@ -171,8 +171,8 @@ AS $$
             )
         )
       )
-  )
-  WITH live_participants AS (
+  ),
+  live_participants AS (
     -- The source-set owner is a participant too. It is omitted only for
     -- that owner because the UI shows other participants, not the viewer.
     SELECT a.id AS set_id, a.owner_id AS user_id
