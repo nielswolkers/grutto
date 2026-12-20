@@ -1,7 +1,7 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
-  Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
-  ClipboardCheck, type LucideIcon,
+  Compass, GraduationCap, Sparkles, Layers, Grip, Users, Presentation,
+  ClipboardCheck, Eye, EyeOff, Pencil, Check, type LucideIcon,
 } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { NavLink } from './NavLink';
@@ -14,6 +14,7 @@ import { useGruttoPlus } from '@/contexts/GruttoPlusContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useUnreadStudyGroupPosts } from '@/hooks/useUnreadStudyGroupPosts';
 import { useSidebarOrder } from '@/contexts/SidebarOrderContext';
+import { toast } from 'sonner';
 
 const EXPANDED_WIDTH = 256;
 const COLLAPSED_WIDTH = 72;
@@ -49,14 +50,14 @@ function SidebarReorderItem({
   isDraggingSidebar,
   canReorder,
   hasUnreadGroupPosts,
-  onDragEnd,
+  onHide,
 }: {
   item: SidebarMenuItem;
   textOpacity: number;
   isDraggingSidebar: boolean;
   canReorder: boolean;
   hasUnreadGroupPosts: boolean;
-  onDragEnd: () => void;
+  onHide: (id: string) => void;
 }) {
   const controls = useDragControls();
   const Icon = item.Icon;
@@ -80,7 +81,7 @@ function SidebarReorderItem({
     };
   }, [handlePressed]);
 
-  const showHandle = handleHovered && !hideHandleUntilLeave;
+  const showHandle = canReorder || (handleHovered && !hideHandleUntilLeave);
 
   return (
     <Reorder.Item
@@ -91,7 +92,6 @@ function SidebarReorderItem({
       dragControls={controls}
       dragMomentum={false}
       dragElastic={0.04}
-      onDragEnd={onDragEnd}
       whileDrag={{
         scale: 1.015,
         zIndex: 30,
@@ -106,7 +106,7 @@ function SidebarReorderItem({
     >
       <NavLink
         to={item.to}
-        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 pr-7 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+        className={"group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent " + (canReorder ? "pr-16" : "pr-7")}
         activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
       >
         <span className="relative flex-shrink-0">
@@ -133,27 +133,85 @@ function SidebarReorderItem({
       </NavLink>
 
       {canReorder && (
-        <button
-          type="button"
-          aria-label={`Verplaats ${item.label}`}
-          title="Sleep om te verplaatsen"
-          data-sidebar-reorder-handle
-          onPointerEnter={() => setHandleHovered(true)}
-          onPointerLeave={() => {
-            setHandleHovered(false);
-            setHideHandleUntilLeave(false);
-          }}
-          onPointerDown={(event) => {
-            setHandlePressed(true);
-            setHideHandleUntilLeave(false);
-            controls.start(event);
-          }}
-          className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing " + (showHandle ? "opacity-100" : "opacity-0")}
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        <>
+          <button
+            type="button"
+            aria-label={`Verberg ${item.label}`}
+            title={`Verberg ${item.label}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onHide(item.id);
+            }}
+            className="absolute right-8 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-sidebar-foreground/55 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <EyeOff className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Verplaats ${item.label}`}
+            title="Sleep om te verplaatsen"
+            data-sidebar-reorder-handle
+            onPointerEnter={() => setHandleHovered(true)}
+            onPointerLeave={() => {
+              setHandleHovered(false);
+              setHideHandleUntilLeave(false);
+            }}
+            onPointerDown={(event) => {
+              setHandlePressed(true);
+              setHideHandleUntilLeave(false);
+              controls.start(event);
+            }}
+            className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing " + (showHandle ? "opacity-100" : "opacity-0")}
+          >
+            <Grip className="h-4 w-4" />
+          </button>
+        </>
       )}
     </Reorder.Item>
+  );
+}
+
+function HiddenSidebarItem({
+  item,
+  textOpacity,
+  isDraggingSidebar,
+  onRestore,
+}: {
+  item: SidebarMenuItem;
+  textOpacity: number;
+  isDraggingSidebar: boolean;
+  onRestore: (id: string) => void;
+}) {
+  const Icon = item.Icon;
+  return (
+    <div className="relative flex items-center gap-3 rounded-lg px-3 py-2 pr-10 text-sidebar-foreground/40">
+      <Icon className="h-5 w-5 flex-shrink-0" />
+      <span
+        className="whitespace-nowrap overflow-hidden"
+        style={{
+          opacity: textOpacity,
+          transition: isDraggingSidebar ? 'none' : 'opacity 0.3s ease-out',
+        }}
+      >
+        {item.label}
+      </span>
+      <button
+        type="button"
+        aria-label={`Toon ${item.label} opnieuw`}
+        title={`Toon ${item.label} opnieuw`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onRestore(item.id);
+        }}
+        className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-sidebar-foreground/45 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+      >
+        <Eye className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
@@ -164,35 +222,86 @@ export function Sidebar() {
   const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
   const {
     itemOrder,
+    hiddenItemIds,
     orderLoaded,
     updateOrder,
-    persistCurrentOrder,
+    saveSidebarSettings,
   } = useSidebarOrder();
   const [isDragging, setIsDragging] = useState(false);
   const [currentWidth, setCurrentWidth] = useState(isCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH);
-  const sidebarRef = useRef<HTMLElement>(null);
   const dragStartXRef = useRef(0);
   const dragStartWidthRef = useRef(EXPANDED_WIDTH);
+  const [isEditingMenu, setIsEditingMenu] = useState(false);
+  const [draftOrder, setDraftOrder] = useState<string[]>([]);
+  const [draftHiddenItemIds, setDraftHiddenItemIds] = useState<string[]>([]);
+  const [savingMenu, setSavingMenu] = useState(false);
+
+  const activeOrder = isEditingMenu ? draftOrder : itemOrder;
+  const activeHiddenItems = isEditingMenu ? draftHiddenItemIds : hiddenItemIds;
 
   const visibleItems = useMemo(
-    () => itemOrder
+    () => activeOrder
       .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
       .filter((item): item is SidebarMenuItem => !!item
+        && !activeHiddenItems.includes(item.id)
         && (!item.plusOnly || plusEnabled)
-        && (!item.pinnedOnly || itemOrder.includes(item.id))),
-    [itemOrder, plusEnabled],
+        && (!item.pinnedOnly || activeOrder.includes(item.id))),
+    [activeOrder, activeHiddenItems, plusEnabled],
+  );
+
+  const hiddenItems = useMemo(
+    () => activeOrder
+      .filter((id) => activeHiddenItems.includes(id))
+      .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
+      .filter((item): item is SidebarMenuItem => !!item && (!item.plusOnly || plusEnabled)),
+    [activeOrder, activeHiddenItems, plusEnabled],
   );
 
   const handleReorder = (newVisibleOrder: string[]) => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
     let visibleIndex = 0;
-    const mergedOrder = itemOrder.map((id) =>
+    const mergedOrder = activeOrder.map((id) =>
       visibleIds.has(id) ? (newVisibleOrder[visibleIndex++] ?? id) : id,
     );
-    updateOrder(mergedOrder);
+
+    if (isEditingMenu) {
+      setDraftOrder(mergedOrder);
+    } else {
+      updateOrder(mergedOrder);
+    }
   };
 
-  // Sync currentWidth with isCollapsed state
+  const beginMenuEditing = () => {
+    setIsCollapsed(false);
+    setCurrentWidth(EXPANDED_WIDTH);
+    setDraftOrder(itemOrder);
+    setDraftHiddenItemIds(hiddenItemIds);
+    setIsEditingMenu(true);
+  };
+
+  const saveMenuEditing = async () => {
+    if (savingMenu) return;
+    setSavingMenu(true);
+    try {
+      await saveSidebarSettings(draftOrder, draftHiddenItemIds);
+      setIsEditingMenu(false);
+      toast.success('Je menu-instellingen zijn opgeslagen.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Je menu-instellingen konden niet worden opgeslagen.');
+    } finally {
+      setSavingMenu(false);
+    }
+  };
+
+  const hideMenuItem = (id: string) => {
+    setDraftHiddenItemIds((current) => current.includes(id) ? current : [...current, id]);
+  };
+
+  const restoreMenuItem = (id: string) => {
+    setDraftHiddenItemIds((current) => current.filter((itemId) => itemId !== id));
+  };
+
+  // Sync currentWidth with isCollapsed state.
   useEffect(() => {
     if (!isDragging) {
       setCurrentWidth(isCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH);
@@ -200,8 +309,9 @@ export function Sidebar() {
   }, [isCollapsed, isDragging]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (isEditingMenu) return;
     const target = e.target as HTMLElement;
-    if (target.closest('a, [data-sidebar-reorder-handle]')) return;
+    if (target.closest('a, button, [data-sidebar-reorder-handle]')) return;
 
     setIsDragging(true);
     dragStartXRef.current = e.clientX;
@@ -247,7 +357,7 @@ export function Sidebar() {
 
   const handleClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('a, button') || isDragging) return;
+    if (target.closest('a, button') || isDragging || isEditingMenu) return;
 
     setIsCollapsed(!isCollapsed);
     setCurrentWidth(isCollapsed ? EXPANDED_WIDTH : COLLAPSED_WIDTH);
@@ -258,7 +368,6 @@ export function Sidebar() {
 
   return (
     <aside
-      ref={sidebarRef}
       className="hidden md:flex h-screen sticky top-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar cursor-ew-resize select-none"
       style={{
         width: currentWidth,
@@ -289,29 +398,50 @@ export function Sidebar() {
         />
       </div>
 
-      {/* Main menu: items slide into their new position instead of swapping places. */}
+      {/* Main menu and, while editing, the separate hidden-items area. */}
       <nav className="min-h-0 flex-1 overflow-y-auto px-3" aria-busy={!orderLoaded}>
         <div className="mb-2 h-6" />
         {orderLoaded ? (
-          <Reorder.Group
-            axis="y"
-            as="div"
-            values={visibleItems.map((item) => item.id)}
-            onReorder={handleReorder}
-            className="space-y-1"
-          >
-            {visibleItems.map((item) => (
-              <SidebarReorderItem
-                key={item.id}
-                item={item}
-                textOpacity={textOpacity}
-                isDraggingSidebar={isDragging}
-                canReorder={orderLoaded && !isCollapsed}
-                hasUnreadGroupPosts={item.id === 'study' && unreadGroupIds.size > 0}
-                onDragEnd={() => { void persistCurrentOrder().catch(() => undefined); }}
-              />
-            ))}
-          </Reorder.Group>
+          <>
+            <Reorder.Group
+              axis="y"
+              as="div"
+              values={visibleItems.map((item) => item.id)}
+              onReorder={handleReorder}
+              className="space-y-1"
+            >
+              {visibleItems.map((item) => (
+                <SidebarReorderItem
+                  key={item.id}
+                  item={item}
+                  textOpacity={textOpacity}
+                  isDraggingSidebar={isDragging}
+                  canReorder={isEditingMenu && !isCollapsed}
+                  hasUnreadGroupPosts={item.id === 'study' && unreadGroupIds.size > 0}
+                  onHide={hideMenuItem}
+                />
+              ))}
+            </Reorder.Group>
+
+            {isEditingMenu && hiddenItems.length > 0 && (
+              <div className="mt-3 border-t border-sidebar-border/80 pt-2">
+                <p className="px-3 pb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-sidebar-foreground/35">
+                  Verborgen
+                </p>
+                <div className="space-y-1">
+                  {hiddenItems.map((item) => (
+                    <HiddenSidebarItem
+                      key={item.id}
+                      item={item}
+                      textOpacity={textOpacity}
+                      isDraggingSidebar={isDragging}
+                      onRestore={restoreMenuItem}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <div className="space-y-1" aria-hidden="true">
             {SIDEBAR_ITEMS.filter((item) => (!item.plusOnly || plusEnabled) && !item.pinnedOnly).map((item) => (
@@ -320,6 +450,24 @@ export function Sidebar() {
           </div>
         )}
       </nav>
+
+      {/* Editing control is revealed only when this narrow strip is hovered. */}
+      <div className={"group flex shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-9")}>
+        {!isCollapsed && (
+          <button
+            type="button"
+            onClick={isEditingMenu ? saveMenuEditing : beginMenuEditing}
+            disabled={savingMenu}
+            className={
+              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-accent hover:text-foreground disabled:cursor-wait " +
+              (isEditingMenu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100")
+            }
+          >
+            {isEditingMenu ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3 w-3" />}
+            {isEditingMenu ? (savingMenu ? 'Opslaan…' : 'Opslaan') : 'Bewerken'}
+          </button>
+        )}
+      </div>
 
       {/* Bottom Section stays fixed, separate from the reorderable main menu. */}
       <div className="space-y-1 border-t border-sidebar-border p-3">
