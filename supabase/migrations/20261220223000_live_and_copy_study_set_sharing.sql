@@ -86,17 +86,11 @@ CREATE POLICY "study_set_shares_update_sender"
   ON public.study_set_shares FOR UPDATE TO authenticated
   USING (
     auth.uid() = shared_by_user_id
-    AND EXISTS (
-      SELECT 1 FROM public.study_sets s
-      WHERE s.id = set_id AND s.owner_id = auth.uid()
-    )
+    AND public.is_study_set_owner(set_id)
   )
   WITH CHECK (
     auth.uid() = shared_by_user_id
-    AND EXISTS (
-      SELECT 1 FROM public.study_sets s
-      WHERE s.id = set_id AND s.owner_id = auth.uid()
-    )
+    AND public.is_study_set_owner(set_id)
     AND EXISTS (
       SELECT 1 FROM public.follows f1
       WHERE f1.follower_id = shared_by_user_id
