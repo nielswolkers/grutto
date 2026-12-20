@@ -9,7 +9,7 @@ import {
 } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, UsersRound, Loader2, Download } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Kaarten, Leren, Oefentoets } from "./StudyModes";
 import MatchMode from "./MatchMode";
@@ -20,7 +20,6 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import StudySetCardsEditor from "./StudySetCardsEditor";
 import StudySetLiveParticipants from "./StudySetLiveParticipants";
-import StudySetGroupShareDialog from "./StudySetGroupShareDialog";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
@@ -38,7 +37,6 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  const [showGroupShare, setShowGroupShare] = useState(false);
 
   const [resultScore, setResultScore] = useState(0);
   const [resultTotal, setResultTotal] = useState(0);
@@ -205,14 +203,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
       setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
       setEditCards(set.cards); setViewMode("edit");
     };
-    const exportCards = async () => {
-      try {
-        await navigator.clipboard.writeText(set.cards.map((card) => `${card.term}\t${card.definition}`).join("\n"));
-        toast.success("Kaarten gekopieerd");
-      } catch {
-        toast.error("Kopiëren mislukt");
-      }
-    };
+
 
     return (
       <div className="mx-auto max-w-6xl space-y-6">
@@ -264,14 +255,8 @@ export default function StudySetDetail({ setId, onBack }: Props) {
                 <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
                   <Share2 className="w-4 h-4" /> Delen
                 </Button>
-                <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowGroupShare(true)}>
-                  <UsersRound className="w-4 h-4" /> Studiegroep
-                </Button>
               </>
             )}
-            <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={exportCards}>
-              <Download className="w-4 h-4" /> Exporteren
-            </Button>
             {(set.isOwner || set.canEdit) && (
               <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={openEditor}>
                 <Pencil className="w-4 h-4" /> Bewerken
@@ -293,7 +278,6 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         </div>
 
         <StudySetShareDialog setId={set.id} setTitle={set.title} open={showShare} onClose={() => setShowShare(false)} />
-        <StudySetGroupShareDialog setId={set.id} setTitle={set.title} open={showGroupShare} onClose={() => setShowGroupShare(false)} />
 
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <AlertDialogContent>
