@@ -17,10 +17,10 @@ export type MagisterExamLevel = "HAVO" | "VWO";
 export function inferExamLevelFromMagisterLabel(value?: string | null): MagisterExamLevel | null {
   const label = (value ?? "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const isVwo = /\b(?:vwo|atheneum|gymnasium)\b/.test(label)
-    || /\b[4-6]\s*v(?:wo)?\b/.test(label)
+    || /\b[4-6]\s*v(?:wo|a|g)?\b/.test(label)
     || /\bv\s*[4-6]\b/.test(label);
   const isHavo = /\bhavo\b/.test(label)
-    || /\b[4-5]\s*h(?:avo)?\b/.test(label)
+    || /\b[4-5]\s*h(?:avo|a)?\b/.test(label)
     || /\bh\s*[4-5]\b/.test(label);
 
   // Mixed or incomplete labels are deliberately left unresolved.
