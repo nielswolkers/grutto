@@ -15,7 +15,7 @@ const GRADE_SHARE_MARKER = "[[GRUTTO_GRADE_SHARE_V1:";
 const GRADE_SHARE_PATTERN = /\[\[GRUTTO_GRADE_SHARE_V1:([^\]]+)\]\]/;
 
 export function serializeGradeShare(grade: GradeShareData): string {
-  return `\\n\\n${GRADE_SHARE_MARKER}${encodeURIComponent(JSON.stringify(grade))}]]`;
+  return `\n\n${GRADE_SHARE_MARKER}${encodeURIComponent(JSON.stringify(grade))}]]`;
 }
 
 function asOptionalString(value: unknown): string | undefined {
@@ -54,7 +54,7 @@ export function parseGradeShareMessage(content?: string | null): GradeShareData 
 
   // Older group shares only stored a readable text block. Keep those messages
   // clickable by recovering the fields that were included in that block.
-  if (!/^\\s*📊\\s*Gedeeld cijfer/im.test(content)) return null;
+  if (!/^\s*📊\s*Gedeeld cijfer/im.test(content)) return null;
   const readLine = (label: string) => content.match(new RegExp(`^${label}:\\s*(.+)$`, "im"))?.[1]?.trim();
   const course = readLine("Vak");
   const grade = readLine("Cijfer");
