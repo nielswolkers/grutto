@@ -142,7 +142,8 @@ export default function Examentraining() {
       const profile = profileResult.data;
       const savedLevel = profile?.level === "HAVO" || profile?.level === "VWO" ? profile.level as ExamLevel : "";
       const importedLevel = inferExamLevelFromMagisterYears(magisterYearsResult.data || []);
-      const initialLevel = savedLevel || importedLevel || "";
+      // A clear current Magister class is authoritative over an older saved choice.
+      const initialLevel = importedLevel || savedLevel || "";
       if (initialLevel) setLevel(initialLevel);
 
       const names = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
@@ -150,12 +151,14 @@ export default function Examentraining() {
       const availableSubjects = [...new Set(matching)];
       setSchoolSubjects(availableSubjects);
       const firstSubject = availableSubjects[0] || "Biologie";
-      const initialSubject = profile?.selected_subjects?.[0] || firstSubject;
+      const savedSubject = profile?.selected_subjects?.[0];
+      const savedSubjectAllowed = savedSubject && !(initialLevel === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(savedSubject));
+      const initialSubject = savedSubjectAllowed ? savedSubject : firstSubject;
       setSubject(initialSubject);
 
-      // Older Magister imports may predate automatic level detection. Recover
-      // the level from their saved class labels the first time Examentraining opens.
-      if (!savedLevel && importedLevel) {
+      // Recover missing levels from existing imports and correct outdated
+      // saved levels whenever the current Magister class identifies another track.
+      if (importedLevel && importedLevel !== savedLevel) {
         const { error } = await db.from("exam_profiles").upsert({
           user_id: user.id,
           level: importedLevel,
