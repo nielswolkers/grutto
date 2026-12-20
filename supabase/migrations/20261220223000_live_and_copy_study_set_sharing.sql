@@ -30,14 +30,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.study_sets s
     WHERE s.id = p_set_id
       AND s.owner_id = auth.uid()
   );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.is_study_set_owner(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_study_set_owner(uuid) TO authenticated;
@@ -205,7 +205,7 @@ GRANT EXECUTE ON FUNCTION public.get_study_set_live_participants(uuid[]) TO auth
 
 -- Publish source, card, and share changes so Live recipients and participant
 -- avatars refresh while the library or a Live set is already open.
-DO $
+DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
     IF NOT EXISTS (
@@ -228,5 +228,5 @@ BEGIN
     END IF;
   END IF;
 END
-$;
+$$;
 
