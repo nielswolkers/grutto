@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { Input } from "@/components/ui/input";
-import { Plus, Clock, Users, UsersRound, BookOpen, Pencil, Sparkles } from "lucide-react";
+import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
 import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { StudySet } from "@/types/study";
@@ -492,15 +492,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                               <div className="flex items-center justify-between mt-1">
                                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                   <span>{set.cards.length} kaarten</span>
-                                  {!!set.liveParticipants?.length && (
-                                    <span
-                                      aria-label="Live gedeeld"
-                                      title="Live gedeeld"
-                                      className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-muted text-muted-foreground"
-                                    >
-                                      <UsersRound className="h-2.5 w-2.5 fill-current" strokeWidth={2.2} />
-                                    </span>
-                                  )}
+
                                 </span>
                                 {set.lastStudied && (
                                   <span className="text-xs text-muted-foreground flex items-center gap-1">
