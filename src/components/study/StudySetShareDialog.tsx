@@ -174,27 +174,34 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
           can_edit: shareMode === "live" ? allowEditing : false,
         };
         const existingId = existingByRecipient.get(recipient.id);
+        let shareId = existingId;
         if (existingId) {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from("study_set_shares")
             .update(payload)
-            .eq("id", existingId);
+            .eq("id", existingId)
+            .select("id")
+            .single();
           if (error) throw error;
+          shareId = data.id;
         } else {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from("study_set_shares")
             .insert({
               set_id: setId,
               shared_by_user_id: user.id,
               shared_with_user_id: recipient.id,
               ...payload,
-            });
+            })
+            .select("id")
+            .single();
           if (error) throw error;
+          shareId = data.id;
         }
 
         const recipientUrl = shareMode === "live"
           ? shareUrl
-          : window.location.origin + "/studieset-kopie/" + (existingByRecipient.get(recipient.id) || "");
+          : window.location.origin + "/studieset-kopie/" + shareId;
         const kind = shareMode === "live" ? "live studieset" : "eenmalige kopie van de studieset";
         notificationInserts.push({
           recipient_id: recipient.id,
