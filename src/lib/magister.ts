@@ -25,7 +25,7 @@ function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
 
 function dateKey(value?: string | null): string {
   const raw = value?.trim() ?? "";
-  const isoDate = raw.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0];
+  const isoDate = raw.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
   if (isoDate) return isoDate;
   const parsed = Date.parse(raw);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
