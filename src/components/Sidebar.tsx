@@ -384,7 +384,7 @@ export function Sidebar() {
       </nav>
 
       {/* Full-width, taller hover zone for the menu editor; blank clicks still collapse the sidebar. */}
-      <div className={"group relative flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-14")}>
+      <div className={"group relative flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
         {!isCollapsed && (
           <button
             type="button"
