@@ -653,7 +653,9 @@ AS $$
         OR EXISTS (
           SELECT 1 FROM public.study_set_group_shares gs
           JOIN public.study_set_group_share_members gm ON gm.group_share_id = gs.id
-          WHERE gs.set_id = s.id AND gm.user_id = auth.uid()
+          WHERE gs.set_id = s.id
+            AND gs.shared_by_user_id = s.owner_id
+            AND gm.user_id = auth.uid()
         )
       )
   ),
