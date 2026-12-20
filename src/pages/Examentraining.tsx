@@ -150,9 +150,11 @@ export default function Examentraining() {
       const matching = names.filter((name: string) => EXAM_SUBJECT_OPTIONS.includes(name));
       const availableSubjects = [...new Set(matching)];
       setSchoolSubjects(availableSubjects);
-      const firstSubject = availableSubjects[0] || "Biologie";
+      const havoExcludedSubjects = ["Grieks", "Latijn", "Wiskunde C"];
+      const eligibleSubjects = availableSubjects.filter((name) => initialLevel !== "HAVO" || !havoExcludedSubjects.includes(name));
+      const firstSubject = eligibleSubjects[0] || "Biologie";
       const savedSubject = profile?.selected_subjects?.[0];
-      const savedSubjectAllowed = savedSubject && !(initialLevel === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(savedSubject));
+      const savedSubjectAllowed = Boolean(savedSubject && (initialLevel !== "HAVO" || !havoExcludedSubjects.includes(savedSubject)));
       const initialSubject = savedSubjectAllowed ? savedSubject : firstSubject;
       setSubject(initialSubject);
 
@@ -285,9 +287,12 @@ export default function Examentraining() {
   };
 
   const chooseInitialLevel = async (nextLevel: ExamLevel) => {
-    const nextSubject = nextLevel === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(subject)
-      ? schoolSubjects[0] || "Biologie"
-      : subject || schoolSubjects[0] || "Biologie";
+    const havoExcludedSubjects = ["Grieks", "Latijn", "Wiskunde C"];
+    const allowedSubjects = schoolSubjects.filter((name) => nextLevel !== "HAVO" || !havoExcludedSubjects.includes(name));
+    const fallbackSubject = allowedSubjects[0] || "Biologie";
+    const nextSubject = subject && (nextLevel !== "HAVO" || !havoExcludedSubjects.includes(subject))
+      ? subject
+      : fallbackSubject;
     if (!await saveProfile(nextLevel, nextSubject)) return;
     setLevel(nextLevel);
     setSubject(nextSubject);
