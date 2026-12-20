@@ -36,6 +36,45 @@ ALTER TABLE public.study_set_group_share_members ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.study_set_group_shares TO authenticated;
 GRANT SELECT ON public.study_set_group_share_members TO authenticated;
 
+-- Security-definer membership checks avoid recursive RLS between the two
+-- group-share tables and the shared source study set.
+CREATE OR REPLACE FUNCTION public.is_study_set_group_share_owner(p_group_share_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.study_set_group_shares gs
+    JOIN public.study_sets s ON s.id = gs.set_id
+    WHERE gs.id = p_group_share_id
+      AND s.owner_id = auth.uid()
+  );
+$;
+
+CREATE OR REPLACE FUNCTION public.has_live_study_set_group_access(p_set_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.study_set_group_shares gs
+    JOIN public.study_set_group_share_members gm ON gm.group_share_id = gs.id
+    WHERE gs.set_id = p_set_id
+      AND gm.user_id = auth.uid()
+  );
+$;
+
+REVOKE ALL ON FUNCTION public.is_study_set_group_share_owner(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.has_live_study_set_group_access(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_study_set_group_share_owner(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_live_study_set_group_access(uuid) TO authenticated;
+
 DROP POLICY IF EXISTS "study_set_group_shares_select_group_members" ON public.study_set_group_shares;
 CREATE POLICY "study_set_group_shares_select_group_members"
   ON public.study_set_group_shares FOR SELECT TO authenticated
@@ -53,13 +92,7 @@ CREATE POLICY "study_set_group_share_members_select_participants"
   ON public.study_set_group_share_members FOR SELECT TO authenticated
   USING (
     user_id = auth.uid()
-    OR EXISTS (
-      SELECT 1
-      FROM public.study_set_group_shares gs
-      JOIN public.study_sets s ON s.id = gs.set_id
-      WHERE gs.id = study_set_group_share_members.group_share_id
-        AND s.owner_id = auth.uid()
-    )
+    OR public.is_study_set_group_share_owner(group_share_id)
   );
 
 -- Compare subjects ignoring accents, case, spaces, punctuation and small typos.
@@ -567,14 +600,7 @@ CREATE POLICY "study_sets_require_owner_or_mutual_share"
             AND f2.following_id = sh.shared_by_user_id
         )
     )
-    OR EXISTS (
-      SELECT 1
-      FROM public.study_set_group_shares gs
-      JOIN public.study_set_group_share_members gm ON gm.group_share_id = gs.id
-      WHERE gs.set_id = study_sets.id
-        AND gs.shared_by_user_id = study_sets.owner_id
-        AND gm.user_id = auth.uid()
-    )
+    OR public.has_live_study_set_group_access(study_sets.id)
   );
 
 -- Participant list powers the avatars in the overview and on the detail page.
