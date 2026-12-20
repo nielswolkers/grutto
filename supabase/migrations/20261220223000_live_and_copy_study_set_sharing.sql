@@ -22,6 +22,26 @@ BEGIN
 END
 $$;
 
+-- Avoid an RLS cycle between study_set_shares and study_sets when
+-- validating that only the original set owner can create/change share rows.
+CREATE OR REPLACE FUNCTION public.is_study_set_owner(p_set_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.study_sets s
+    WHERE s.id = p_set_id
+      AND s.owner_id = auth.uid()
+  );
+$;
+
+REVOKE ALL ON FUNCTION public.is_study_set_owner(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_study_set_owner(uuid) TO authenticated;
+
 GRANT UPDATE ON public.study_set_shares TO authenticated;
 
 -- Only the sender or recipient can read a share, and only while they remain mutual follows.
@@ -48,10 +68,7 @@ CREATE POLICY "study_set_shares_insert_mutual"
   ON public.study_set_shares FOR INSERT TO authenticated
   WITH CHECK (
     shared_by_user_id = auth.uid()
-    AND EXISTS (
-      SELECT 1 FROM public.study_sets s
-      WHERE s.id = set_id AND s.owner_id = auth.uid()
-    )
+    AND public.is_study_set_owner(set_id)
     AND EXISTS (
       SELECT 1 FROM public.follows f1
       WHERE f1.follower_id = shared_by_user_id
