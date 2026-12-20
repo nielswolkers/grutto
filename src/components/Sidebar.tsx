@@ -1,6 +1,6 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
-  Compass, GraduationCap, Sparkles, Layers, Grip, Users, Presentation,
+  Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
   ClipboardCheck, Eye, EyeOff, Pencil, Check, type LucideIcon,
 } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
@@ -165,7 +165,7 @@ function SidebarReorderItem({
             }}
             className={"absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md text-sidebar-foreground/60 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 active:cursor-grabbing " + (showHandle ? "opacity-100" : "opacity-0")}
           >
-            <Grip className="h-4 w-4" />
+            <GripVertical className="h-4 w-4" />
           </button>
         </>
       )}
