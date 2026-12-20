@@ -30,17 +30,21 @@ export const DEFAULT_ITEM_ORDER = SIDEBAR_ITEM_IDS.filter((id) => id !== EXAMENT
 const VALID_ITEM_IDS = new Set<string>(SIDEBAR_ITEM_IDS);
 
 function normalizeItemOrder(value: unknown): string[] {
-  // Missing storage means first-time defaults; an explicitly saved array is
-  // the exact set of pinned apps, so intentionally absent items stay unpinned.
+  // Discover is permanent in the navigation: it can be reordered, never unpinned.
   const saved = Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id))
     : [...DEFAULT_ITEM_ORDER];
-  return [...new Set(saved)];
+  const unique = [...new Set(saved)];
+  if (!unique.includes('discover')) {
+    const defaultIndex = DEFAULT_ITEM_ORDER.indexOf('discover');
+    unique.splice(Math.min(defaultIndex, unique.length), 0, 'discover');
+  }
+  return unique;
 }
 
 function normalizeHiddenItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id)))];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && VALID_ITEM_IDS.has(id) && id !== 'discover'))];
 }
 
 /** Decode the compact local representation used for browser-side fallback. */
