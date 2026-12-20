@@ -144,13 +144,20 @@ export default function Discover() {
 
   const togglePinned = async () => {
     try {
-      await setExamentrainerPinned(!isExamentrainerPinned);
-      toast.success(isExamentrainerPinned
-        ? "Examentrainer is losgemaakt van de menubalk"
-        : "Examentrainer is vastgezet aan de menubalk");
+      const cloudSynced = await setExamentrainerPinned(!isExamentrainerPinned);
+      if (cloudSynced) {
+        toast.success(isExamentrainerPinned
+          ? "Examentrainer is losgemaakt van de menubalk"
+          : "Examentrainer is vastgezet aan de menubalk");
+      } else {
+        toast.success("Menubalk lokaal bijgewerkt", {
+          description: "Account-synchronisatie is niet gelukt; de wijziging blijft op deze browser bewaard.",
+          duration: 6000,
+        });
+      }
     } catch (error) {
       console.error("Kon Examentrainer niet vastzetten:", error);
-      toast.error("Kon de menubalk niet bijwerken. Probeer het opnieuw.");
+      toast.error(error instanceof Error ? error.message : "Kon de menubalk niet bijwerken.");
     }
   };
 
