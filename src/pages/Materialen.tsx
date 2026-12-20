@@ -323,10 +323,23 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         <div className="ml-6">
           {/* Vakken selector bar + Voeg toe button */}
           <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
-            <HorizontalScrollFade
-              className="flex h-10 w-fit min-w-0 max-w-[min(70%,calc(100%_-_176px))] gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-              data-testid="studieset-subject-selector"
-            >
+            <div className="inline-flex h-10 w-fit min-w-0 max-w-[min(70%,calc(100%_-_176px))] items-center gap-1 rounded-full bg-muted p-1">
+              <button
+                type="button"
+                aria-pressed={selectedSubjectId === null}
+                onClick={() => setSelectedSubjectId(null)}
+                className={`relative z-10 flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition ${
+                  selectedSubjectId === null ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                }`}
+                data-testid="studieset-all-subjects"
+              >
+                Alle flashcards
+              </button>
+
+              <HorizontalScrollFade
+                className="flex h-8 w-fit min-w-0 max-w-full shrink gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                data-testid="studieset-subject-selector"
+              >
               {subjects.map((subject) => {
                 const active = selectedSubjectId === subject.id;
                 return (
@@ -349,7 +362,8 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               {subjects.length === 0 && (
                 <p className="whitespace-nowrap px-3 py-1.5 text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
               )}
-            </HorizontalScrollFade>
+              </HorizontalScrollFade>
+            </div>
 
             <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
               <Button
