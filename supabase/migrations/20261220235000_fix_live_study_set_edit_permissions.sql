@@ -2,6 +2,9 @@
 -- Visibility of a shared set is still separately constrained by the existing
 -- mutual-follow restrictive SELECT policy on study_sets.
 
+ALTER TABLE public.study_set_shares
+  ALTER COLUMN can_edit SET DEFAULT true;
+
 CREATE OR REPLACE FUNCTION public.can_edit_study_set(p_set_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -63,8 +66,8 @@ CREATE POLICY "study_cards_live_shared_delete"
 
 -- Even if an older permissive DELETE policy exists, only the set maker
 -- may delete the complete study set (flashcards are deleted by cascade).
-DROP POLICY IF EXISTS "study_sets_delete_owner_only" ON public.study_sets;
-CREATE POLICY "study_sets_delete_owner_only"
+DROP POLICY IF EXISTS "study_sets_delete_only_owner_live_shared" ON public.study_sets;
+CREATE POLICY "study_sets_delete_only_owner_live_shared"
   ON public.study_sets AS RESTRICTIVE
   FOR DELETE TO authenticated
   USING (owner_id = auth.uid());
