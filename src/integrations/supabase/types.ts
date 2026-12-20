@@ -1087,7 +1087,6 @@ export type Database = {
           is_private: boolean
           study_goal_minutes: number
           sidebar_order: string[]
-          sidebar_hidden_items: string[]
           updated_at: string
           user_id: string
           username: string
@@ -1105,7 +1104,6 @@ export type Database = {
           is_private?: boolean
           study_goal_minutes?: number
           sidebar_order?: string[]
-          sidebar_hidden_items?: string[]
           updated_at?: string
           user_id: string
           username: string
