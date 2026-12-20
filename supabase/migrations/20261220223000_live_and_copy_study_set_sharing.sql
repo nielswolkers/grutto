@@ -1,0 +1,132 @@
+-- Live study sets always resolve to the owner's current version.
+-- Copy shares store a one-time JSON snapshot that recipients can import as their own set.
+
+ALTER TABLE public.study_set_shares
+  ADD COLUMN IF NOT EXISTS share_mode text NOT NULL DEFAULT 'live',
+  ADD COLUMN IF NOT EXISTS snapshot jsonb;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'study_set_shares_share_mode_check'
+      AND conrelid = 'public.study_set_shares'::regclass
+  ) THEN
+    ALTER TABLE public.study_set_shares
+      ADD CONSTRAINT study_set_shares_share_mode_check
+      CHECK (
+        (share_mode = 'live' AND snapshot IS NULL)
+        OR (share_mode = 'copy' AND snapshot IS NOT NULL)
+      );
+  END IF;
+END
+$$;
+
+GRANT UPDATE ON public.study_set_shares TO authenticated;
+
+DROP POLICY IF EXISTS "study_set_shares_update_sender" ON public.study_set_shares;
+CREATE POLICY "study_set_shares_update_sender"
+  ON public.study_set_shares FOR UPDATE TO authenticated
+  USING (auth.uid() = shared_by_user_id)
+  WITH CHECK (
+    auth.uid() = shared_by_user_id
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = shared_by_user_id
+        AND f1.following_id = shared_with_user_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = shared_with_user_id
+        AND f2.following_id = shared_by_user_id
+    )
+  );
+
+-- Only an explicitly selected Live recipient can open the shared source set.
+-- Copy recipients open their stored snapshot instead of the changing source set.
+DROP POLICY IF EXISTS "study_sets_require_owner_or_mutual_share" ON public.study_sets;
+CREATE POLICY "study_sets_require_owner_or_mutual_share"
+  ON public.study_sets AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (
+    owner_id = auth.uid()
+    OR EXISTS (
+      SELECT 1
+      FROM public.study_set_shares sh
+      WHERE sh.set_id = study_sets.id
+        AND sh.shared_by_user_id = study_sets.owner_id
+        AND sh.shared_with_user_id = auth.uid()
+        AND sh.share_mode = 'live'
+        AND EXISTS (
+          SELECT 1 FROM public.follows f1
+          WHERE f1.follower_id = sh.shared_by_user_id
+            AND f1.following_id = sh.shared_with_user_id
+        )
+        AND EXISTS (
+          SELECT 1 FROM public.follows f2
+          WHERE f2.follower_id = sh.shared_with_user_id
+            AND f2.following_id = sh.shared_by_user_id
+        )
+    )
+  );
+
+-- This narrowly scoped SECURITY DEFINER RPC exposes only participant profile
+-- data for sets the caller owns or has received in Live mode.
+CREATE OR REPLACE FUNCTION public.get_study_set_live_participants(p_set_ids uuid[])
+RETURNS TABLE (
+  set_id uuid,
+  user_id uuid,
+  username text,
+  display_name text,
+  full_name text,
+  avatar_url text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH accessible_sets AS (
+    SELECT s.id, s.owner_id
+    FROM public.study_sets s
+    WHERE s.id = ANY(COALESCE(p_set_ids, ARRAY[]::uuid[]))
+      AND (
+        s.owner_id = auth.uid()
+        OR EXISTS (
+          SELECT 1
+          FROM public.study_set_shares mine
+          WHERE mine.set_id = s.id
+            AND mine.shared_with_user_id = auth.uid()
+            AND mine.share_mode = 'live'
+        )
+      )
+  )
+  SELECT
+    a.id AS set_id,
+    sh.shared_with_user_id AS user_id,
+    p.username,
+    p.display_name,
+    p.full_name,
+    p.avatar_url
+  FROM accessible_sets a
+  JOIN public.study_set_shares sh
+    ON sh.set_id = a.id
+   AND sh.shared_by_user_id = a.owner_id
+   AND sh.share_mode = 'live'
+  JOIN public.profiles p
+    ON p.user_id = sh.shared_with_user_id
+  WHERE sh.shared_with_user_id <> auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = a.owner_id
+        AND f1.following_id = sh.shared_with_user_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = sh.shared_with_user_id
+        AND f2.following_id = a.owner_id
+    )
+  ORDER BY a.id, sh.shared_at, p.username;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_study_set_live_participants(uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_study_set_live_participants(uuid[]) TO authenticated;
