@@ -134,6 +134,7 @@ function SidebarReorderItem({
 
       {canReorder && (
         <>
+          {item.id !== 'discover' && (
           <button
             type="button"
             aria-label={`Maak ${item.label} los van de menubalk`}
@@ -148,6 +149,7 @@ function SidebarReorderItem({
           >
             <Minus className="h-4 w-4" />
           </button>
+          )}
           <button
             type="button"
             aria-label={`Verplaats ${item.label}`}
