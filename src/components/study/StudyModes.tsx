@@ -128,6 +128,22 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
   const [full, setFull] = useState(false);
   const transitionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const cardIds = useMemo(() => cards.map((card) => card.id), [cards]);
+  const cardIdsKey = cardIds.join("|");
+
+  // Live sets replace their cards when the owner edits them. Reset the active
+  // review order when those IDs change so recipients immediately use the
+  // current version instead of retaining IDs from the previous snapshot.
+  useEffect(() => {
+    setOrder(cardIds);
+    setI(0);
+    setFlipped(false);
+    setAnim("");
+    setGlow(null);
+    setResults({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardIdsKey]);
+
   const deck = order.map((id) => byId.get(id)).filter((c): c is Card => !!c);
   const card = deck[i];
   const done = i >= deck.length;
