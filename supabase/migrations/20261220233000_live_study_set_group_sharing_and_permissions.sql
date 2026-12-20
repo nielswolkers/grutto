@@ -504,7 +504,10 @@ BEGIN
     USING public.study_set_group_shares gs
     WHERE gm.group_share_id = gs.id
       AND gs.group_id = OLD.group_id
-      AND gm.user_id = OLD.user_id;
+      AND gm.user_id = OLD.user_id
+      AND gm.user_id <> (
+        SELECT owner_id FROM public.study_groups WHERE id = OLD.group_id
+      );
     RETURN OLD;
   END IF;
 
@@ -513,7 +516,10 @@ BEGIN
     USING public.study_set_group_shares gs
     WHERE gm.group_share_id = gs.id
       AND gs.group_id = NEW.group_id
-      AND gm.user_id = NEW.user_id;
+      AND gm.user_id = NEW.user_id
+      AND gm.user_id <> (
+        SELECT owner_id FROM public.study_groups WHERE id = NEW.group_id
+      );
     RETURN NEW;
   END IF;
 
