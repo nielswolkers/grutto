@@ -52,7 +52,7 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
     .select("*")
     .in("set_id", setIds);
 
-  return lib
+  const sets = lib
     .filter((l: any) => l.study_sets)
     .map((l: any) => {
       const setCards = (cards || []).filter((c: any) => c.set_id === l.set_id);
@@ -66,6 +66,33 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
       s.lastStudied = l.last_studied ? new Date(l.last_studied).getTime() : undefined;
       return s;
     });
+
+  const { data: participants, error: participantsError } = await supabase.rpc(
+    "get_study_set_live_participants",
+    { p_set_ids: setIds },
+  );
+  if (participantsError) {
+    console.warn("Could not load live study-set participants:", participantsError);
+    return sets;
+  }
+
+  const participantsBySet = new Map<string, NonNullable<StudySet["liveParticipants"]>>();
+  for (const participant of participants || []) {
+    const current = participantsBySet.get(participant.set_id) || [];
+    current.push({
+      user_id: participant.user_id,
+      username: participant.username,
+      display_name: participant.display_name,
+      full_name: participant.full_name,
+      avatar_url: participant.avatar_url,
+    });
+    participantsBySet.set(participant.set_id, current);
+  }
+
+  return sets.map((set) => ({
+    ...set,
+    liveParticipants: participantsBySet.get(set.id) || [],
+  }));
 }
 
 export async function getStudySet(id: string, currentUserId?: string): Promise<StudySet | null> {
