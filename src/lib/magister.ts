@@ -23,6 +23,79 @@ function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
   return [...unique.values()].sort((a, b) => a.localeCompare(b, "nl-NL"));
 }
 
+function dateKey(value?: string | null): string {
+  const raw = value?.trim() ?? "";
+  const isoDate = raw.match(/^\\d{4}-\\d{2}-\\d{2}/)?.[0];
+  if (isoDate) return isoDate;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+}
+
+function localDateKey(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Keep only school-year records whose begin/end dates contain today's date. */
+export function getCurrentSchoolYears<T extends {
+  begin?: string | null;
+  end?: string | null;
+  begin_date?: string | null;
+  end_date?: string | null;
+}>(years: T[], today = localDateKey()): T[] {
+  return years.filter((year) => {
+    const begin = dateKey(year.begin ?? year.begin_date);
+    const end = dateKey(year.end ?? year.end_date);
+    return Boolean(begin && end && begin <= today && today <= end);
+  });
+}
+
+/** Current-year Magister subjects plus manually managed subjects only. */
+export function filterVisibleStudySubjects<T extends { name: string; source?: string | null }>(
+  subjects: T[],
+  currentMagisterCourses: string[] | null,
+): T[] {
+  if (currentMagisterCourses === null) return subjects;
+  const currentNames = new Set(currentMagisterCourses.map((name) => name.trim().toLocaleLowerCase("nl-NL")));
+  return subjects.filter((subject) =>
+    subject.source === "manual" ||
+    (subject.source === "magister" && currentNames.has(subject.name.trim().toLocaleLowerCase("nl-NL")))
+  );
+}
+
+/**
+ * Resolve the current school-year courses from saved Magister years.
+ * A populated historical connection list is never used when year records exist.
+ */
+export async function getCurrentMagisterCourses(userId: string): Promise<string[] | null> {
+  const { data: connection, error: connectionError } = await supabase
+    .from("magister_connections")
+    .select("courses")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (connectionError) throw connectionError;
+  if (!connection) return null;
+
+  const { data: savedYears, error: yearsError } = await supabase
+    .from("magister_years")
+    .select("begin_date, end_date, courses, grades, course_averages")
+    .eq("user_id", userId);
+  if (yearsError) throw yearsError;
+
+  const currentYears = getCurrentSchoolYears(savedYears ?? []);
+  if (currentYears.length > 0) {
+    return uniqueCourseNames(currentYears.flatMap((year: any) => [
+      ...(Array.isArray(year.courses) ? year.courses : []),
+      ...(Array.isArray(year.grades) ? year.grades.map((grade: any) => grade.course) : []),
+      ...(Array.isArray(year.course_averages) ? year.course_averages.map((average: any) => average.course) : []),
+    ]));
+  }
+
+  // Very old connections may predate magister_years persistence entirely.
+  return (savedYears ?? []).length === 0 ? uniqueCourseNames(connection.courses ?? []) : [];
+}
+
 async function ensureMagisterSubjects(userId: string, courses: string[]) {
   if (courses.length === 0) return;
 
@@ -33,14 +106,18 @@ async function ensureMagisterSubjects(userId: string, courses: string[]) {
     .order("sort_order", { ascending: true });
   if (readError) throw readError;
 
-  const byName = new Map<string, Array<{ id: string; source: string | null }>>();
+  const byName = new Map<string, Array<{ id: string; name: string; source: string | null }>>();
   for (const subject of existing ?? []) {
     const key = subject.name.trim().toLocaleLowerCase("nl-NL");
     const rows = byName.get(key) ?? [];
-    rows.push({ id: subject.id, source: subject.source });
+    rows.push({ id: subject.id, name: subject.name, source: subject.source });
     byName.set(key, rows);
   }
 
+  const currentCourseKeys = new Set(courses.map((course) => course.trim().toLocaleLowerCase("nl-NL")));
+  const toArchive = (existing ?? [])
+    .filter((subject) => subject.source === "magister" && !currentCourseKeys.has(subject.name.trim().toLocaleLowerCase("nl-NL")))
+    .map((subject) => subject.id);
   const toInsert: Array<{ user_id: string; name: string; emoji: string; sort_order: number; source: string }> = [];
   const toMarkMagister: string[] = [];
   for (const course of courses) {
@@ -67,6 +144,17 @@ async function ensureMagisterSubjects(userId: string, courses: string[]) {
       .from("subjects")
       .update({ source: "magister" })
       .in("id", toMarkMagister);
+    if (error) throw error;
+  }
+
+  // Keep old Magister rows (and any links from existing study sets) in the
+  // database, but demote them from the active import source. They are hidden
+  // from current-year subject pickers while their history remains intact.
+  if (toArchive.length > 0) {
+    const { error } = await supabase
+      .from("subjects")
+      .update({ source: "legacy_timer" })
+      .in("id", toArchive);
     if (error) throw error;
   }
 
@@ -185,11 +273,12 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
   const latestSchoolYear = [...yearsWithGradeChanges].sort((a, b) =>
     b.begin.localeCompare(a.begin)
   )[0];
-  const importedCourses = uniqueCourseNames(latestSchoolYear ? [
-    ...(latestSchoolYear.courses ?? []),
-    ...latestSchoolYear.grades.map((grade) => grade.course),
-    ...latestSchoolYear.course_averages.map((average) => average.course),
-  ] : []);
+  const currentSchoolYears = getCurrentSchoolYears(yearsWithGradeChanges);
+  const importedCourses = uniqueCourseNames(currentSchoolYears.flatMap((year) => [
+    ...(year.courses ?? []),
+    ...year.grades.map((grade) => grade.course),
+    ...year.course_averages.map((average) => average.course),
+  ]));
 
   const now = new Date().toISOString();
   const { error } = await supabase.from("magister_connections").upsert({
@@ -210,7 +299,11 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
     })), { onConflict: "user_id,year_id" });
     if (e2) throw e2;
   }
-  await ensureMagisterSubjects(user.id, importedCourses);
+  // Only reconcile Studiesets subjects when this import actually contains
+  // the school year active today. Older-only grade imports must not replace it.
+  if (currentSchoolYears.length > 0) {
+    await ensureMagisterSubjects(user.id, importedCourses);
+  }
   window.dispatchEvent(new Event("subjects-updated"));
   window.dispatchEvent(new Event("magister-updated"));
 }
