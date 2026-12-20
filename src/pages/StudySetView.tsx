@@ -5,30 +5,23 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import StudySetDetail from "@/components/study/StudySetDetail";
-import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 
 export default function StudySetView() {
   const { setId } = useParams<{ setId: string }>();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-  const [subjects, setSubjects] = useState<any[]>([]);
   const [exists, setExists] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!user || !setId) return;
     (async () => {
-      const [{ data: setData }, subjectsResult, currentMagisterCourses] = await Promise.all([
-        supabase.from("study_sets").select("id").eq("id", setId).maybeSingle(),
-        supabase.from("subjects").select("*").eq("user_id", user.id).order("sort_order"),
-        getCurrentMagisterCourses(user.id),
-      ]);
+      const { data: setData, error } = await supabase
+        .from("study_sets")
+        .select("id")
+        .eq("id", setId)
+        .maybeSingle();
+      if (error) console.error("Could not load shared study set:", error);
       setExists(!!setData);
-      if (subjectsResult.error) {
-        console.error("Could not load Studiesets subjects:", subjectsResult.error);
-        setSubjects([]);
-      } else {
-        setSubjects(filterVisibleStudySubjects(subjectsResult.data || [], currentMagisterCourses));
-      }
     })();
   }, [user, setId]);
 
@@ -45,7 +38,6 @@ export default function StudySetView() {
     <div className="w-full">
       <StudySetDetail
         setId={setId}
-        subjects={subjects}
         onBack={() => navigate("/studiesets")}
       />
     </div>
