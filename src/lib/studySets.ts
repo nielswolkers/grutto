@@ -196,7 +196,7 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
 
   return {
     ...rowToSet(visibleSet, cards || [], currentUserId),
-    canEdit: currentUserId ? !!editResult.data : set.owner_id === currentUserId,
+    canEdit: currentUserId ? !!editResult.data : true,
     liveParticipants,
   };
 }
