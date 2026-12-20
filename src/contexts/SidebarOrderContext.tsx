@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 const SIDEBAR_ORDER_STORAGE_KEY = 'grutto-sidebar-order';
 const SIDEBAR_HIDDEN_STORAGE_KEY = 'grutto-sidebar-hidden';
 const HIDDEN_ITEM_PREFIX = '__grutto_hidden__:';
+const HIDDEN_ITEMS_MARKER = '__grutto_hidden_items_v1__';
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
@@ -40,20 +41,22 @@ function normalizeHiddenItems(value: unknown): string[] {
 }
 
 /** Keep hidden-item preferences inside the existing sidebar_order text[] column. */
-function splitStoredSidebarOrder(value: unknown): { order: unknown; hidden: string[] } {
-  if (!Array.isArray(value)) return { order: value, hidden: [] };
+function splitStoredSidebarOrder(value: unknown): { order: unknown; hidden: string[]; hasHiddenState: boolean } {
+  if (!Array.isArray(value)) return { order: value, hidden: [], hasHiddenState: false };
   const entries = value.filter((id): id is string => typeof id === 'string');
   return {
-    order: entries.filter((id) => !id.startsWith(HIDDEN_ITEM_PREFIX)),
+    order: entries.filter((id) => id !== HIDDEN_ITEMS_MARKER && !id.startsWith(HIDDEN_ITEM_PREFIX)),
     hidden: entries
       .filter((id) => id.startsWith(HIDDEN_ITEM_PREFIX))
       .map((id) => id.slice(HIDDEN_ITEM_PREFIX.length)),
+    hasHiddenState: entries.includes(HIDDEN_ITEMS_MARKER),
   };
 }
 
 function encodeStoredSidebarOrder(order: string[], hiddenIds: string[]): string[] {
   return [
     ...normalizeItemOrder(order),
+    HIDDEN_ITEMS_MARKER,
     ...normalizeHiddenItems(hiddenIds).map((id) => HIDDEN_ITEM_PREFIX + id),
   ];
 }
@@ -184,14 +187,18 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
 
           if (error) throw error;
           const profile = data as { sidebar_order?: unknown; sidebar_hidden_items?: unknown } | null;
+          let hasCloudHiddenState = false;
           if (Array.isArray(profile?.sidebar_order)) {
             const decoded = splitStoredSidebarOrder(profile.sidebar_order);
             savedOrder = decoded.order;
-            if (decoded.hidden.length > 0) savedHidden = decoded.hidden;
+            hasCloudHiddenState = decoded.hasHiddenState;
+            if (decoded.hasHiddenState) savedHidden = decoded.hidden;
           }
-          // Read the optional legacy column when it happens to exist, but never
-          // require it for saving or loading a profile.
-          if (Array.isArray(profile?.sidebar_hidden_items)) savedHidden = profile.sidebar_hidden_items;
+          // Read the optional legacy column only for profiles saved by the
+          // intermediate version; the encoded sidebar_order value wins.
+          if (!hasCloudHiddenState && Array.isArray(profile?.sidebar_hidden_items)) {
+            savedHidden = profile.sidebar_hidden_items;
+          }
         } catch (error) {
           console.warn('Kon de Grutto-menu-instellingen niet uit het profiel laden; lokale instellingen worden gebruikt:', error);
         }
