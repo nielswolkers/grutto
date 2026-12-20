@@ -144,14 +144,14 @@ export default function Discover() {
 
   const togglePinned = async () => {
     try {
-      const cloudSynced = await setExamentrainerPinned(!isExamentrainerPinned);
-      if (cloudSynced) {
+      const saveResult = await setExamentrainerPinned(!isExamentrainerPinned);
+      if (saveResult.cloudSynced) {
         toast.success(isExamentrainerPinned
           ? "Examentrainer is losgemaakt van de menubalk"
           : "Examentrainer is vastgezet aan de menubalk");
       } else {
         toast.success("Menubalk lokaal bijgewerkt", {
-          description: "Account-synchronisatie is niet gelukt; de wijziging blijft op deze browser bewaard.",
+          description: `Account-synchronisatie mislukt: ${saveResult.syncError || 'onbekende fout'}`,
           duration: 6000,
         });
       }
