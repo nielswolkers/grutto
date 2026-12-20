@@ -599,7 +599,7 @@ export type Database = {
           image_url?: string | null
           is_pinned?: boolean | null
           sender_id: string
-          study_set_id: string | null
+          study_set_id?: string | null
           task_id?: string | null
           video_url?: string | null
         }
@@ -1539,7 +1539,6 @@ export type Database = {
           shared_at: string
           shared_by_user_id: string
           shared_with_user_id: string
-          can_edit?: boolean
           can_edit: boolean
           share_mode: string
           snapshot: Json | null
@@ -1552,7 +1551,6 @@ export type Database = {
           shared_by_user_id: string
           shared_with_user_id: string
           can_edit?: boolean
-          can_edit: boolean
           share_mode?: string
           snapshot?: Json | null
         }
@@ -1562,6 +1560,7 @@ export type Database = {
           shared_at?: string
           shared_by_user_id?: string
           shared_with_user_id?: string
+          can_edit?: boolean
           share_mode?: string
           snapshot?: Json | null
         }
