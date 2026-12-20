@@ -175,14 +175,25 @@ impl MagisterClient {
         let years_json = self.get_json(&format!("{b}/api/leerlingen/{pid}/aanmeldingen?begin=1970-01-01")).await?;
         let years = items(&years_json);
         if years.is_empty() { return Err("No school years found".into()); }
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
         let mut result = Vec::new();
         for year in years {
             let yid = year["id"].as_i64().or(year["Id"].as_i64()).ok_or("School year without id")?;
-            if let Some(ids) = &only { if !ids.contains(&yid) { continue; } }
             let begin = first_string(&[s(&year["begin"]), s(&year["Begin"])]);
             let end = first_string(&[s(&year["einde"]), s(&year["Einde"])]);
             if begin.is_empty() || end.is_empty() { continue; }
+
+            // Always fetch the school year active today, even when the user
+            // selected historical years only. This keeps current subjects
+            // available to the timer and Studiesets independently of grade
+            // history selection.
+            let starts = date_only(&begin);
+            let ends = date_only(&end);
+            let is_current_school_year = starts <= today && today <= ends;
+            if let Some(ids) = &only {
+                if !ids.contains(&yid) && !is_current_school_year { continue; }
+            }
             let period_label = format!("{}–{}", begin.get(0..4).unwrap_or(""), end.get(0..4).unwrap_or(""));
             // Use Magister enrollment metadata to show the actual class/group.
             let class_label = first_string(&[
