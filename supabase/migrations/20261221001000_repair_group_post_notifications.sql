@@ -55,6 +55,12 @@ BEGIN
     FROM public.group_members gm
     WHERE gm.group_id = NEW.group_id
       AND gm.status = 'accepted'
+
+    UNION
+
+    SELECT ga.user_id
+    FROM public.group_admins ga
+    WHERE ga.group_id = NEW.group_id
   ) AS recipients
   WHERE recipients.user_id IS NOT NULL
     AND recipients.user_id <> NEW.sender_id
