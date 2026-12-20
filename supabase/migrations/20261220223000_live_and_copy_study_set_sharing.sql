@@ -24,6 +24,46 @@ $$;
 
 GRANT UPDATE ON public.study_set_shares TO authenticated;
 
+-- Only the sender or recipient can read a share, and only while they remain mutual follows.
+DROP POLICY IF EXISTS "study_set_shares_select_participants" ON public.study_set_shares;
+CREATE POLICY "study_set_shares_select_participants"
+  ON public.study_set_shares FOR SELECT TO authenticated
+  USING (
+    (auth.uid() = shared_by_user_id OR auth.uid() = shared_with_user_id)
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = shared_by_user_id
+        AND f1.following_id = shared_with_user_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = shared_with_user_id
+        AND f2.following_id = shared_by_user_id
+    )
+  );
+
+-- Shares can only be created by the owner of the source set.
+DROP POLICY IF EXISTS "study_set_shares_insert_mutual" ON public.study_set_shares;
+CREATE POLICY "study_set_shares_insert_mutual"
+  ON public.study_set_shares FOR INSERT TO authenticated
+  WITH CHECK (
+    shared_by_user_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.study_sets s
+      WHERE s.id = set_id AND s.owner_id = auth.uid()
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f1
+      WHERE f1.follower_id = shared_by_user_id
+        AND f1.following_id = shared_with_user_id
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.follows f2
+      WHERE f2.follower_id = shared_with_user_id
+        AND f2.following_id = shared_by_user_id
+    )
+  );
+
 DROP POLICY IF EXISTS "study_set_shares_update_sender" ON public.study_set_shares;
 CREATE POLICY "study_set_shares_update_sender"
   ON public.study_set_shares FOR UPDATE TO authenticated
