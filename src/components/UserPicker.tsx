@@ -32,7 +32,7 @@ const initials = (n: string) => n.split(" ").map((p) => p[0]).join("").slice(0, 
 
 function UserRow({ u, onClick }: { u: PickedUser; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="w-full px-3 py-2 text-left hover:bg-accent transition-colors flex items-center gap-3">
+    <button type="button" onClick={onClick} className="h-12 w-full px-3 text-left hover:bg-accent transition-colors flex items-center gap-3">
       <Avatar className="w-8 h-8">
         {u.avatar_url && <AvatarImage src={u.avatar_url} className="object-cover" />}
         <AvatarFallback className="text-xs">{initials(u.name || u.username)}</AvatarFallback>
