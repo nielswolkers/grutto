@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-interface SubjectOption { id: string; name: string; emoji: string; }
 interface Snapshot {
   title: string;
   description: string;
