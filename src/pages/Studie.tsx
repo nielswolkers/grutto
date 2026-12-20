@@ -316,6 +316,15 @@ export default function Studie() {
     }
   }, [user]);
 
+  useEffect(() => {
+    const requestedGroupId = searchParams.get("groupId");
+    if (!requestedGroupId || loading) return;
+    const requestedGroup = groups.find((group) => group.id === requestedGroupId);
+    if (!requestedGroup || selectedGroup?.id === requestedGroupId) return;
+    setSelectedGroup(requestedGroup);
+    setActiveTab(searchParams.get("postId") ? "posts" : "members");
+  }, [searchParams, loading, groups, selectedGroup?.id]);
+
 
   // Load the study leaderboard for the selected group and period.
   useEffect(() => {
