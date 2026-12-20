@@ -8,8 +8,8 @@ export function notificationDestination(notification: {
   if (notification.file_id) return "/materialen/preview/" + notification.file_id;
 
   if (notification.type === "group_post") {
-    const groupId = notification.group_id || notification.message.match(/\\[group_id:([0-9a-f-]{36})\\]/i)?.[1];
-    const postId = notification.group_message_id || notification.message.match(/\\[post_id:([0-9a-f-]{36})\\]/i)?.[1];
+    const groupId = notification.group_id || notification.message.match(/\[group_id:([0-9a-f-]{36})\]/i)?.[1];
+    const postId = notification.group_message_id || notification.message.match(/\[post_id:([0-9a-f-]{36})\]/i)?.[1];
     if (groupId && postId) {
       const params = new URLSearchParams({ groupId, postId });
       return "/studie?" + params.toString();
