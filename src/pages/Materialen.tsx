@@ -121,6 +121,12 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       .on("postgres_changes", { event: "*", schema: "public", table: "study_set_shares" }, () => {
         void reloadStudySets();
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_set_group_shares" }, () => {
+        void reloadStudySets();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_set_group_share_members" }, () => {
+        void reloadStudySets();
+      })
       .subscribe();
 
     return () => {
