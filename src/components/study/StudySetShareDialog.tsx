@@ -45,16 +45,31 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
       let snapshot: Record<string, unknown> | null = null;
       if (shareMode === "copy") {
         const [{ data: source, error: sourceError }, { data: sourceCards, error: cardsError }] = await Promise.all([
-          supabase.from("study_sets").select("title, description, emoji, color").eq("id", setId).single(),
+          supabase.from("study_sets").select("title, description, emoji, color, subject_id").eq("id", setId).single(),
           supabase.from("study_cards").select("term, definition, position").eq("set_id", setId).order("position"),
         ]);
         if (sourceError) throw sourceError;
         if (cardsError) throw cardsError;
+
+        let sourceSubject: { name: string; emoji: string | null } | null = null;
+        if (source.subject_id) {
+          const { data, error } = await supabase
+            .from("subjects")
+            .select("name, emoji")
+            .eq("id", source.subject_id)
+            .eq("user_id", uid)
+            .maybeSingle();
+          if (error) throw error;
+          sourceSubject = data;
+        }
+
         snapshot = {
           title: source.title,
           description: source.description || "",
           emoji: source.emoji || "📚",
           color: source.color || "indigo",
+          subject_name: sourceSubject?.name || "",
+          subject_emoji: sourceSubject?.emoji || "📚",
           cards: (sourceCards || []).map((card) => ({
             term: card.term,
             definition: card.definition,
@@ -88,6 +103,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
         const payload = {
           share_mode: shareMode,
           snapshot: shareMode === "copy" ? snapshot as any : null,
+          can_edit: true,
         };
         const existingId = existingByRecipient.get(recipient.id);
         let shareId: string;
@@ -193,7 +209,7 @@ export default function StudySetShareDialog({ setId, setTitle, open, onClose }: 
 
         <p className="text-xs text-muted-foreground">
           {shareMode === "live"
-            ? "De ontvanger bewaart de Live-set in de eigen bibliotheek en kiest daar een eigen vak."
+            ? "De Live-set verschijnt automatisch in de eigen bibliotheek en wordt aan het best passende vak gekoppeld."
             : "Iedere ontvanger krijgt een persoonlijke kopie-uitnodiging. Wijzigingen aan de kopie komen nooit bij jou terug."}
         </p>
 
