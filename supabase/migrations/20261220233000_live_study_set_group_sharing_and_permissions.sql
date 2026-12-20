@@ -65,7 +65,9 @@ AS $
     SELECT 1
     FROM public.study_set_group_shares gs
     JOIN public.study_set_group_share_members gm ON gm.group_share_id = gs.id
+    JOIN public.study_sets s ON s.id = gs.set_id
     WHERE gs.set_id = p_set_id
+      AND gs.shared_by_user_id = s.owner_id
       AND gm.user_id = auth.uid()
   );
 $;
@@ -338,7 +340,9 @@ AS $$
     SELECT 1
     FROM public.study_set_group_share_members gm
     JOIN public.study_set_group_shares gs ON gs.id = gm.group_share_id
+    JOIN public.study_sets s ON s.id = gs.set_id
     WHERE gs.set_id = p_set_id
+      AND gs.shared_by_user_id = s.owner_id
       AND gm.user_id = auth.uid()
       AND gm.can_edit = true
   );
