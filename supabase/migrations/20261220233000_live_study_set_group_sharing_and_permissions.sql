@@ -190,7 +190,13 @@ BEGIN
     LOOP
       v_candidate_normalized := public.normalize_shared_subject_name(v_candidate.name);
       IF v_candidate_normalized <> v_normalized
-         AND regexp_replace(v_candidate_normalized, '[ab]
+         AND regexp_replace(v_candidate_normalized, '[ab]$', '') = regexp_replace(v_normalized, '[ab]$', '')
+         AND (v_candidate_normalized ~ '[ab]$' OR v_normalized ~ '[ab]$') THEN
+        -- Keep distinct school-course variants such as Wiskunde A and B separate.
+        v_distance := 2147483646;
+      ELSE
+        v_distance := public.shared_subject_name_distance(v_candidate_normalized, v_normalized);
+      END IF;
 
       IF v_distance < v_best_distance THEN
         v_best_distance := v_distance;
