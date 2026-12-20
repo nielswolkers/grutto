@@ -19,6 +19,73 @@ export const COLOR_BG_MAP: Record<string, string> = {
   sky: "bg-sky-50 text-sky-600",
 };
 
+function normalizeSubjectName(value: string) {
+  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function subjectNameDistance(a: string, b: string) {
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = previous[0];
+    previous[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = previous[j];
+      previous[j] = Math.min(
+        previous[j] + 1,
+        previous[j - 1] + 1,
+        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      diagonal = above;
+    }
+  }
+  return previous[b.length];
+}
+
+/** Reuse the recipient's equivalent subject, or create it from the maker's original subject name. */
+export async function resolveSubjectIdForUser(
+  userId: string,
+  sourceSubjectName?: string | null,
+  sourceSubjectEmoji?: string | null,
+): Promise<string> {
+  const { data: existing, error } = await supabase
+    .from("subjects")
+    .select("id, name")
+    .eq("user_id", userId)
+    .order("sort_order");
+  if (error) throw error;
+
+  const name = sourceSubjectName?.trim();
+  if (name) {
+    const target = normalizeSubjectName(name);
+    const matches = (existing || [])
+      .map((subject) => ({
+        id: subject.id,
+        distance: subjectNameDistance(normalizeSubjectName(subject.name), target),
+      }))
+      .sort((a, b) => a.distance - b.distance);
+    const threshold = target.length >= 14 ? 2 : target.length >= 7 ? 1 : 0;
+    if (matches[0] && matches[0].distance <= threshold) return matches[0].id;
+  } else if (existing?.[0]) {
+    return existing[0].id;
+  }
+
+  const subjectName = name || "Algemeen";
+  const { data: created, error: createError } = await supabase
+    .from("subjects")
+    .insert({
+      user_id: userId,
+      name: subjectName,
+      emoji: sourceSubjectEmoji || "📚",
+      sort_order: existing?.length || 0,
+      source: "manual",
+    })
+    .select("id")
+    .single();
+  if (createError) throw createError;
+  window.dispatchEvent(new Event("subjects-updated"));
+  return created.id;
+}
+
 function rowToSet(row: any, cards: any[], currentUserId?: string): StudySet {
   return {
     id: row.id,
@@ -34,6 +101,7 @@ function rowToSet(row: any, cards: any[], currentUserId?: string): StudySet {
     lastStudied: undefined,
     ownerId: row.owner_id,
     isOwner: currentUserId ? row.owner_id === currentUserId : false,
+    canEdit: currentUserId ? row.owner_id === currentUserId : false,
   };
 }
 
@@ -85,6 +153,7 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
       display_name: participant.display_name,
       full_name: participant.full_name,
       avatar_url: participant.avatar_url,
+      can_edit: participant.can_edit,
     });
     participantsBySet.set(participant.set_id, current);
   }
@@ -101,8 +170,6 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
 
   let visibleSet = set;
   if (currentUserId && set.owner_id !== currentUserId) {
-    // Recipients manage a shared set's subject in their own library.
-    // If it has not been saved yet, it intentionally has no local subject.
     const { data: libraryEntry } = await supabase
       .from("study_set_library")
       .select("subject_id")
@@ -112,8 +179,26 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
     visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
   }
 
-  const { data: cards } = await supabase.from("study_cards").select("*").eq("set_id", id);
-  return rowToSet(visibleSet, cards || [], currentUserId);
+  const [{ data: cards }, editResult, participantResult] = await Promise.all([
+    supabase.from("study_cards").select("*").eq("set_id", id),
+    supabase.rpc("can_edit_study_set", { p_set_id: id }),
+    supabase.rpc("get_study_set_live_participants", { p_set_ids: [id] }),
+  ]);
+
+  const liveParticipants = (participantResult.data || []).map((participant) => ({
+    user_id: participant.user_id,
+    username: participant.username,
+    display_name: participant.display_name,
+    full_name: participant.full_name,
+    avatar_url: participant.avatar_url,
+    can_edit: participant.can_edit,
+  }));
+
+  return {
+    ...rowToSet(visibleSet, cards || [], currentUserId),
+    canEdit: currentUserId ? !!editResult.data : set.owner_id === currentUserId,
+    liveParticipants,
+  };
 }
 
 export async function createStudySet(input: {
