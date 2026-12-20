@@ -276,6 +276,7 @@ export type Database = {
           status: string
           target_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1085,7 +1086,6 @@ export type Database = {
           id: string
           is_private: boolean
           study_goal_minutes: number
-          sidebar_order: string[]
           updated_at: string
           user_id: string
           username: string
@@ -1102,8 +1102,6 @@ export type Database = {
           id?: string
           is_private?: boolean
           study_goal_minutes?: number
-          sidebar_order?: string[]
-          sidebar_order?: string[]
           updated_at?: string
           user_id: string
           username: string
@@ -1528,23 +1526,24 @@ export type Database = {
         Row: {
           id: string
           set_id: string
+          shared_at: string
           shared_by_user_id: string
           shared_with_user_id: string
-          shared_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           set_id: string
+          shared_at?: string
           shared_by_user_id: string
           shared_with_user_id: string
-          shared_at?: string
         }
         Update: {
           id?: string
           set_id?: string
+          shared_at?: string
           shared_by_user_id?: string
           shared_with_user_id?: string
-          shared_at?: string
         }
         Relationships: [
           {
@@ -1699,12 +1698,8 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
-      get_unread_study_group_post_groups: {
-        Args: Record<PropertyKey, never>
-        Returns: { group_id: string }[]
-      }
-      mark_study_group_posts_read: {
-        Args: { _group_id: string }
+      respond_to_follow_request: {
+        Args: { p_accept: boolean; p_request_id: string }
         Returns: undefined
       }
     }
