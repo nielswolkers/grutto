@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,10 @@ export default function StudySetLiveParticipants({
 }: Props) {
   const [revokingUserId, setRevokingUserId] = useState<string | null>(null);
   const [revokedUserIds, setRevokedUserIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setRevokedUserIds(new Set());
+  }, [participants]);
 
   if (!participants.length) return null;
 
