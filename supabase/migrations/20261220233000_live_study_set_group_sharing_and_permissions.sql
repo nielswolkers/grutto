@@ -199,7 +199,6 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.match_or_create_shared_subject(uuid, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.match_or_create_shared_subject(uuid, text, text) TO authenticated;
 
 -- Every direct Live share is added to the recipient's library automatically.
 CREATE OR REPLACE FUNCTION public.sync_direct_live_study_set_library()
@@ -457,13 +456,22 @@ DECLARE
   v_subject_emoji text;
   v_subject_id uuid;
 BEGIN
-  IF TG_OP = 'DELETE' OR NEW.status <> 'accepted' THEN
+  IF TG_OP = 'DELETE' THEN
     DELETE FROM public.study_set_group_share_members gm
     USING public.study_set_group_shares gs
     WHERE gm.group_share_id = gs.id
-      AND gs.group_id = CASE WHEN TG_OP = 'DELETE' THEN OLD.group_id ELSE NEW.group_id END
-      AND gm.user_id = CASE WHEN TG_OP = 'DELETE' THEN OLD.user_id ELSE NEW.user_id END;
-    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+      AND gs.group_id = OLD.group_id
+      AND gm.user_id = OLD.user_id;
+    RETURN OLD;
+  END IF;
+
+  IF NEW.status <> 'accepted' THEN
+    DELETE FROM public.study_set_group_share_members gm
+    USING public.study_set_group_shares gs
+    WHERE gm.group_share_id = gs.id
+      AND gs.group_id = NEW.group_id
+      AND gm.user_id = NEW.user_id;
+    RETURN NEW;
   END IF;
 
   FOR v_share IN
