@@ -134,21 +134,20 @@ const APPS = [
 
 export default function Discover() {
   const navigate = useNavigate();
-  const {
-    orderLoaded,
-    isExamentrainerPinned,
-    pinSaving,
-    setExamentrainerPinned,
-  } = useSidebarOrder();
+  const { orderLoaded, itemOrder, saveSidebarSettings } = useSidebarOrder();
   const [activeTab, setActiveTab] = useState<DiscoverTab>("apps");
+  const [pinningAppId, setPinningAppId] = useState<string | null>(null);
 
-  const togglePinned = async () => {
+  const togglePinned = async (appId: string) => {
+    if (!orderLoaded || pinningAppId) return;
+    const currentlyPinned = itemOrder.includes(appId);
+    if (currentlyPinned) return;
+
+    setPinningAppId(appId);
     try {
-      const saveResult = await setExamentrainerPinned(!isExamentrainerPinned);
+      const saveResult = await saveSidebarSettings([...itemOrder, appId], []);
       if (saveResult.cloudSynced) {
-        toast.success(isExamentrainerPinned
-          ? "Examentrainer is losgemaakt van de menubalk"
-          : "Examentrainer is vastgezet aan de menubalk");
+        toast.success(`${APPS.find((app) => app.id === appId)?.name || "App"} is vastgezet aan de menubalk`);
       } else {
         toast.success("Menubalk lokaal bijgewerkt", {
           description: `Account-synchronisatie mislukt: ${saveResult.syncError || 'onbekende fout'}`,
@@ -156,8 +155,10 @@ export default function Discover() {
         });
       }
     } catch (error) {
-      console.error("Kon Examentrainer niet vastzetten:", error);
+      console.error("Kon app niet vastzetten:", error);
       toast.error(error instanceof Error ? error.message : "Kon de menubalk niet bijwerken.");
+    } finally {
+      setPinningAppId(null);
     }
   };
 
@@ -203,7 +204,7 @@ export default function Discover() {
           {APPS.map((app) => {
             const Icon = app.icon;
             const isExamTrainer = app.id === "examentrainer";
-            const isPinned = isExamTrainer && isExamentrainerPinned;
+            const isPinned = itemOrder.includes(app.id);
 
             return (
               <Card
@@ -221,8 +222,8 @@ export default function Discover() {
                     {app.description}
                   </p>
 
-                  {isExamTrainer ? (
-                    <>
+                  <>
+                    {isExamTrainer && (
                       <Button
                         type="button"
                         className="mt-4 w-full rounded-full"
@@ -230,33 +231,25 @@ export default function Discover() {
                       >
                         Open Examentrainer <ArrowUpRight className="ml-2 h-4 w-4" />
                       </Button>
-                      <Button
-                        type="button"
-                        variant={isPinned ? "secondary" : "outline"}
-                        className="mt-2 w-full rounded-full"
-                        onClick={() => void togglePinned()}
-                        disabled={!orderLoaded || pinSaving || isPinned}
-                        aria-pressed={!!isPinned}
-                      >
-                        {pinSaving ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Pin className="mr-2 h-4 w-4" />
-                        )}
-                        {isPinned ? "AL VASTGEMAAKT" : "Vastzetten aan menubalk"}
-                      </Button>
-                    </>
-                  ) : (
+                    )}
                     <Button
                       type="button"
-                      variant="secondary"
-                      disabled
-                      className="mt-4 w-full rounded-full opacity-100"
+                      variant={isPinned ? "secondary" : "outline"}
+                      className={`${isExamTrainer ? "mt-2" : "mt-4"} w-full rounded-full`}
+                      onClick={() => void togglePinned(app.id)}
+                      disabled={!orderLoaded || pinningAppId !== null || isPinned}
+                      aria-pressed={isPinned}
                     >
-                      <Check className="mr-2 h-4 w-4" />
-                      AL VASTGEMAAKT
+                      {pinningAppId === app.id ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : isPinned ? (
+                        <Check className="mr-2 h-4 w-4" />
+                      ) : (
+                        <Pin className="mr-2 h-4 w-4" />
+                      )}
+                      {isPinned ? "AL VASTGEMAAKT" : "Vastzetten aan menubalk"}
                     </Button>
-                  )}
+                  </>
                 </CardContent>
               </Card>
             );
