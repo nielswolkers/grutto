@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
+const examDb = supabase as any;
+
 // Types mirror the MagImp desktop (Tauri) commands in src-tauri/src/lib.rs.
 export type GradeRow = {
   course: string; title: string; grade: string; weight: string;
@@ -341,14 +343,14 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
   // Existing exam preferences are retained; only the level is synchronized.
   const importedLevel = inferExamLevelFromMagisterYears(yearsWithGradeChanges);
   if (importedLevel) {
-    const { data: existingExamProfile, error: profileReadError } = await supabase
+    const { data: existingExamProfile, error: profileReadError } = await examDb
       .from("exam_profiles")
       .select("exam_year, selected_subjects")
       .eq("user_id", user.id)
       .maybeSingle();
     if (profileReadError) throw profileReadError;
 
-    const { error: profileWriteError } = await supabase.from("exam_profiles").upsert({
+    const { error: profileWriteError } = await examDb.from("exam_profiles").upsert({
       user_id: user.id,
       level: importedLevel,
       exam_year: existingExamProfile?.exam_year ?? 2027,
