@@ -636,7 +636,6 @@ export default function GlobalGruttoAI() {
               <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
                 {messages.length === 0 ? (
                   <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
-                    <div className="mb-5 h-16 w-16 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                     <h3 className="text-xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Onderzoek, bronnen, schoolwerk, planning, cijfers, bestanden, studiesets en alles wat je in Grutto doet.
@@ -696,7 +695,6 @@ export default function GlobalGruttoAI() {
                     ))}
                   </div>
                 )}
-                <div className="mx-auto mb-3 h-14 w-14 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                 <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
                   <input
                     ref={fileInputRef}
