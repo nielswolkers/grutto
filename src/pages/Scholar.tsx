@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowRight, Copy, Plus, Send, Trash2, Loader2, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil } from "lucide-react";
+import { ArrowRight, Copy, Plus, Send, Trash2, Loader2, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil, RefreshCw, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -289,6 +289,29 @@ export default function Scholar() {
     await send(text, base);
   }
 
+  async function regenerateAssistant(messageId: string) {
+    const assistantIndex = messages.findIndex((message) => message.id === messageId);
+    if (assistantIndex < 0 || sending || !activeId) return;
+    let userIndex = assistantIndex - 1;
+    while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex -= 1;
+    if (userIndex < 0) return;
+
+    const prompt = messages[userIndex].content;
+    const discardedIds = messages.slice(userIndex).map((message) => message.id);
+    const previous = messages.slice(0, userIndex);
+    const { error } = await supabase
+      .from("scholar_messages")
+      .delete()
+      .eq("thread_id", activeId)
+      .in("id", discardedIds);
+    if (error) {
+      toast.error("Het antwoord kon niet opnieuw worden gegenereerd.");
+      return;
+    }
+    setMessages(previous);
+    await send(prompt, previous);
+  }
+
   async function send(text: string, baseMessages?: Message[]) {
     const trimmed = text.trim();
     const prior = baseMessages ?? messages;
@@ -374,7 +397,7 @@ export default function Scholar() {
 
   return (
     <div
-      className="flex h-[calc(100vh-64px)] relative overflow-hidden"
+      className="flex h-[calc(100vh-64px)] relative overflow-hidden bg-white text-[#1f1f1f]"
       onDragEnter={(e) => {
         if (!e.dataTransfer?.types?.includes("Files")) return;
         e.preventDefault();
@@ -409,7 +432,7 @@ export default function Scholar() {
         )}
       </AnimatePresence>
 
-      <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-border bg-muted/20">
+      <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-[#e5e5e5] bg-[#f9f9f9] text-[#1f1f1f]">
         <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-border">
             <img src={gruttoIcon} alt="" className="h-7 w-7 object-contain" />
@@ -480,14 +503,12 @@ export default function Scholar() {
         </div>
       </aside>
 
-      <div className="relative flex min-w-0 flex-1 flex-col bg-background">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-white">
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-8 px-6 py-10 pb-8">
+          <div className="mx-auto w-full max-w-[780px] space-y-8 px-6 py-10 pb-8">
             {messages.length === 0 ? (
               <div className="flex min-h-[58vh] flex-col items-center justify-center py-12 text-center">
-                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
-                  <img src={gruttoIcon} alt="" className="h-11 w-11 object-contain" />
-                </div>
+                <div className="mb-5 h-16 w-16 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                 <h2 className="text-2xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h2>
                 <p className="mt-2 mb-6 max-w-lg text-sm leading-6 text-muted-foreground">Onderzoek, bronnen, schoolwerk, planning en alles wat je in Grutto doet.</p>
                 <div className="flex w-full max-w-lg flex-col gap-2">
@@ -502,7 +523,7 @@ export default function Scholar() {
               messages.map((m) => m.role === "user" ? (
                 <div key={m.id} className="group flex justify-end items-start gap-2">
                   {editingId === m.id ? (
-                    <div className="w-full max-w-[85%] rounded-lg border bg-background p-2">
+                    <div className="w-full max-w-[85%] rounded-2xl border border-[#dedede] bg-white p-2">
                       <Textarea
                         autoFocus
                         value={editText}
@@ -529,7 +550,7 @@ export default function Scholar() {
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      <div className="max-w-[82%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-muted px-4 py-3 text-base leading-7">{m.content}</div>
+                      <div className="max-w-[82%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f]">{m.content}</div>
                     </>
                   )}
                 </div>
@@ -538,6 +559,7 @@ export default function Scholar() {
                   key={m.id}
                   message={m}
                   onFollowUp={send}
+                  onRegenerate={() => void regenerateAssistant(m.id)}
                   starredLinks={starredLinks}
                   onToggleStar={toggleStar}
                 />
@@ -547,8 +569,8 @@ export default function Scholar() {
           </div>
         </div>
 
-        <footer className="shrink-0 px-4 pb-4 pt-3">
-          <div className="mx-auto max-w-3xl">
+        <footer className="shrink-0 bg-white px-4 pb-4 pt-2">
+          <div className="mx-auto w-full max-w-[860px]">
             {attachments.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2 rounded-2xl border bg-background/70 backdrop-blur-md p-2 shadow">
                 {attachments.map((a) => (
@@ -568,7 +590,8 @@ export default function Scholar() {
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-full border border-border bg-background p-2 shadow-sm focus-within:ring-2 focus-within:ring-primary/15">
+            <div className="mx-auto mb-3 h-11 w-11 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
+            <div className="flex items-end gap-2 rounded-full border border-[#dedede] bg-white p-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -586,7 +609,7 @@ export default function Scholar() {
                 aria-label="Bestand toevoegen"
                 title="Afbeelding of bestand toevoegen"
               >
-                <Paperclip className="w-4 h-4" />
+                <Plus className="w-5 h-5" />
               </Button>
               <Textarea
                 value={input}
@@ -594,13 +617,13 @@ export default function Scholar() {
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
                 placeholder="Vraag Grutto AI iets…"
                 rows={1}
-                className="min-h-[42px] max-h-32 resize-none border-0 bg-transparent text-base focus-visible:ring-0"
+                className="min-h-[42px] max-h-32 resize-none border-0 bg-transparent text-[15px] placeholder:text-[#8b8b8b] focus-visible:ring-0"
               />
-              <Button onClick={() => send(input)} disabled={(!input.trim() && attachments.length === 0) || sending} size="icon" className="h-9 w-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90">
+              <Button onClick={() => send(input)} disabled={(!input.trim() && attachments.length === 0) || sending} size="icon" className="h-9 w-9 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]">
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </Button>
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
+            <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
           </div>
         </footer>
 
@@ -609,8 +632,8 @@ export default function Scholar() {
   );
 }
 
-function AssistantMessage({ message, onFollowUp, starredLinks, onToggleStar }: {
-  message: Message; onFollowUp: (s: string) => void;
+function AssistantMessage({ message, onFollowUp, onRegenerate, starredLinks, onToggleStar }: {
+  message: Message; onFollowUp: (s: string) => void; onRegenerate: () => void;
   starredLinks: Set<string>; onToggleStar: (r: ResultItem) => void;
 }) {
   const p = safePayloadFromContent(message.content, message.payload);
@@ -693,6 +716,43 @@ function AssistantMessage({ message, onFollowUp, starredLinks, onToggleStar }: {
           </div>
         </motion.div>
       )}
+      <MessageActions content={p?.intro || message.content || p?.comparison || ""} onRegenerate={onRegenerate} />
+    </div>
+  );
+}
+
+function MessageActions({ content, onRegenerate }: { content: string; onRegenerate: () => void }) {
+  const [vote, setVote] = useState<"up" | "down" | null>(null);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      toast.success("Antwoord gekopieerd");
+    } catch {
+      toast.error("Kopiëren is niet gelukt.");
+    }
+  };
+
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text: content });
+      else {
+        await navigator.clipboard.writeText(content);
+        toast.success("Antwoord gekopieerd om te delen");
+      }
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError") toast.error("Delen is niet gelukt.");
+    }
+  };
+
+  const actionClass = "inline-flex h-8 w-8 items-center justify-center rounded-full text-[#777777] transition hover:bg-[#f1f1f1] hover:text-[#222222]";
+  return (
+    <div className="mt-1 flex items-center gap-1" aria-label="Antwoordacties">
+      <button type="button" onClick={() => void copy()} className={actionClass} aria-label="Kopieer antwoord" title="Kopieer"><Copy className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => setVote(vote === "up" ? null : "up")} className={actionClass + (vote === "up" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Goed antwoord" aria-pressed={vote === "up"} title="Goed antwoord"><ThumbsUp className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => setVote(vote === "down" ? null : "down")} className={actionClass + (vote === "down" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Slecht antwoord" aria-pressed={vote === "down"} title="Slecht antwoord"><ThumbsDown className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => void share()} className={actionClass} aria-label="Deel antwoord" title="Delen"><Share2 className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={onRegenerate} className={actionClass} aria-label="Genereer opnieuw" title="Opnieuw genereren"><RefreshCw className="h-[17px] w-[17px]" /></button>
     </div>
   );
 }
