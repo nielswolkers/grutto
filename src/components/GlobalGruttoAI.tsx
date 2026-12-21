@@ -317,7 +317,7 @@ export default function GlobalGruttoAI() {
         .select("id, role, parts")
         .eq("thread_id", activeId)
         .order("created_at", { ascending: true })
-        .limit(100);
+        .limit(500);
       if (cancelled) return;
       if (error) {
         toast.error("Dit gesprek kon niet worden geladen.");
@@ -439,6 +439,7 @@ export default function GlobalGruttoAI() {
       const { data, error } = await supabase.functions.invoke("scholar-chat", {
         body: {
           messages: history,
+          thread_id: threadId,
           attachments: payloadAttachments,
           whiteboard: readWhiteboard(),
           app_context: pageContext,
