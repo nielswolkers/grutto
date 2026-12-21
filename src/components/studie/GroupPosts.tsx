@@ -757,7 +757,12 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
   // Render a single post
   const renderPost = (post: GroupPost) => {
     const sharedGrade = parseGradeShareMessage(post.content);
-    const visibleContent = stripGradeShareMetadata(post.content);
+    // If a grade share includes its hidden payload, never expose that payload
+    // as post text. The visible grade summary is a final fallback card source.
+    const hasGradeShareMarker = !!post.content?.includes("[[GRUTTO_GRADE_SHARE_V1:");
+    const visibleContent = sharedGrade || hasGradeShareMarker
+      ? ""
+      : stripGradeShareMetadata(post.content);
     return (
     <>
       {/* Header */}
@@ -835,6 +840,11 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
       {/* Content */}
       {sharedGrade ? (
         <GradeSharePreview grade={sharedGrade} tone="notification" className="mb-3" />
+      ) : hasGradeShareMarker ? (
+        <div className="mb-3 rounded-xl border bg-secondary/40 p-4 text-sm">
+          <p className="font-semibold">Gedeeld cijfer</p>
+          <p className="mt-1 text-muted-foreground">De cijferdetails konden niet volledig worden gelezen.</p>
+        </div>
       ) : visibleContent ? (
         <p className="text-foreground whitespace-pre-wrap mb-3">
           <LinkifiedText text={visibleContent} />
