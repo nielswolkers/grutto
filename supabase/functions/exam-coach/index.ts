@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
         "Beantwoord ook deze vraag van de leerling als die is ingevuld: " + String(body.student_question || "").slice(0, 4000) + ".",
         "Maak geen nieuwe examenvragen en geef geen alternatieve, verzonnen vraagstellingen.",
         "Gebruik Nederlandse vaktaal. Wees precies, constructief en niet te streng bij inhoudelijk equivalente formuleringen die het officiële voorschrift toestaat.",
-        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\"}.",
+        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\"}. Bij een gewoon uitwerkingenmodel zonder puntenschema is max_points exact 10.",
       ].join("\n");
     }
 
@@ -327,10 +327,13 @@ Deno.serve(async (req) => {
       });
     }
     const officialMarkingSource = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
-    const hasModelAnswer = Boolean(markingSource);
+    const hasEmbeddedModelAnswer = questionSource.kind === "text"
+      && /uitwerking|modelantwoord|antwoordmodel|correcte uitwerking|oplossing stap/i.test(questionSource.text);
+    const hasModelAnswer = Boolean(markingSource) || hasEmbeddedModelAnswer;
     const scoreAllowed = mode === "review" && hasModelAnswer
       && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score))
-      && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points));
+      && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points))
+      && Number(payload.max_points) > 0 && Number(payload.score) >= 0 && Number(payload.score) <= Number(payload.max_points);
     return json({
       score: scoreAllowed ? Number(payload.score) : null,
       max_points: scoreAllowed ? Number(payload.max_points) : null,
