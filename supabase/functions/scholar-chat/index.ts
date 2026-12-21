@@ -531,7 +531,7 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       db.from("exam_profiles").select("level, exam_year, selected_subjects").eq("user_id", userId).maybeSingle(),
       db.from("exam_progress").select("level, subject, domain_code, domain_title, attempts, scored_attempts, earned_points, total_points, last_practiced_at, updated_at").eq("user_id", userId).limit(500),
       db.from("exam_goals").select("level, subject, topic, section, target_percentage, target_date, notes, is_exam_topic, updated_at").eq("user_id", userId).limit(500),
-      db.from("exam_sessions").select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points").eq("user_id", userId).order("updated_at", { ascending: false }).limit(100),
+      db.from("exam_sessions").select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, started_at, completed_at, updated_at, earned_points, total_points").eq("user_id", userId).order("updated_at", { ascending: false }).limit(100),
       db.from("files").select("id, filename, file_type, file_size, folder_id, is_favorite, upload_date, updated_at").eq("owner_id", userId).is("deleted_at", null).order("upload_date", { ascending: false }).limit(100),
       db.from("notes").select("id, title, content, folder_name, is_pinned, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(100),
       db.from("study_groups").select("id, name, bio, is_public, owner_id, created_at").eq("owner_id", userId).limit(100),
@@ -756,10 +756,15 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
     const sessions = (data || []).map((session: any) => {
       const items = Array.isArray(session.items) ? session.items : [];
       const answers = session.answers && typeof session.answers === "object" ? session.answers : {};
+      const answeredCount = Object.entries(answers).filter(([key, value]: [string, any]) => {
+        if (key === "__meta" || value == null) return false;
+        const answer = typeof value === "string" ? value : value?.answer ?? value?.text ?? "";
+        return String(answer).trim().length > 0;
+      }).length;
       return {
         ...session,
         question_count: items.length,
-        answered_count: Object.keys(answers).filter((key) => answers[key] !== null && answers[key] !== undefined && String(answers[key]?.answer ?? answers[key] ?? "").trim() !== "").length,
+        answered_count: answeredCount,
         items: items.slice(0, 120),
         answers,
       };
@@ -912,7 +917,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   const broad = /\b(mijn grutto|mijn volledige voortgang|volledige overzicht|hoe sta ik ervoor|hoe gaat het met mijn|mijn studievoortgang|wat weet je over mijn|mijn voortgang|mijn geschiedenis)\b/.test(text);
   const oldChat = /\b(eerder besproken|vorige gesprek|vorige chat|vorig gesprek|wat hadden we|wat had ik gezegd|zoals afgesproken|chatgeschiedenis|gespreksgeschiedenis|onthoud je|had ik genoemd)\b/.test(text);
 
-  if (broad || path === "/dashboard") add("get_app_overview");
+  if (broad || path === "/dashboard" || path === "/account" || path === "/instellingen") add("get_app_overview");
   if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten)\b/.test(text)) {
     add("list_grades");
     add("list_subjects");
