@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   GraduationCap,
+  ChevronRight,
   Scale,
   TrendingUp,
   XCircle,
@@ -63,28 +64,23 @@ export default function GradeSharePreview({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          toneClasses,
+          "mb-3 flex w-full items-center gap-3 rounded-xl border bg-secondary/40 p-4 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          tone === "own" && "border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/15",
           className,
         )}
         aria-label={`Bekijk gedeeld cijfer ${gradeValue} voor ${course}`}
       >
-        <span className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-          tone === "own" ? "bg-primary-foreground/15" : "bg-primary/10 text-primary",
-        )}>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <GraduationCap className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold opacity-75">Gedeeld cijfer</span>
           <span className="block truncate text-sm font-semibold">{course}</span>
-          {title && <span className="block truncate text-xs opacity-75">{title}</span>}
-          <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium opacity-70">Klik voor alle informatie</span>
+          <span className="block text-xs text-muted-foreground">
+            Gedeeld cijfer{title ? ` · ${title}` : ""}{grade.weight ? ` · ${grade.weight}x` : ""}
+          </span>
         </span>
-        <span className="shrink-0 text-right">
-          <span className="block text-2xl font-bold tabular-nums">{gradeValue}</span>
-          {grade.weight && <span className="block text-[11px] opacity-70">{grade.weight}x</span>}
-        </span>
+        <span className="shrink-0 text-2xl font-bold tabular-nums">{gradeValue}</span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
