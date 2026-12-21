@@ -219,7 +219,6 @@ export function ExamSourcePreview({ url, page, number }: {
               setLoading(false);
               setFrameFailed(true);
             }}
-            referrerPolicy="no-referrer"
           />
         </>
       )}
