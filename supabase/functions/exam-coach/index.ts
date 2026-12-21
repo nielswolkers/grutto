@@ -156,7 +156,16 @@ Deno.serve(async (req) => {
     const topic = String(body.topic || "").slice(0, 180);
     const questionNumber = String(body.question_number || "").slice(0, 80);
     const studentAnswer = String(body.student_answer || "").slice(0, 12000);
+    const studentAnswerImage = typeof body.student_answer_image === "string" ? body.student_answer_image : "";
     const questionTitle = String(body.question_title || "").slice(0, 180);
+
+    if (studentAnswerImage) {
+      if (mode !== "review") return json({ error: "Een antwoordfoto kan alleen bij gericht oefenen worden nagekeken." }, 400);
+      if (studentAnswerImage.length > 3_200_000) return json({ error: "De antwoordfoto is te groot. Maak de foto opnieuw of kies een kleinere afbeelding." }, 413);
+      if (!/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(studentAnswerImage)) {
+        return json({ error: "De antwoordfoto heeft een ongeldig afbeeldingsformaat." }, 400);
+      }
+    }
 
     if (mode === "grade-exam") {
       const host = resolvedMarkingUrl ? new URL(resolvedMarkingUrl).hostname.toLowerCase() : "";
@@ -299,7 +308,9 @@ Deno.serve(async (req) => {
         "Je bent Grutto's vakdocent en beoordelaar voor een BESTAANDE vraag uit een Nederlands centraal examen.",
         "Gebruik de oorspronkelijke examenvraag en het meegegeven uitwerkingenmodel/correctievoorschrift. Bij een officieel CE-correctievoorschrift volg je de officiële scorepunten exact. Bij een inhoudelijk uitwerkingenmodel van een vaksite vergelijk je de redenering stap voor stap met dat model en geef je een transparante AI-inschatting op een schaal van 0 tot 10 (max_points=10), tenzij het model zelf expliciete scorepunten bevat. Noem zo'n inschatting nooit een officiële CE-score.",
         "Dit is de echte vraag: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
-        "Beoordeel het antwoord van de leerling: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
+        studentAnswerImage
+          ? "De leerling heeft een foto van het handgeschreven antwoord meegestuurd. Lees de volledige foto zorgvuldig, inclusief tussenstappen, berekeningen, symbolen, eenheden en eventuele tekeningen. Beoordeel alleen wat daadwerkelijk leesbaar op de foto staat; vul onleesbare delen niet zelf in. Als de foto onvoldoende leesbaar is, zeg dat duidelijk en geef geen verzonnen punten."
+          : "Beoordeel het antwoord van de leerling: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
         "Als een officieel correctievoorschrift aanwezig is: gebruik uitsluitend de daarin genoemde scorepunten en criteria. Als alleen een vakinhoudelijk uitwerkingenmodel aanwezig is: beoordeel inhoudelijke juistheid, volledigheid, redenering en relevante tussenstappen neutraal aan de hand van dat model; geef een AI-inschatting op 10 punten (max_points=10) wanneer geen expliciete puntenschaal bestaat. Als geen uitwerkingenmodel of correctievoorschrift beschikbaar is, zet score en max_points op null.",
         "Leg de oplossingsstappen uit in eigen woorden. Maak precies duidelijk welke onderdelen overeenkomen met het model, welke ontbreken of onjuist zijn en waarom. Wees neutraal: accepteer inhoudelijk equivalente formuleringen en rekenfouten alleen volgens de beoordelingsregels.",
         "Beantwoord ook deze vraag van de leerling als die is ingevuld: " + String(body.student_question || "").slice(0, 4000) + ".",
@@ -319,6 +330,16 @@ Deno.serve(async (req) => {
       contentParts.push(sourceContentPart(durationSource));
     }
     if (markingSource) contentParts.push(sourceContentPart(markingSource));
+    if (mode === "review" && studentAnswerImage) {
+      contentParts.push({
+        type: "text",
+        text: "FOTO VAN HET ANTWOORD VAN DE LEERLING: beoordeel de handgeschreven uitwerking in de volgende afbeelding volgens hetzelfde officiële correctievoorschrift of uitwerkingenmodel. Neem ook zichtbare tussenstappen mee.",
+      });
+      contentParts.push({
+        type: "image_url",
+        image_url: { url: studentAnswerImage },
+      });
+    }
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + LOVABLE_API_KEY },
