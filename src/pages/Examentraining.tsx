@@ -1598,14 +1598,42 @@ function ExamSessionRunner({
             )}
             {!isFullExam && (
               <>
-                <Button
-                  className="h-11 w-full rounded-xl"
-                  onClick={() => void checkAnswer()}
-                  disabled={checking || !answer.trim()}
-                >
-                  {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                  Nakijken
-                </Button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(event) => void handleAnswerPhoto(event)}
+                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    className="h-11 flex-1 rounded-xl"
+                    onClick={() => void checkAnswer()}
+                    disabled={checking || !answer.trim() || reviewLimitReached || hasSameReviewedAnswer}
+                  >
+                    {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                    {reviewLimitReached
+                      ? "Maximum bereikt"
+                      : hasSameReviewedAnswer
+                        ? "Al nagekeken"
+                        : reviewAttempts > 0
+                          ? "Opnieuw nakijken"
+                          : "Nakijken"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-11 w-11 shrink-0 rounded-xl"
+                    aria-label="Foto van antwoord nakijken"
+                    title="Foto van antwoord nakijken"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={checking || photoProcessing || reviewLimitReached}
+                  >
+                    {photoProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  </Button>
+                </div>
                 {review && (
                   <div className="max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border bg-muted/30 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
