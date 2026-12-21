@@ -340,8 +340,19 @@ export default function Examentraining() {
 
   const startSession = async (targetPaper?: ExamPaper) => {
     if (!user || !level || !subject || !catalog || starting) return;
+    // Fullscreen must be requested synchronously from the user's start-button click.
+    let fullscreenRequest: Promise<void> | null = null;
+    if (targetPaper) {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        fullscreenRequest = document.documentElement.requestFullscreen();
+      } else if (!document.fullscreenElement) {
+        toast.error("Je browser ondersteunt geen volledige-schermmodus voor het examen.");
+        return;
+      }
+    }
     setStarting(true);
     try {
+      if (fullscreenRequest) await fullscreenRequest;
       const selectedDomain = selectedTopic
         ? domains.find((candidate: any) => {
             const topicText = normalized(selectedTopic);
@@ -357,12 +368,20 @@ export default function Examentraining() {
         : weakestObservedTopic?.domain_code || "MIX");
       const keywords = domain?.keywords || [];
       let items: ExamItem[] = [];
+      let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
+
+      if (targetPaper && !targetPaper.marking_url) {
+        throw new Error("Dit examen heeft geen gevonden officieel correctievoorschrift en kan daarom niet betrouwbaar worden afgenomen.");
+      }
 
       if (subject === "Natuurkunde" && catalog.topic_questions?.length && !targetPaper) {
         const matching = catalog.topic_questions.filter((item) =>
           !topic || matchesTopic(item, topic, keywords)
         );
-        const selected = (matching.length ? matching : catalog.topic_questions).slice(0, 4);
+        if (topic && !matching.length) {
+          throw new Error("Voor dit subthema zijn geen bestaande examenopgaven gevonden. Kies een ander subthema; Grutto vult geen vragen aan.");
+        }
+        const selected = (topic ? matching : catalog.topic_questions).slice(0, 4);
         for (const sourceItem of selected) {
           const { data, error } = await supabase.functions.invoke("exam-coach", {
             body: { mode: "find", topic: topic || sourceItem.topic, question_url: sourceItem.source_url },
@@ -383,6 +402,7 @@ export default function Examentraining() {
               sourceName: sourceItem.source_name,
               paperTitle: sourceItem.title,
               reason: sourceItem.topic,
+              scoreBasis: question.score_basis || "none",
             });
           }
           if (items.length >= 8) break;
@@ -413,6 +433,7 @@ export default function Examentraining() {
                 sourceName: resource.source_name,
                 paperTitle: resource.title,
                 reason: "Bestaande thematoets van Biologiepagina",
+                scoreBasis: question.score_basis || "none",
               });
             }
             if (items.length >= 8) break;
@@ -432,6 +453,7 @@ export default function Examentraining() {
             },
           });
           if (error || data?.error) continue;
+          if (targetPaper && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
           for (const question of (data?.questions || [])) {
             items.push({
               id: paper.id + "-" + question.number,
@@ -446,6 +468,7 @@ export default function Examentraining() {
               sourceName: paper.source_name,
               paperTitle: sourceTitle(paper),
               reason: question.reason,
+              scoreBasis: question.score_basis || "none",
             });
           }
           if (items.length >= (targetPaper ? 40 : 10)) break;
@@ -453,20 +476,36 @@ export default function Examentraining() {
       }
 
       if (!items.length) {
-        throw new Error("Grutto kon in de gratis examenbron geen bestaande vraagonderdelen betrouwbaar herkennen. Open het originele examen in de Examenbank; er worden geen vragen verzonnen.");
+        throw new Error("Voor deze selectie zijn geen bestaande vraagonderdelen betrouwbaar herkend. Grutto genereert geen examenvragen.");
       }
 
-      const sessionMode = targetPaper ? "full" : "mixed";
-      const title = targetPaper ? sourceTitle(targetPaper) + " · Volledig examen" : makeSessionTitle(subject, topic, "mixed");
+      if (targetPaper) {
+        const unknownScores = items.filter((item) => item.maxPoints === null || item.maxPoints === undefined);
+        if (unknownScores.length) {
+          throw new Error("Het officiële correctievoorschrift kon niet voor alle vraagonderdelen worden gekoppeld. Dit examen is nog niet geschikt voor een volledige cijferberekening.");
+        }
+        if (!examDurationMinutes) examDurationMinutes = 180;
+      }
+
+      const sessionMode = targetPaper ? "full" : "practice";
+      const title = targetPaper ? sourceTitle(targetPaper) + " · Volledig oefenexamen" : makeSessionTitle(subject, topic, "practice");
+      const initialAnswers: SessionAnswers = targetPaper ? {
+        __meta: {
+          durationMinutes: examDurationMinutes,
+          normingUrl: targetPaper.norming_url || null,
+        },
+      } : {};
       const { data: saved, error } = await db.from("exam_sessions").insert({
         user_id: user.id, level, subject, title, mode: sessionMode, topic_code: domainCode,
-        topic_title: topic, source_name: items[0]?.sourceName, items, answers: {}, status: "active",
+        topic_title: topic, source_name: items[0]?.sourceName, items, answers: initialAnswers, status: "active",
       }).select("*").single();
       if (error) throw error;
       await saveProfile(level, subject);
       setActiveSession(saved as SessionRow);
       setSessions((previous) => [saved as SessionRow, ...previous.filter((row) => row.id !== saved.id)]);
-      toast.success(items.length + " bestaande examenopgaven klaargezet.");
+      toast.success(targetPaper
+        ? "Het volledige examen is gestart. De timer loopt; feedback volgt pas na inleveren."
+        : items.length + " bestaande oefenopgaven klaargezet.");
     } catch (error: any) {
       toast.error(error?.message || "De oefensessie kon niet worden gestart.");
     } finally {
