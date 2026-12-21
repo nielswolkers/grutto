@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -8,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowRight, BookOpen, Camera, CheckCircle2,
+  ArrowLeft, ArrowRight, BookOpen, Camera, CheckCircle2, ChevronDown,
   Clock3, GraduationCap, Loader2, Play, RotateCcw,
   Sparkles, Target, Trophy,
 } from "lucide-react";
@@ -16,7 +18,10 @@ import {
   examDomainSeeds, EXAM_SUBJECT_OPTIONS, BIOLOGY_THEME_SEEDS,
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
-import { inferExamLevelFromMagisterYears } from "@/lib/magister";
+import { filterVisibleStudySubjects, getCurrentMagisterCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
+import { ExamProgressChart } from "@/components/ExamProgressChart";
+import { ExamGruttoAiPanel } from "@/components/ExamGruttoAiPanel";
+import gruttoIcon from "@/assets/grutto-icon.png";
 import { ExamSourcePreview, readOfficialExamDuration } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
 
@@ -84,7 +89,7 @@ type ExamReview = {
   source_note: string;
   score_basis?: "official" | "worked_solution" | "none";
 };
-type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; currentIndex?: number };
+type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; reviewed_at?: string; currentIndex?: number };
 type SessionAnswers = Record<string, SessionAnswer> & {
   __meta?: {
     currentIndex?: number;
@@ -220,69 +225,90 @@ async function answerPhotoToDataUrl(file: File): Promise<string> {
 
 export default function Examentraining() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [level, setLevel] = useState<ExamLevel | "">("");
-  const [levelFromMagister, setLevelFromMagister] = useState(false);
   const [subject, setSubject] = useState("");
   const [profileReady, setProfileReady] = useState(false);
+  const [subjectRows, setSubjectRows] = useState<any[]>([]);
   const [schoolSubjects, setSchoolSubjects] = useState<string[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+  const [trainingMode, setTrainingMode] = useState<"practice" | "exam">("practice");
+  const [aiOpen, setAiOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const catalogRequestId = useRef(0);
   const [progressRows, setProgressRows] = useState<any[]>([]);
   const [domainRows, setDomainRows] = useState<any[]>([]);
-  const [storedTopics, setStoredTopics] = useState<Array<{ topic: string; section: string; sourceUrl: string; sourceName: string }>>([]);
+  const [storedTopics, setStoredTopics] = useState<Array<{ subject: string; topic: string; section: string; sourceUrl: string; sourceName: string }>>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [activitySessions, setActivitySessions] = useState<any[]>([]);
+  const [examGoals, setExamGoals] = useState<any[]>([]);
   const [topicCode, setTopicCode] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedTopicSection, setSelectedTopicSection] = useState("");
   const [expandedTopicGroup, setExpandedTopicGroup] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<SessionRow | null>(null);
   const [starting, setStarting] = useState(false);
-  const [activeTab, setActiveTab] = useState<"today" | "topics">("today");
+
+  const refreshExamGoals = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await db.from("exam_goals").select("*").eq("user_id", user.id).order("subject").order("topic");
+    if (error) {
+      console.warn("Examendoelen konden niet worden geladen:", error.message);
+      return;
+    }
+    setExamGoals(data || []);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     const load = async () => {
-      const [profileResult, subjectResult, progressResult, sessionResult, domainResult, magisterYearsResult] = await Promise.all([
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const [
+        profileResult, subjectResult, currentMagisterCourses, progressResult,
+        sessionResult, activityResult, domainResult, magisterYearsResult, goalsResult,
+      ] = await Promise.all([
         db.from("exam_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-        db.from("subjects").select("name,sort_order").eq("user_id", user.id).order("sort_order"),
+        db.from("subjects").select("*").eq("user_id", user.id).order("sort_order"),
+        getCurrentMagisterCourses(user.id),
         db.from("exam_progress").select("*").eq("user_id", user.id),
         db.from("exam_sessions").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12),
+        db.from("exam_sessions").select("id,subject,level,answers,updated_at,started_at,mode").eq("user_id", user.id).gte("updated_at", sevenDaysAgo).order("updated_at", { ascending: true }).limit(300),
         db.from("exam_domains").select("*").eq("syllabus_year", 2027),
         db.from("magister_years").select("label,begin_date,end_date").eq("user_id", user.id),
+        db.from("exam_goals").select("*").eq("user_id", user.id).order("subject").order("topic"),
       ]);
       if (cancelled) return;
+
       const profile = profileResult.data;
       const savedLevel = profile?.level === "HAVO" || profile?.level === "VWO" ? profile.level as ExamLevel : "";
       const importedLevel = inferExamLevelFromMagisterYears(magisterYearsResult.data || []);
-      // A clear current Magister class is authoritative over an older saved choice.
+      // A current Magister class wins over a previously stored level.
       const initialLevel = importedLevel || savedLevel || "";
       if (initialLevel) setLevel(initialLevel);
-      setLevelFromMagister(Boolean(importedLevel));
 
-      const names: string[] = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
-      const matching = names.filter((name: string) => EXAM_SUBJECT_OPTIONS.includes(name));
-      const availableSubjects = [...new Set(matching)];
+      const visibleSubjects = filterVisibleStudySubjects(subjectResult.data || [], currentMagisterCourses)
+        .map((row: any) => ({ ...row, name: normalizeExamSubject(String(row.name || "")) }))
+        .filter((row: any) => EXAM_SUBJECT_OPTIONS.includes(row.name))
+        .filter((row: any) => initialLevel !== "HAVO" || !["Grieks", "Latijn", "Wiskunde C"].includes(row.name));
+      const uniqueSubjects = [...new Map(visibleSubjects.map((row: any) => [row.name, row])).values()];
+      setSubjectRows(uniqueSubjects);
+      const availableSubjects = uniqueSubjects.map((row: any) => row.name);
       setSchoolSubjects(availableSubjects);
-      const havoExcludedSubjects = ["Grieks", "Latijn", "Wiskunde C"];
-      const eligibleSubjects = availableSubjects.filter((name) => initialLevel !== "HAVO" || !havoExcludedSubjects.includes(name));
-      const firstSubject = eligibleSubjects[0] || "Biologie";
-      const savedSubject = profile?.selected_subjects?.[0];
-      const initialSubject = savedSubject && (initialLevel !== "HAVO" || !havoExcludedSubjects.includes(savedSubject))
-        ? savedSubject
-        : firstSubject;
-      setSubject(initialSubject);
 
-      // Recover missing levels from existing imports and correct outdated
-      // saved levels whenever the current Magister class identifies another track.
+      const savedSubject = normalizeExamSubject(String(profile?.selected_subjects?.[0] || ""));
+      const initialSubject = availableSubjects.includes(savedSubject) ? savedSubject : (availableSubjects[0] || "");
+      setSubject(initialSubject);
+      setSelectedSubjectId(null);
+
       if (importedLevel && importedLevel !== savedLevel) {
         const { error } = await db.from("exam_profiles").upsert({
           user_id: user.id,
           level: importedLevel,
           exam_year: profile?.exam_year ?? 2027,
-          selected_subjects: [initialSubject],
+          selected_subjects: initialSubject ? [initialSubject] : [],
         }, { onConflict: "user_id" });
         if (error) console.warn("Kon het uit Magister afgeleide examenniveau niet opslaan:", error);
       }
@@ -290,6 +316,8 @@ export default function Examentraining() {
       setProgressRows(progressResult.data || []);
       setDomainRows(domainResult.data || []);
       setSessions((sessionResult.data || []) as SessionRow[]);
+      setActivitySessions(activityResult.data || []);
+      setExamGoals(goalsResult.error ? [] : (goalsResult.data || []));
       setProfileReady(true);
     };
     void load();
@@ -303,67 +331,92 @@ export default function Examentraining() {
     });
     domainRows.forEach((row: any) => {
       const domain = {
-        level: row.level,
-        subject: row.subject,
-        code: row.code,
-        title: row.title,
-        parentCode: row.parent_code,
-        ce: row.ce,
-        syllabusYear: row.syllabus_year,
-        sourceName: row.source_name,
-        sourceUrl: row.source_url,
-        keywords: row.keywords || [],
+        level: row.level, subject: row.subject, code: row.code,
+        title: row.title, parentCode: row.parent_code, ce: row.ce,
+        syllabusYear: row.syllabus_year, sourceName: row.source_name,
+        sourceUrl: row.source_url, keywords: row.keywords || [],
       };
       merged.set([domain.level, domain.subject, domain.code].join("|"), domain);
     });
     return [...merged.values()];
   }, [domainRows]);
+
+  const visibleSubjects = useMemo(() => selectedSubjectId
+    ? subjectRows.filter((row) => row.id === selectedSubjectId)
+    : subjectRows, [subjectRows, selectedSubjectId]);
+  const visibleSubjectNames = useMemo(
+    () => visibleSubjects.map((row) => row.name),
+    [visibleSubjects],
+  );
   const domains = useMemo(() => domainCatalogue.filter((item: any) =>
-    item.level === level && item.subject === subject && !["M", "O", "P", "B", "C", "D"].includes(item.code)
-  ), [domainCatalogue, level, subject]);
-  const biologyTopics = useMemo(() => BIOLOGY_THEME_SEEDS.filter((item) => item.level === level), [level]);
+    item.level === level && visibleSubjectNames.includes(item.subject)
+      && !["M", "O", "P", "B", "C", "D"].includes(item.code)
+  ), [domainCatalogue, level, visibleSubjectNames]);
+
+  const biologyTopics = useMemo(() => BIOLOGY_THEME_SEEDS
+    .filter((item) => item.level === level)
+    .map((item) => ({ ...item, subject: "Biologie" })), [level]);
   const sourceTopics = useMemo(() => {
     const dynamic = [
-      ...(subject === "Natuurkunde" ? (catalog?.topic_questions || []).map((item) => ({
+      ...(catalog?.topic_questions || []).map((item) => ({
+        subject: item.subject || subject,
         topic: item.topic || item.title,
-        section: item.section || "Natuurkunde",
+        section: item.section || item.subject || subject,
         sourceUrl: item.source_url,
         sourceName: item.source_name,
-      })) : []),
-      ...(subject === "Biologie" ? (catalog?.theme_resources || []).map((item) => ({
+      })),
+      ...(catalog?.theme_resources || []).map((item) => ({
+        subject: item.subject || subject,
         topic: item.title,
-        section: item.topic || "Biologie",
+        section: item.topic || item.subject || subject,
         sourceUrl: item.source_url,
         sourceName: item.source_name,
-      })) : []),
+      })),
     ];
-    const unique = new Map<string, { topic: string; section: string; sourceUrl: string; sourceName: string }>();
-    [...biologyTopics.map((item) => ({ topic: item.topic, section: item.section, sourceUrl: item.sourceUrl, sourceName: item.sourceName })), ...(subject === "Natuurkunde" ? [] : storedTopics), ...dynamic].forEach((item) => {
-      if (item.topic?.trim()) unique.set(normalized(item.section) + "|" + normalized(item.topic), item as any);
+    const unique = new Map<string, { subject: string; topic: string; section: string; sourceUrl: string; sourceName: string }>();
+    [...biologyTopics, ...storedTopics, ...dynamic].forEach((item: any) => {
+      if (!item.topic?.trim() || !visibleSubjectNames.includes(item.subject)) return;
+      const key = [item.subject, item.section, item.topic].map((part) => normalized(String(part || ""))).join("|");
+      unique.set(key, item);
     });
     return [...unique.values()];
-  }, [biologyTopics, catalog, storedTopics, subject]);
+  }, [biologyTopics, catalog, storedTopics, subject, visibleSubjectNames]);
+
   const topicGroups = useMemo(() => {
     const groups = new Map<string, typeof sourceTopics>();
     sourceTopics.forEach((topic) => {
-      const key = topic.section || "Overige onderwerpen";
+      const key = topic.subject + "|||" + (topic.section || "Overige onderwerpen");
       groups.set(key, [...(groups.get(key) || []), topic]);
     });
     return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "nl"));
   }, [sourceTopics]);
-  const chosenDomain = useMemo(() => domains.find((item) => item.code === topicCode) || null, [domains, topicCode]);
+
+  const chosenDomain = useMemo(
+    () => domains.find((item) => item.subject === subject && item.code === topicCode) || null,
+    [domains, subject, topicCode],
+  );
   const activeProgress = useMemo(() => progressRows.filter((row) =>
-    row.level === level && row.subject === subject
-  ), [progressRows, level, subject]);
+    row.level === level && visibleSubjectNames.includes(row.subject)
+  ), [progressRows, level, visibleSubjectNames]);
   const observedProgress = useMemo(() => {
-    const officialCodes = new Set(domains.map((domain) => domain.code));
-    return activeProgress.filter((row) => !officialCodes.has(row.domain_code))
+    const officialCodes = new Set(domains.map((domain) => domain.subject + "|" + domain.code));
+    return activeProgress.filter((row) => !officialCodes.has(row.subject + "|" + row.domain_code))
       .sort((a, b) => String(a.domain_title || "").localeCompare(String(b.domain_title || ""), "nl"));
   }, [activeProgress, domains]);
+
+  const subjectProgress = useMemo(() => visibleSubjects.map((subjectRow) => {
+    const rows = activeProgress.filter((row) => row.subject === subjectRow.name);
+    const earned = rows.reduce((sum, row) => sum + Number(row.earned_points || 0), 0);
+    const total = rows.reduce((sum, row) => sum + Number(row.total_points || 0), 0);
+    const attempts = rows.reduce((sum, row) => sum + Number(row.attempts || 0), 0);
+    return { ...subjectRow, earned, total, attempts, percent: total > 0 ? Math.max(0, Math.min(100, Math.round(earned / total * 100))) : null };
+  }), [visibleSubjects, activeProgress]);
+
+  const currentSubjectDomains = useMemo(() => domains.filter((item) => item.subject === subject), [domains, subject]);
   const weakestDomain = useMemo(() => {
-    if (!domains.length) return null;
-    const scored = domains.map((domain) => {
-      const row = activeProgress.find((item) => item.domain_code === domain.code);
+    if (!currentSubjectDomains.length) return null;
+    const scored = currentSubjectDomains.map((domain) => {
+      const row = activeProgress.find((item) => item.subject === domain.subject && item.domain_code === domain.code);
       const ratio = row && Number(row.total_points) > 0 ? Number(row.earned_points) / Number(row.total_points) : null;
       return { domain, ratio, attempts: Number(row?.attempts || 0) };
     });
@@ -372,40 +425,48 @@ export default function Examentraining() {
     const notYetPracticed = scored.filter((item) => item.attempts === 0);
     if (notYetPracticed.length) return notYetPracticed[0].domain;
     return [...scored].sort((a, b) => a.attempts - b.attempts)[0]?.domain || null;
-  }, [domains, activeProgress]);
+  }, [currentSubjectDomains, activeProgress]);
 
-  // For subjects without a hand-curated syllabus map yet, keep domain labels
-  // discovered from real exam questions and use their actual results to suggest a next topic.
   const weakestObservedTopic = useMemo(() => {
-    if (!activeProgress.length) return null;
-    const scored = activeProgress.filter((row) => Number(row.total_points) > 0);
+    const currentRows = activeProgress.filter((row) => row.subject === subject);
+    if (!currentRows.length) return null;
+    const scored = currentRows.filter((row) => Number(row.total_points) > 0);
     if (scored.length) {
       return [...scored].sort((a, b) =>
         Number(a.earned_points) / Number(a.total_points) - Number(b.earned_points) / Number(b.total_points)
       )[0];
     }
-    return [...activeProgress].sort((a, b) => Number(a.attempts || 0) - Number(b.attempts || 0))[0];
-  }, [activeProgress]);
+    return [...currentRows].sort((a, b) => Number(a.attempts || 0) - Number(b.attempts || 0))[0];
+  }, [activeProgress, subject]);
+
   const selectedObservedTopic = selectedTopic
-    ? activeProgress.find((row) => {
-        const title = normalized(row.domain_title || "");
-        const selected = normalized([selectedTopicSection, selectedTopic].filter(Boolean).join(" "));
-        return title === selected || title.endsWith(normalized(selectedTopic));
-      })
+    ? activeProgress.find((row) => row.subject === subject && (
+        normalized(row.domain_title || "") === normalized([selectedTopicSection, selectedTopic].filter(Boolean).join(" "))
+        || normalized(row.domain_title || "").endsWith(normalized(selectedTopic))
+      ))
     : null;
 
   const activeSessionCandidate = sessions.find((session) => session.status === "active"
     && session.level === level && session.subject === subject);
 
   useEffect(() => {
-    if (!level || !subject) { setStoredTopics([]); return; }
+    if (!level) { setStoredTopics([]); return; }
     let cancelled = false;
-    void db.from("exam_topics").select("topic,section,source_url,source_name").eq("level", level).eq("subject", subject)
-      .then(({ data }: any) => {
-        if (!cancelled) setStoredTopics((data || []).map((row: any) => ({ topic: row.topic, section: row.section || row.topic, sourceUrl: row.source_url, sourceName: row.source_name })));
+    void db.from("exam_topics").select("subject,topic,section,source_url,source_name").eq("level", level)
+      .then(({ data, error }: any) => {
+        if (!cancelled) {
+          if (error) console.warn("Examenonderwerpen konden niet worden geladen:", error.message);
+          setStoredTopics((data || []).map((row: any) => ({
+            subject: row.subject,
+            topic: row.topic,
+            section: row.section || row.topic,
+            sourceUrl: row.source_url,
+            sourceName: row.source_name,
+          })));
+        }
       });
     return () => { cancelled = true; };
-  }, [level, subject]);
+  }, [level]);
 
   const loadCatalog = useCallback(async () => {
     if (!level || !subject) return;
@@ -448,18 +509,6 @@ export default function Examentraining() {
       return false;
     }
     return true;
-  };
-
-  const chooseInitialLevel = async (nextLevel: ExamLevel) => {
-    const havoExcludedSubjects = ["Grieks", "Latijn", "Wiskunde C"];
-    const allowedSubjects = schoolSubjects.filter((name) => nextLevel !== "HAVO" || !havoExcludedSubjects.includes(name));
-    const fallbackSubject = allowedSubjects[0] || "Biologie";
-    const nextSubject = subject && (nextLevel !== "HAVO" || !havoExcludedSubjects.includes(subject))
-      ? subject
-      : fallbackSubject;
-    if (!await saveProfile(nextLevel, nextSubject)) return;
-    setLevel(nextLevel);
-    setSubject(nextSubject);
   };
 
   const startSession = async (targetPaper?: ExamPaper) => {
@@ -794,14 +843,11 @@ export default function Examentraining() {
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <GraduationCap className="h-6 w-6" />
             </div>
-            <h1 className="text-2xl font-semibold">Doe je HAVO of VWO?</h1>
+            <h1 className="text-2xl font-semibold">Examentraining instellen via Magister</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Grutto gebruikt je niveau om de juiste examens en examenstof te laden. In je Magister-import is nog geen eenduidig niveau gevonden.
+              Grutto haalt je HAVO- of VWO-niveau automatisch uit je actieve Magister-schooljaar. Koppel of synchroniseer Magister om je examenstof te laden.
             </p>
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <Button className="h-12 rounded-xl" onClick={() => void chooseInitialLevel("HAVO")}>HAVO</Button>
-              <Button variant="outline" className="h-12 rounded-xl" onClick={() => void chooseInitialLevel("VWO")}>VWO</Button>
-            </div>
+            <Button className="mt-6 rounded-full" onClick={() => navigate("/account")}>Magister openen</Button>
           </CardContent>
         </Card>
       </div>
@@ -816,6 +862,12 @@ export default function Examentraining() {
       onUpdated={(next) => {
         setActiveSession(next);
         setSessions((rows) => rows.map((row) => row.id === next.id ? next : row));
+        setActivitySessions((rows) => {
+          const updated = { id: next.id, subject: next.subject, level: next.level, answers: next.answers, updated_at: new Date().toISOString(), started_at: next.started_at, mode: next.mode };
+          return rows.some((row) => row.id === next.id)
+            ? rows.map((row) => row.id === next.id ? updated : row)
+            : [...rows, updated];
+        });
         if (next.mode !== "full") {
           void db.from("exam_progress").select("*").eq("user_id", user?.id).then(({ data }) => setProgressRows(data || []));
         }
@@ -823,259 +875,364 @@ export default function Examentraining() {
     />;
   }
 
-  const subjectOptions = [...new Set([...schoolSubjects, ...EXAM_SUBJECT_OPTIONS])].filter((name) => level !== "HAVO" || !["Grieks", "Latijn", "Wiskunde C"].includes(name));
-  const recommendation = activeSessionCandidate
-    ? "Je hebt een oefensessie openstaan. Ga verder waar je gebleven was."
-    : selectedTopic
-      ? "Je oefent uitsluitend met bestaande opgaven over " + (selectedTopicSection ? selectedTopicSection + " · " : "") + selectedTopic + "."
-      : weakestDomain
-        ? activeProgress.some((row) => row.domain_code === weakestDomain.code && Number(row.total_points) > 0)
-          ? "Je laagste score is bij " + weakestDomain.title + "."
-          : "Start met " + weakestDomain.title + "."
-        : weakestObservedTopic
-          ? "Je zwakste onderwerp is " + weakestObservedTopic.domain_title + "."
-          : "Kies een thema of start met een gerichte oefenmix.";
   const fullExamPaper = (catalog?.papers || []).find((paper) => Boolean(paper.question_url && paper.marking_url));
+  const selectedSubject = subjectRows.find((row) => row.id === selectedSubjectId);
+  const canStartPractice = Boolean(selectedSubjectId && subject && level && catalog && !catalogLoading && !starting);
+  const groupedDomains = [...domains.reduce((groups, domain) => {
+    const parent = domain.parentCode || (String(domain.code).match(/^[A-Z]+/)?.[0] || domain.code);
+    const key = domain.subject + "|||" + parent;
+    groups.set(key, [...(groups.get(key) || []), domain]);
+    return groups;
+  }, new Map<string, typeof domains>()).entries()].sort((a, b) => a[0].localeCompare(b[0], "nl"));
+
+  const subjectColors = ["#16a34a", "#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#0d9488"];
+  const colorForSubject = (name: string) => {
+    const index = subjectRows.findIndex((row) => row.name === name);
+    return subjectColors[(index < 0 ? 0 : index) % subjectColors.length];
+  };
+
+  const selectSubject = (row: any) => {
+    setSelectedSubjectId(row.id);
+    setSubject(row.name);
+    setSelectedTopic("");
+    setSelectedTopicSection("");
+    setTopicCode("");
+    if (level) void saveProfile(level, row.name);
+  };
+
+  const selectExamTopic = (nextSubject: string, topic: string, section: string, code?: string) => {
+    const row = subjectRows.find((item) => item.name === nextSubject);
+    if (row) {
+      setSelectedSubjectId(row.id);
+      setSubject(row.name);
+      if (level) void saveProfile(level, row.name);
+    }
+    setSelectedTopic(topic);
+    setSelectedTopicSection(section);
+    if (code) setTopicCode(code);
+    setTrainingMode("practice");
+  };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <GraduationCap className="h-4 w-4" /> Ontdekken <span>/</span> Examentraining
-          </div>
           <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
-          <p className="mt-1 text-muted-foreground">Oefen met originele examenopgaven en bestaande uitwerkingenmodellen. Bij volledige examens rekent Grutto je eindcijfer uit; bij gerichte oefening krijg je direct een beoordeling en uitleg.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Examenjaar 2027 · {level} · niveau automatisch via Magister</p>
         </div>
-        <Badge variant="outline" className="gap-1.5 rounded-full px-3 py-1.5">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Opgaven uit controleerbare bronnen
-        </Badge>
+        <button
+          type="button"
+          aria-label="Open Grutto AI"
+          title="Grutto AI"
+          onClick={() => setAiOpen(true)}
+          className="group relative mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -inset-1 rounded-full opacity-90 blur-[7px] animate-[spin_5s_linear_infinite]"
+            style={{ background: "conic-gradient(from 0deg, #22c55e, #ef4444, #f97316, #3b82f6, #22c55e)" }}
+          />
+          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white">
+            <img src={gruttoIcon} alt="" className="h-7 w-7 object-contain" />
+          </span>
+        </button>
       </div>
 
-      <Card className="overflow-hidden rounded-2xl border">
-        <CardContent className="p-5 md:p-7">
-          <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
-            <div className="space-y-4">
-              <div>
-                <div className="mb-1 flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                  <Target className="h-4 w-4" /> Jouw examen
-                </div>
-                <h2 className="text-xl font-semibold">Waar wil je mee oefenen?</h2>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-sm">
-                  <span className="text-muted-foreground">Niveau{levelFromMagister ? " · Magister" : ""}</span>
-                  <select value={level} disabled={levelFromMagister} onChange={(event) => {
-                    const value = event.target.value as ExamLevel | "";
-                    setLevel(value);
-                    setSelectedTopic("");
-                    setSelectedTopicSection("");
-                    const nextSubject = value === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(subject) ? "Biologie" : subject || "Biologie";
-                    if (nextSubject !== subject) setSubject(nextSubject);
-                    if (value) void saveProfile(value, nextSubject);
-                  }} className="h-11 w-full rounded-xl border border-input bg-background px-3">
-                    <option value="">Kies niveau</option>
-                    <option value="HAVO">Havo</option>
-                    <option value="VWO">Vwo</option>
-                  </select>
-                </label>
-                <label className="space-y-1.5 text-sm">
-                  <span className="text-muted-foreground">Vak</span>
-                  <select value={subject} onChange={(event) => {
-                    const value = normalizeExamSubject(event.target.value);
-                    setSubject(value);
-                    setSelectedTopic("");
-                    setSelectedTopicSection("");
-                    if (level) void saveProfile(level, value);
-                  }} className="h-11 w-full rounded-xl border border-input bg-background px-3">
-                    {subjectOptions.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                </label>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <BookOpen className="h-4 w-4" />
-              Examenjaar 2027
-            </div>
-          </div>
-          <div className="mt-6 grid gap-4 rounded-xl bg-muted/50 p-4 md:grid-cols-[1fr_auto] md:items-center">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-sm font-medium"><Sparkles className="h-4 w-4 text-primary" /> Aanbevolen voor jou</div>
-              <p className="text-sm text-muted-foreground">{recommendation}</p>
-              {catalogLoading && <p className="text-xs text-muted-foreground">Examenmateriaal wordt op de achtergrond klaargezet…</p>}
-              {catalogError && <p className="text-xs text-amber-600">{catalogError}</p>}
-            </div>
-            <Button
-              size="lg"
-              className="h-12 min-w-[230px] rounded-xl px-6"
-              disabled={!level || !subject || catalogLoading || !catalog || starting}
-              onClick={() => activeSessionCandidate ? void resumeSession(activeSessionCandidate) : void startSession()}
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
+          <button
+            type="button"
+            aria-pressed={selectedSubjectId === null}
+            onClick={() => setSelectedSubjectId(null)}
+            className={"relative z-10 flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition " + (selectedSubjectId === null ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+          >
+            Alle flashcards
+          </button>
+          <HorizontalScrollFade className="flex h-8 w-fit min-w-0 max-w-[min(70vw,680px)] shrink gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {subjectRows.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                aria-pressed={selectedSubjectId === row.id}
+                onClick={() => selectedSubjectId === row.id ? setSelectedSubjectId(null) : selectSubject(row)}
+                className={"flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition " + (selectedSubjectId === row.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+              >
+                <span>{row.emoji || "📚"}</span>
+                <span>{row.name}</span>
+              </button>
+            ))}
+            {subjectRows.length === 0 && <span className="px-3 py-1.5 text-sm text-muted-foreground">Geen vakken uit Magister beschikbaar.</span>}
+          </HorizontalScrollFade>
+        </div>
+
+        <div className="flex justify-start sm:justify-end">
+          <div className="relative inline-flex h-11 w-full max-w-[400px] items-center rounded-full border bg-muted p-1 sm:w-[400px]">
+            <div
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              style={{ width: "calc(50% - 4px)", left: trainingMode === "practice" ? "4px" : "calc(50% + 0px)" }}
+            />
+            <button
+              type="button"
+              aria-pressed={trainingMode === "practice"}
+              onClick={() => setTrainingMode("practice")}
+              className={"relative z-10 flex h-9 flex-1 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors " + (trainingMode === "practice" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {(catalogLoading || starting) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
-              {activeSessionCandidate ? "Ga verder met oefenen" : starting ? "Opgaven samenstellen…" : "Start aanbevolen oefening"}
-            </Button>
+              Oefenen
+            </button>
+            <button
+              type="button"
+              aria-pressed={trainingMode === "exam"}
+              onClick={() => setTrainingMode("exam")}
+              className={"relative z-10 flex h-9 flex-1 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              Oefenexamen
+            </button>
           </div>
-          {!catalogLoading && !catalog && level && subject && (
-            <div className="mt-3 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={() => void loadCatalog()}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Materiaal opnieuw laden</Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap gap-2">
-        {([
-          ["today", "Voor jou"],
-          ["topics", "Thema's en subthema's"],
-        ] as const).map(([id, label]) => (
-          <Button key={id} size="sm" variant={activeTab === id ? "default" : "outline"} className="rounded-full" onClick={() => setActiveTab(id)}>{label}</Button>
-        ))}
+        </div>
       </div>
 
-      <Card className="overflow-hidden rounded-2xl border">
-        <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Volledig oefenexamen</div>
-            <p className="max-w-2xl text-sm text-muted-foreground">Maak één compleet centraal examen onder tijdsdruk. Geen hints, feedback of nakijken tussendoor. Je antwoorden worden automatisch opgeslagen; na inleveren berekent Grutto je punten en cijfer met de beschikbare officiële normering.</p>
-            {!catalogLoading && catalog && !fullExamPaper && <p className="text-xs text-amber-600">Er is voor dit vak momenteel geen examen gevonden met een gekoppeld officieel correctievoorschrift.</p>}
-            {catalogLoading && <p className="text-xs text-muted-foreground">Beschikbaar examenmateriaal wordt op de achtergrond gecontroleerd…</p>}
-          </div>
-          <Button size="lg" className="h-12 shrink-0 rounded-xl px-6" disabled={!fullExamPaper || catalogLoading || starting} onClick={() => fullExamPaper && void startSession(fullExamPaper)}>
-            {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
-            Start volledig examen
-          </Button>
-        </CardContent>
-      </Card>
-
-      {activeTab === "today" && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="rounded-2xl">
-            <CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2 font-semibold"><Target className="h-4 w-4 text-primary" /> Jouw voortgang</div>
-              {activeProgress.length ? (
-                <div className="space-y-4">
-                  {[...activeProgress].sort((a, b) => new Date(b.last_practiced_at || b.updated_at).getTime() - new Date(a.last_practiced_at || a.updated_at).getTime()).slice(0, 7).map((row) => {
-                    const total = Number(row.total_points || 0);
-                    const earned = Number(row.earned_points || 0);
-                    const percent = total > 0 ? Math.round((earned / total) * 100) : 0;
-                    return <div key={row.domain_code} className="space-y-1.5">
-                      <div className="flex justify-between gap-3 text-sm"><span>{row.domain_title || row.domain_code}</span><span className="text-muted-foreground">{total > 0 ? percent + "%" : Number(row.attempts || 0) + " keer geoefend"}</span></div>
-                      <Progress value={percent} className="h-2" />
-                    </div>;
-                  })}
-                </div>
-              ) : (
-                <div className="py-4 text-sm text-muted-foreground">
-                  Je voortgang wordt zichtbaar zodra je je eerste echte examenopgaven hebt gemaakt en laten nakijken.
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl">
-            <CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Verder met je voorbereiding</div>
-              {sessions.length ? (
+      <div className="grid items-start gap-4 md:grid-cols-[1.35fr_1fr]">
+        <Card className="order-1 rounded-2xl border">
+          <CardContent className="p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-semibold"><Target className="h-4 w-4 text-primary" /> Voortgang</h2>
+              <span className="text-xs text-muted-foreground">Deze week</span>
+            </div>
+            <ExamProgressChart sessions={activitySessions} subjects={visibleSubjectNames} />
+            <div className="mt-5 border-t pt-4">
+              <h3 className="mb-3 text-sm font-semibold">Resultaten per vak</h3>
+              {subjectProgress.length ? (
                 <div className="space-y-3">
-                  {sessions.slice(0, 4).map((session) => (
-                    <button key={session.id} onClick={() => void resumeSession(session)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors hover:bg-muted/50">
-                      <span className="min-w-0"><span className="block truncate text-sm font-medium">{session.title}</span><span className="text-xs text-muted-foreground">{new Date(session.updated_at).toLocaleDateString("nl-NL")} · {session.items?.length || 0} opgaven</span></span>
-                      <Badge variant={session.status === "active" ? "default" : "secondary"}>{session.status === "active" ? "Open" : "Afgerond"}</Badge>
-                    </button>
+                  {subjectProgress.map((row) => (
+                    <div key={row.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorForSubject(row.name) }} />
+                          <span className="truncate">{row.emoji || "📚"} {row.name}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{row.percent === null ? "Nog geen score" : row.percent + "%"}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full transition-all duration-500" style={{ width: (row.percent ?? 0) + "%", backgroundColor: colorForSubject(row.name) }} />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{row.total > 0 ? row.earned.toFixed(1) + " / " + row.total.toFixed(1) + " punten · " + row.attempts + " nakijkmomenten" : "Nog geen nagekeken opgaven"}</p>
+                    </div>
                   ))}
                 </div>
-              ) : <p className="py-4 text-sm text-muted-foreground">Je eerste oefensessie komt hier te staan, inclusief de vragen die je al hebt gemaakt.</p>}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+              ) : (
+                <p className="py-2 text-sm text-muted-foreground">Je echte nakijkscores verschijnen hier zodra je examenopgaven hebt gemaakt.</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
-      {activeTab === "topics" && (
-        <Card className="rounded-2xl">
+        <Card className="order-2 rounded-2xl border">
           <CardContent className="p-5">
-            <h2 className="mb-1 font-semibold">Examenstof 2027</h2>
-            <p className="mb-4 text-sm text-muted-foreground">Kies een syllabusdomein, thema of concreet subthema. Grutto zoekt alleen bestaande bronopgaven die aantoonbaar bij je selectie passen, voor SE-voorbereiding en gerichte CE-oefening.</p>
-            {domains.length ? (
-              <>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {domains.map((domain) => {
-                  const row = activeProgress.find((item) => item.domain_code === domain.code);
-                  const attempts = Number(row?.attempts || 0);
-                  const total = Number(row?.total_points || 0);
-                  const percent = total > 0 ? Math.round((Number(row?.earned_points || 0) / total) * 100) : null;
-                  return <button key={domain.code} onClick={() => {
-                    setTopicCode(domain.code);
-                    setSelectedTopic("");
-                    setSelectedTopicSection("");
-                    setActiveTab("today");
-                  }} className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (topicCode === domain.code ? "border-primary bg-primary/5" : "")}>
-                    <div className="flex items-center justify-between gap-2"><span className="font-medium">{domain.code} · {domain.title}</span>{percent !== null && <Badge variant="outline">{percent}%</Badge>}</div>
-                    <p className="mt-1 text-xs text-muted-foreground">{attempts ? attempts + " nakijkmomenten" : "Nog niet geoefend"}</p>
-                  </button>;
-                })}
-              </div>
-              {observedProgress.length > 0 && <div className="space-y-2 pt-4">
-                <div><h3 className="font-semibold">Jouw geoefende thema's</h3><p className="text-xs text-muted-foreground">Voortgang uit je daadwerkelijke oefenantwoorden.</p></div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {observedProgress.map((row) => {
-                    const total = Number(row.total_points || 0);
-                    const percent = total > 0 ? Math.round(Number(row.earned_points || 0) / total * 100) : null;
-                    return <button key={row.domain_code} type="button" onClick={() => {
-                      const parts = String(row.domain_title || row.domain_code).split(" · ");
-                      if (parts.length > 1) {
-                        setSelectedTopic(parts.slice(1).join(" · "));
-                        setSelectedTopicSection(parts[0]);
-                      } else {
-                        setSelectedTopic(parts[0]);
-                        setSelectedTopicSection("");
-                      }
-                      setActiveTab("today");
-                    }} className="rounded-xl border p-3 text-left transition-colors hover:bg-muted/50">
-                      <div className="flex items-center justify-between gap-2"><span className="font-medium">{row.domain_title || row.domain_code}</span>{percent !== null && <Badge variant="outline">{percent}%</Badge>}</div>
-                      <p className="mt-1 text-xs text-muted-foreground">{row.attempts} nakijkmomenten · {total > 0 ? Number(row.earned_points).toFixed(1) + " / " + total.toFixed(1) + " punten" : "nog geen puntenscore"}</p>
-                    </button>;
-                  })}
-                </div>
-              </div>}
-              </>
-            ) : activeProgress.length ? (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {activeProgress.map((row) => <button key={row.domain_code} type="button" onClick={() => { setSelectedTopic(row.domain_title || row.domain_code); setSelectedTopicSection(""); setActiveTab("today"); }} className="rounded-xl border p-3 text-left hover:bg-muted/50">
-                  <div className="font-medium">{row.domain_title || row.domain_code}</div>
-                  <p className="mt-1 text-xs text-muted-foreground">{row.attempts} keer geoefend · {Number(row.total_points) > 0 ? Math.round(Number(row.earned_points) / Number(row.total_points) * 100) + "% punten" : "nog geen officiële puntenscore"}</p>
-                </button>)}
-              </div>
-            ) : <p className="text-sm text-muted-foreground">De officiële examens zijn beschikbaar. Zodra je echte examenvragen maakt, bouwt Grutto automatisch jouw onderwerpenoverzicht en voortgang op.</p>}
-            {sourceTopics.length > 0 && <div className="mt-5 space-y-3">
-              <div><h3 className="font-semibold">Thema's van de gratis examenbronnen</h3><p className="text-xs text-muted-foreground">Kies een concreet deelonderwerp. Grutto zoekt daarna originele examenvragen die hierbij passen.</p></div>
-              <div className="space-y-2">
-                {topicGroups.map(([group, topics]) => (
-                  <div key={group} className="overflow-hidden rounded-xl border">
-                    <button type="button" onClick={() => setExpandedTopicGroup(expandedTopicGroup === group ? null : group)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted/40">
-                      <span className="font-medium">{group}</span>
-                      <span className="text-xs text-muted-foreground">{topics.length} subthema's · {expandedTopicGroup === group ? "−" : "+"}</span>
-                    </button>
-                    {expandedTopicGroup === group && <div className="flex flex-wrap gap-2 border-t p-3">
-                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic && selectedTopicSection === topic.section ? "default" : "outline"} className="rounded-full" onClick={() => { setSelectedTopic(topic.topic); setSelectedTopicSection(topic.section); }}>{topic.topic}</Button>)}
-                    </div>}
-                  </div>
+            <div className="mb-3 flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Verder met je voorbereiding</div>
+            {sessions.length ? (
+              <div className="space-y-3">
+                {sessions.slice(0, 5).map((session) => (
+                  <button key={session.id} onClick={() => void resumeSession(session)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors hover:bg-muted/50">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{session.title}</span>
+                      <span className="text-xs text-muted-foreground">{new Date(session.updated_at).toLocaleDateString("nl-NL")} · {session.items?.length || 0} opgaven</span>
+                    </span>
+                    <Badge variant={session.status === "active" ? "default" : "secondary"}>{session.status === "active" ? "Open" : "Afgerond"}</Badge>
+                  </button>
                 ))}
               </div>
-              {selectedTopic && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
-                <p className="text-sm">Geselecteerd: <strong>{selectedTopicSection ? selectedTopicSection + " · " : ""}{selectedTopic}</strong></p>
-                <Button size="sm" className="rounded-full" disabled={starting || catalogLoading} onClick={() => void startSession()}><Play className="mr-2 h-3.5 w-3.5" /> Oefen dit subthema</Button>
-              </div>}
-            </div>}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <select value={topicCode} onChange={(event) => setTopicCode(event.target.value)} className="h-10 min-w-56 rounded-xl border border-input bg-background px-3 text-sm">
-                {domains.map((domain) => <option key={domain.code} value={domain.code}>{domain.code} · {domain.title}</option>)}
-              </select>
-              <span className="text-xs text-muted-foreground">De startknop gebruikt dit onderwerp als focus.</span>
+            ) : <p className="py-4 text-sm text-muted-foreground">Je eerste oefensessie komt hier te staan, inclusief de vragen die je al hebt gemaakt.</p>}
+          </CardContent>
+        </Card>
+      </div>
+
+      {trainingMode === "exam" && (
+        <Card className="overflow-hidden rounded-2xl border">
+          <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Volledig oefenexamen</div>
+              <p className="max-w-2xl text-sm text-muted-foreground">Maak één compleet centraal examen onder tijdsdruk. Geen hints, feedback of nakijken tussendoor. Je antwoorden worden automatisch opgeslagen; na inleveren berekent Grutto je punten en cijfer met de beschikbare officiële normering.</p>
+              {!selectedSubjectId && <p className="text-xs text-amber-600">Kies eerst één vak met de vakkenbalk hierboven.</p>}
+              {selectedSubjectId && !catalogLoading && catalog && !fullExamPaper && <p className="text-xs text-amber-600">Er is voor dit vak momenteel geen examen gevonden met een gekoppeld officieel correctievoorschrift.</p>}
+              {catalogLoading && <p className="text-xs text-muted-foreground">Beschikbaar examenmateriaal wordt gecontroleerd…</p>}
+              {catalogError && <p className="text-xs text-amber-600">{catalogError}</p>}
             </div>
+            <Button size="lg" className="h-12 shrink-0 rounded-xl px-6" disabled={!selectedSubjectId || !fullExamPaper || catalogLoading || starting} onClick={() => fullExamPaper && void startSession(fullExamPaper)}>
+              {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+              Start volledig examen
+            </Button>
           </CardContent>
         </Card>
       )}
 
+      <Card className="rounded-2xl border">
+        <CardContent className="p-5 md:p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Examenstof 2027</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {selectedSubject ? "Examenonderwerpen voor " + selectedSubject.name + "." : "Kies een vak om de bijbehorende examenstof te filteren."}
+                {selectedTopic ? " Geselecteerd: " + selectedTopic + "." : ""}
+              </p>
+            </div>
+            <Button
+              className="shrink-0 rounded-full"
+              disabled={!canStartPractice}
+              onClick={() => activeSessionCandidate ? void resumeSession(activeSessionCandidate) : void startSession()}
+            >
+              {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+              {activeSessionCandidate ? "Sessie hervatten" : selectedTopic ? "Oefen geselecteerd thema" : "Oefeningen starten"}
+            </Button>
+          </div>
 
+          {selectedSubjectId === null && (
+            <p className="mb-4 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
+              Je bekijkt alle vakken. Selecteer hierboven één vak om oefeningen voor dat vak te starten.
+            </p>
+          )}
+          {catalogLoading && <p className="mb-3 text-xs text-muted-foreground">Bronopgaven worden geladen voor {subject}…</p>}
+          {catalogError && <p className="mb-3 text-xs text-amber-600">{catalogError}</p>}
+
+          {groupedDomains.length > 0 && (
+            <div className="space-y-2">
+              {groupedDomains.map(([groupKey, groupDomains]) => {
+                const parts = groupKey.split("|||");
+                const groupSubject = parts[0];
+                const parentCode = parts[1];
+                const parentDomain = domainCatalogue.find((item: any) => item.level === level && item.subject === groupSubject && item.code === parentCode);
+                const open = expandedTopicGroup === groupKey;
+                return (
+                  <div key={groupKey} className="overflow-hidden rounded-xl border">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedTopicGroup(open ? null : groupKey)}
+                      className="flex w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-muted/40"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-xs text-muted-foreground">{groupSubject}</span>
+                        <span className="font-medium">{parentDomain ? parentCode + " · " + parentDomain.title : parentCode}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                        {groupDomains.length} thema's
+                        <ChevronDown className={"h-4 w-4 transition-transform " + (open ? "rotate-180" : "")} />
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="grid gap-2 border-t p-3 sm:grid-cols-2">
+                        {groupDomains.map((domain) => {
+                          const row = activeProgress.find((item) => item.subject === domain.subject && item.domain_code === domain.code);
+                          const total = Number(row?.total_points || 0);
+                          const percent = total > 0 ? Math.round(Number(row?.earned_points || 0) / total * 100) : null;
+                          const goal = examGoals.find((item) => item.level === level && item.subject === domain.subject && normalized(item.topic) === normalized(domain.title));
+                          return (
+                            <button
+                              key={domain.subject + "|" + domain.code}
+                              type="button"
+                              onClick={() => selectExamTopic(domain.subject, domain.title, parentDomain?.title || parentCode, domain.code)}
+                              className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (selectedTopic === domain.title && subject === domain.subject ? "border-primary bg-primary/5" : "")}
+                            >
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="font-medium">{domain.code} · {domain.title}</span>
+                                {goal && <Badge variant="secondary">Op examen</Badge>}
+                              </span>
+                              <span className="mt-1 block text-xs text-muted-foreground">
+                                {percent === null ? (row?.attempts ? row.attempts + " keer geoefend" : "Nog niet geoefend") : percent + "% behaald"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {topicGroups.length > 0 && (
+            <div className="mt-5 space-y-2">
+              <h3 className="mb-2 text-sm font-semibold">Thema's en subthema's</h3>
+              {topicGroups.map(([groupKey, topics]) => {
+                const parts = groupKey.split("|||");
+                const groupSubject = parts[0];
+                const groupTitle = parts.slice(1).join("|||");
+                const open = expandedTopicGroup === groupKey;
+                return (
+                  <div key={groupKey} className="overflow-hidden rounded-xl border">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedTopicGroup(open ? null : groupKey)}
+                      className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted/40"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-xs text-muted-foreground">{groupSubject}</span>
+                        <span className="font-medium">{groupTitle}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                        {topics.length} subthema's
+                        <ChevronDown className={"h-4 w-4 transition-transform " + (open ? "rotate-180" : "")} />
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="flex flex-wrap gap-2 border-t p-3">
+                        {topics.map((topic) => {
+                          const goal = examGoals.find((item) => item.level === level && item.subject === topic.subject && normalized(item.topic) === normalized(topic.topic));
+                          return (
+                            <Button
+                              key={topic.subject + "|" + topic.section + "|" + topic.topic}
+                              type="button"
+                              size="sm"
+                              variant={selectedTopic === topic.topic && subject === topic.subject ? "default" : "outline"}
+                              className="rounded-full"
+                              onClick={() => selectExamTopic(topic.subject, topic.topic, topic.section)}
+                            >
+                              {topic.topic}{goal ? " · Op examen" : ""}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {examGoals.filter((goal) => visibleSubjectNames.includes(goal.subject) && goal.level === level).length > 0 && (
+            <div className="mt-5 border-t pt-4">
+              <h3 className="mb-3 text-sm font-semibold">Jouw examendoelen</h3>
+              <div className="flex flex-wrap gap-2">
+                {examGoals.filter((goal) => visibleSubjectNames.includes(goal.subject) && goal.level === level).map((goal) => (
+                  <div key={goal.id} className="rounded-full border bg-muted/30 px-3 py-1.5 text-xs">
+                    <strong>{goal.subject} · {goal.topic}</strong><span className="ml-2 text-muted-foreground">Doel {goal.target_percentage}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!groupedDomains.length && !topicGroups.length && (
+            <p className="py-5 text-sm text-muted-foreground">Er zijn nog geen onderwerpen voor deze selectie geladen. Selecteer een vak of synchroniseer de examenstof opnieuw.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {!catalogLoading && !catalog && subject && selectedSubjectId && (
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => void loadCatalog()}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Materiaal opnieuw laden</Button>
+        </div>
+      )}
+
+      <ExamGruttoAiPanel
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        level={level}
+        selectedSubject={subject}
+        subjects={schoolSubjects}
+        progress={activeProgress}
+        goals={examGoals}
+        onGoalsChanged={() => void refreshExamGoals()}
+      />
     </div>
   );
 }
@@ -1151,6 +1308,7 @@ function ExamSessionRunner({
         review: nextReview || undefined,
         reviewAttempts: nextReviewAttempts,
         answerImageSubmitted: nextAnswerImageSubmitted,
+        reviewed_at: nextReview ? new Date().toISOString() : saved?.reviewed_at,
       },
       __meta: {
         ...(answersRef.current?.__meta || {}),
