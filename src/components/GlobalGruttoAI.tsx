@@ -533,6 +533,9 @@ export default function GlobalGruttoAI() {
     "Maak een studieset met flashcards van dit onderwerp.",
   ], []);
 
+  // The standalone /grutto-ai route has its own full-page interface and persistent history.
+  if (location.pathname === "/grutto-ai") return null;
+
   return (
     <>
       <button
