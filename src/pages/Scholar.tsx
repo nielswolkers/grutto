@@ -190,7 +190,13 @@ export default function Scholar() {
   }, [addFiles]);
 
   useEffect(() => { if (user) { loadThreads(); loadStarred(); } }, [user]);
-  useEffect(() => { if (activeId) loadMessages(activeId); else setMessages([]); }, [activeId]);
+  useEffect(() => {
+    // Do not replace the optimistic message with an empty thread load while
+    // its first user-message insert is still in flight.
+    if (sending) return;
+    if (activeId) loadMessages(activeId);
+    else setMessages([]);
+  }, [activeId, sending]);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages, sending]);
 
   async function loadThreads() {
@@ -233,14 +239,14 @@ export default function Scholar() {
     }
   }, [user, starred, starredLinks]);
 
-  async function newThread(): Promise<string | null> {
+  async function newThread(preserveMessages = false): Promise<string | null> {
     if (!user) return null;
     const { data, error } = await supabase
       .from("scholar_threads").insert({ user_id: user.id, title: "Nieuw gesprek" }).select().single();
     if (error) { toast.error("Kon gesprek niet aanmaken"); return null; }
     setThreads((prev) => [data as Thread, ...prev]);
     setActiveId(data.id);
-    setMessages([]);
+    if (!preserveMessages) setMessages([]);
     return data.id;
   }
 
@@ -322,10 +328,9 @@ export default function Scholar() {
     const trimmed = text.trim();
     const prior = baseMessages ?? messages;
     if ((!trimmed && attachments.length === 0) || sending) return;
-    let threadId = activeId;
-    if (!threadId) threadId = await newThread();
-    if (!threadId) return;
 
+    // Render the user's message synchronously, before creating a thread or
+    // waiting for any database/network request.
     setSending(true);
     setInput("");
     const sentAttachments = attachments;
@@ -336,13 +341,38 @@ export default function Scholar() {
     const visibleContent = trimmed || (sentAttachments.length ? `(${sentAttachments.length} bijlage${sentAttachments.length > 1 ? "n" : ""})` : "");
     const userMsg: Message = { id: crypto.randomUUID(), role: "user", content: visibleContent, hasAttachments: sentAttachments.length > 0 };
     setMessages([...prior, userMsg]);
-    const { data: savedUser } = await supabase.from("scholar_messages").insert({ thread_id: threadId, role: "user", parts: { text: visibleContent, attachment_names: sentAttachments.map((attachment) => attachment.name) } }).select("id").single();
-    if (savedUser?.id) { const tempId = userMsg.id; userMsg.id = savedUser.id; setMessages((p) => p.map((m) => (m.id === tempId ? { ...m, id: savedUser.id } : m))); }
+
+    let threadId = activeId;
+    if (!threadId) threadId = await newThread(true);
+    if (!threadId) {
+      setSending(false);
+      return;
+    }
+
+    const { data: savedUser, error: saveUserError } = await supabase
+      .from("scholar_messages")
+      .insert({
+        thread_id: threadId,
+        role: "user",
+        parts: { text: visibleContent, attachment_names: sentAttachments.map((attachment) => attachment.name) },
+      })
+      .select("id")
+      .single();
+    if (saveUserError) {
+      toast.error("Je bericht kon niet worden opgeslagen. Het staat nog in beeld.");
+      setSending(false);
+      return;
+    }
+    if (savedUser?.id) {
+      const tempId = userMsg.id;
+      userMsg.id = savedUser.id;
+      setMessages((current) => current.map((message) => message.id === tempId ? { ...message, id: savedUser.id } : message));
+    }
 
     if (prior.length === 0) {
       const title = (trimmed || sentAttachments[0]?.name || "Nieuw gesprek").slice(0, 60);
       await supabase.from("scholar_threads").update({ title }).eq("id", threadId);
-      setThreads((p) => p.map((t) => (t.id === threadId ? { ...t, title } : t)));
+      setThreads((current) => current.map((thread) => thread.id === threadId ? { ...thread, title } : thread));
     }
 
     try {
