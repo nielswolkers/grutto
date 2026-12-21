@@ -465,6 +465,7 @@ export default function GlobalGruttoAI() {
           attachments: payloadAttachments,
           whiteboard: readWhiteboard(),
           app_context: pageContext,
+          exam_context: pageContext.exam_context,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Grutto AI kon niet antwoorden.");
@@ -476,6 +477,9 @@ export default function GlobalGruttoAI() {
         followUps: Array.isArray(data?.followUps) ? data.followUps.map(stripUiMarkup).filter(Boolean) : [],
         study_sets: Array.isArray(data?.study_sets) ? data.study_sets : [],
       };
+      if (data?.search?.log?.some((entry: any) => entry.tool === "save_exam_goals")) {
+        window.dispatchEvent(new Event("grutto-ai-goals-updated"));
+      }
       const assistant: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
