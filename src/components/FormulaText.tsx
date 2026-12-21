@@ -101,9 +101,9 @@ export function FormulaText({
         const html = renderMath(segment.value, segment.display);
         if (segment.display) {
           return (
-            <div
+            <span
               key={index}
-              className="my-3 max-w-full overflow-x-auto py-1 text-center"
+              className="my-3 block max-w-full overflow-x-auto py-1 text-center"
               role="math"
               dangerouslySetInnerHTML={{ __html: html }}
             />
