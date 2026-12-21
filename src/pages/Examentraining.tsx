@@ -63,6 +63,7 @@ type ExamItem = {
   domainCode: string;
   maxPoints: number | null;
   page: number | null;
+  crop?: { x: number; y: number; width: number; height: number } | null;
   questionUrl: string;
   markingUrl: string | null;
   sourceName: string;
@@ -399,6 +400,7 @@ export default function Examentraining() {
               domainCode: domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode,
               maxPoints: question.max_points,
               page: question.page,
+              crop: question.crop || null,
               questionUrl: sourceItem.source_url,
               markingUrl: data?.marking_url || null,
               sourceName: sourceItem.source_name,
@@ -430,6 +432,7 @@ export default function Examentraining() {
                 domainCode,
                 maxPoints: question.max_points,
                 page: question.page,
+                crop: question.crop || null,
                 questionUrl: resource.source_url,
                 markingUrl: data?.marking_url || null,
                 sourceName: resource.source_name,
@@ -466,6 +469,7 @@ export default function Examentraining() {
               domainCode: domainCode === "MIX" ? normalized(question.domain || topic || subject).replace(/\s+/g, "-") : domainCode,
               maxPoints: question.max_points,
               page: question.page,
+              crop: question.crop || null,
               questionUrl: paper.question_url as string,
               markingUrl: paper.marking_url,
               sourceName: paper.source_name,
