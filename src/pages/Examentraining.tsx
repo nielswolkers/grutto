@@ -954,15 +954,15 @@ export default function Examentraining() {
           aria-label="Open Grutto AI"
           title="Grutto AI"
           onClick={() => setAiOpen(true)}
-          className="group relative mr-1 flex h-[55px] w-[55px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="group relative mr-1 flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span
             aria-hidden="true"
-            className="absolute -inset-0.5 rounded-full opacity-45 blur-[4px] animate-[spin_5s_linear_infinite]"
-            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.72), rgba(239,68,68,0.72), rgba(249,115,22,0.72), rgba(59,130,246,0.72), rgba(34,197,94,0.72))" }}
+            className="absolute -inset-0.5 rounded-full opacity-40 blur-[4px] animate-[spin_5s_linear_infinite]"
+            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
           />
-          <span className="relative flex h-[55px] w-[55px] items-center justify-center rounded-full bg-white">
-            <img src={gruttoIcon} alt="" className="h-8 w-8 object-contain" />
+          <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
+            <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
           </span>
         </button>
       </div>
