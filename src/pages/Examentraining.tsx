@@ -46,6 +46,7 @@ type SourceQuestion = {
   source_url: string;
   source_page_url: string;
   kind: string;
+  section?: string;
   topics?: string[];
 };
 type Catalog = {
@@ -151,6 +152,7 @@ export default function Examentraining() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [topicCode, setTopicCode] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("");
+  const [selectedTopicSection, setSelectedTopicSection] = useState("");
   const [expandedTopicGroup, setExpandedTopicGroup] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<SessionRow | null>(null);
   const [starting, setStarting] = useState(false);
@@ -218,13 +220,18 @@ export default function Examentraining() {
   const biologyTopics = useMemo(() => BIOLOGY_THEME_SEEDS.filter((item) => item.level === level), [level]);
   const sourceTopics = useMemo(() => {
     const dynamic = [
-      ...(catalog?.topic_questions || []).map((item) => ({
-        topic: item.title || item.topic,
-        section: item.topic || item.title,
+      ...(subject === "Natuurkunde" ? (catalog?.topic_questions || []).map((item) => ({
+        topic: item.topic || item.title,
+        section: item.section || "Natuurkunde",
         sourceUrl: item.source_url,
         sourceName: item.source_name,
-      })),
-      ...(catalog?.theme_resources || []).map((item) => ({ topic: item.title, section: item.topic, sourceUrl: item.source_url, sourceName: item.source_name })),
+      })) : []),
+      ...(subject === "Biologie" ? (catalog?.theme_resources || []).map((item) => ({
+        topic: item.title,
+        section: item.topic || "Biologie",
+        sourceUrl: item.source_url,
+        sourceName: item.source_name,
+      })) : []),
     ];
     const unique = new Map<string, { topic: string; section: string; sourceUrl: string; sourceName: string }>();
     [...biologyTopics.map((item) => ({ topic: item.topic, section: item.section, sourceUrl: item.sourceUrl, sourceName: item.sourceName })), ...storedTopics, ...dynamic].forEach((item) => {
@@ -380,9 +387,14 @@ export default function Examentraining() {
       }
 
       if (subject === "Natuurkunde" && catalog.topic_questions?.length && !targetPaper) {
-        const matching = catalog.topic_questions.filter((item) =>
-          !topic || matchesTopic(item, topic, keywords)
-        );
+        const matching = catalog.topic_questions.filter((item) => {
+          if (!topic) return true;
+          if (selectedTopicSection && selectedTopic) {
+            return normalized(item.section || "") === normalized(selectedTopicSection)
+              && normalized(item.topic || "") === normalized(selectedTopic);
+          }
+          return matchesTopic(item, topic, keywords);
+        });
         if (topic && !matching.length) {
           throw new Error("Voor dit subthema zijn geen bestaande examenopgaven gevonden. Kies een ander subthema; Grutto vult geen vragen aan.");
         }
@@ -416,9 +428,8 @@ export default function Examentraining() {
       } else {
         if (subject === "Biologie" && selectedTopic && !targetPaper) {
           const themedResources = (catalog.theme_resources || []).filter((resource) =>
-            normalized(resource.title).includes(normalized(selectedTopic)) ||
-            normalized(selectedTopic).includes(normalized(resource.title)) ||
-            normalized(resource.topic).includes(normalized(selectedTopic))
+            normalized(resource.title) === normalized(selectedTopic)
+            && (!selectedTopicSection || normalized(resource.topic || "") === normalized(selectedTopicSection))
           ).slice(0, 3);
           for (const resource of themedResources) {
             const { data, error } = await supabase.functions.invoke("exam-coach", {
@@ -660,7 +671,7 @@ export default function Examentraining() {
   const recommendation = activeSessionCandidate
     ? "Je hebt een oefensessie openstaan. Ga verder waar je gebleven was."
     : selectedTopic
-      ? "Je oefent uitsluitend met bestaande opgaven over " + selectedTopic + "."
+      ? "Je oefent uitsluitend met bestaande opgaven over " + (selectedTopicSection ? selectedTopicSection + " · " : "") + selectedTopic + "."
       : weakestDomain
         ? activeProgress.some((row) => row.domain_code === weakestDomain.code && Number(row.total_points) > 0)
           ? "Je laagste score is bij " + weakestDomain.title + "."
@@ -702,6 +713,7 @@ export default function Examentraining() {
                     const value = event.target.value as ExamLevel | "";
                     setLevel(value);
                     setSelectedTopic("");
+                    setSelectedTopicSection("");
                     const nextSubject = value === "HAVO" && ["Grieks", "Latijn", "Wiskunde C"].includes(subject) ? "Biologie" : subject || "Biologie";
                     if (nextSubject !== subject) setSubject(nextSubject);
                     if (value) void saveProfile(value, nextSubject);
@@ -717,6 +729,7 @@ export default function Examentraining() {
                     const value = normalizeExamSubject(event.target.value);
                     setSubject(value);
                     setSelectedTopic("");
+                    setSelectedTopicSection("");
                     if (level) void saveProfile(level, value);
                   }} className="h-11 w-full rounded-xl border border-input bg-background px-3">
                     {subjectOptions.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -835,6 +848,7 @@ export default function Examentraining() {
                   return <button key={domain.code} onClick={() => {
                     setTopicCode(domain.code);
                     setSelectedTopic("");
+                    setSelectedTopicSection("");
                     setActiveTab("today");
                   }} className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (topicCode === domain.code ? "border-primary bg-primary/5" : "")}>
                     <div className="flex items-center justify-between gap-2"><span className="font-medium">{domain.code} · {domain.title}</span>{percent !== null && <Badge variant="outline">{percent}%</Badge>}</div>
@@ -844,7 +858,7 @@ export default function Examentraining() {
               </div>
             ) : activeProgress.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
-                {activeProgress.map((row) => <button key={row.domain_code} type="button" onClick={() => { setSelectedTopic(row.domain_title || row.domain_code); setActiveTab("today"); }} className="rounded-xl border p-3 text-left hover:bg-muted/50">
+                {activeProgress.map((row) => <button key={row.domain_code} type="button" onClick={() => { setSelectedTopic(row.domain_title || row.domain_code); setSelectedTopicSection(""); setActiveTab("today"); }} className="rounded-xl border p-3 text-left hover:bg-muted/50">
                   <div className="font-medium">{row.domain_title || row.domain_code}</div>
                   <p className="mt-1 text-xs text-muted-foreground">{row.attempts} keer geoefend · {Number(row.total_points) > 0 ? Math.round(Number(row.earned_points) / Number(row.total_points) * 100) + "% punten" : "nog geen officiële puntenscore"}</p>
                 </button>)}
@@ -860,13 +874,13 @@ export default function Examentraining() {
                       <span className="text-xs text-muted-foreground">{topics.length} subthema's · {expandedTopicGroup === group ? "−" : "+"}</span>
                     </button>
                     {expandedTopicGroup === group && <div className="flex flex-wrap gap-2 border-t p-3">
-                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic ? "default" : "outline"} className="rounded-full" onClick={() => setSelectedTopic(topic.topic)}>{topic.topic}</Button>)}
+                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic ? "default" : "outline"} className="rounded-full" onClick={() => { setSelectedTopic(topic.topic); setSelectedTopicSection(topic.section); }}>{topic.topic}</Button>)}
                     </div>}
                   </div>
                 ))}
               </div>
               {selectedTopic && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
-                <p className="text-sm">Geselecteerd: <strong>{selectedTopic}</strong></p>
+                <p className="text-sm">Geselecteerd: <strong>{selectedTopicSection ? selectedTopicSection + " · " : ""}{selectedTopic}</strong></p>
                 <Button size="sm" className="rounded-full" disabled={starting || catalogLoading} onClick={() => void startSession()}><Play className="mr-2 h-3.5 w-3.5" /> Oefen dit subthema</Button>
               </div>}
             </div>}
