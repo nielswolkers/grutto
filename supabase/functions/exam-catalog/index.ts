@@ -165,7 +165,6 @@ function parseTopicAnchors(html: string, baseUrl: string, sourceName: string, su
         section: currentHeading || "Natuurkunde",
         source_name: sourceName, source_url: url, source_page_url: baseUrl, kind: "existing_exam_task",
       });
-    }
     } else {
       const path = new URL(url).pathname.toLowerCase();
       const isThematic = /toets|test|thema|examen/.test((label + " " + path).toLowerCase());
