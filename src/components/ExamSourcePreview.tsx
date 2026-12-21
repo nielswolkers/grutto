@@ -77,19 +77,15 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         const pdfPage = await pdf.getPage(pageNumber);
         if (cancelled || !canvasRef.current) return;
         const canvas = canvasRef.current;
-        const context = canvas.getContext("2d", { alpha: false });
-        if (!context) throw new Error("De examenpagina kan niet worden weergegeven.");
         const base = pdfPage.getViewport({ scale: 1 });
         const availableWidth = Math.max(320, canvas.parentElement?.clientWidth || 900);
         const cssScale = Math.min(1.55, (availableWidth - 28) / base.width);
         const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
         const viewport = pdfPage.getViewport({ scale: cssScale * pixelRatio });
-        const pageCanvas = document.createElement("canvas");
+        const pageCanvas = window.document.createElement("canvas");
         pageCanvas.width = Math.ceil(viewport.width);
         pageCanvas.height = Math.ceil(viewport.height);
-        const pageContext = pageCanvas.getContext("2d", { alpha: false });
-        if (!pageContext) throw new Error("De examenpagina kan niet worden voorbereid.");
-        await pdfPage.render({ canvasContext: pageContext, viewport }).promise;
+        await pdfPage.render({ canvas: pageCanvas, viewport, background: "#ffffff" }).promise;
         if (cancelled) return;
 
         let cropLeft = 0;
@@ -116,7 +112,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
 
         // AI-provided crop boxes can occasionally point at blank margins.
         // Sample both the selected area and the full page before committing the crop.
-        const sampleCanvas = document.createElement("canvas");
+        const sampleCanvas = window.document.createElement("canvas");
         sampleCanvas.width = 28;
         sampleCanvas.height = 28;
         const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
@@ -153,7 +149,11 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         canvas.height = cropHeight;
         canvas.style.width = (cropWidth / pixelRatio) + "px";
         canvas.style.height = (cropHeight / pixelRatio) + "px";
-        context.drawImage(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        const outputContext = canvas.getContext("2d", { alpha: false });
+        if (!outputContext) throw new Error("De examenpagina kan niet worden weergegeven.");
+        outputContext.fillStyle = "#ffffff";
+        outputContext.fillRect(0, 0, cropWidth, cropHeight);
+        outputContext.drawImage(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
         if (!cancelled) setLoading(false);
       } catch (reason: any) {
         if (!cancelled) {
