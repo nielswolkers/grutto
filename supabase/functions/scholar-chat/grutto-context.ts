@@ -35,6 +35,8 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
   const terms = String(searchTerm || "").toLocaleLowerCase("nl-NL")
     .split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 2);
 
+  let includedCards = 0;
+  const maxCardsInContext = 1000;
   const sets = visible.map((row: any) => {
     const set = row.study_sets;
     const subjectId = row.subject_id ?? (set.owner_id === userId ? set.subject_id : null);
@@ -44,6 +46,8 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
       ...cards.flatMap((card: any) => [card.term, card.definition]),
     ].join(" ").toLocaleLowerCase("nl-NL");
     const matches = !terms.length || terms.some((term) => haystack.includes(term));
+    const selectedCards = includeCards && matches ? cards.slice(0, Math.min(100, Math.max(0, maxCardsInContext - includedCards))) : [];
+    includedCards += selectedCards.length;
     return {
       id: set.id,
       title: set.title,
@@ -57,14 +61,9 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
       updated_at: set.updated_at,
       last_studied: row.last_studied,
       card_count: includeCards ? cards.length : undefined,
-      cards_returned: includeCards && matches ? Math.min(cards.length, 100) : undefined,
-      cards_truncated: includeCards && matches ? cards.length > 100 : undefined,
-      cards: includeCards && matches ? cards.slice(0, 100) : undefined,
-      matched_cards: includeCards ? cards.filter((card: any) =>
-        !terms.length || terms.some((term) =>
-          (String(card.term || "") + " " + String(card.definition || "")).toLocaleLowerCase("nl-NL").includes(term)
-        )
-      ).slice(0, 100) : undefined,
+      cards_returned: includeCards && matches ? selectedCards.length : undefined,
+      cards_truncated: includeCards && matches ? selectedCards.length < cards.length : undefined,
+      cards: includeCards && matches ? selectedCards : undefined,
       matches_search: matches,
     };
   });
@@ -75,6 +74,7 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     total_sets: sets.length,
     matching_sets: matchingSets.length,
     total_cards: allCards.length,
+    cards_returned: includedCards,
     cards_included: includeCards,
     cards_complete: allCards.length < 5000 && sets.every((set: any) => !set.cards_truncated),
     search: searchTerm || null,
