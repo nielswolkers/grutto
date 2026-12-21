@@ -44,8 +44,8 @@ async function loadPdfDocument(url: string) {
 
 
 function parseOfficialDuration(text: string): number | null {
-  const clean = text.toLocaleLowerCase("nl-NL").replace(/\\s+/g, " ").replace(/,/g, ".");
-  const number = "(\\d{1,2}(?:\\.\\d+)?)";
+  const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
+  const number = "(\d{1,2}(?:\.\d+)?)";
   const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
   const toMinutes = (raw: string, unit: string) => {
     const words: Record<string, number> = {
@@ -54,15 +54,15 @@ function parseOfficialDuration(text: string): number | null {
     };
     const value = words[raw] ?? Number(raw);
     if (!Number.isFinite(value)) return null;
-    const minutes = /uur|uren|\\bu\\b|\\bh\\b/.test(unit) ? value * 60 : value;
+    const minutes = /uur|uren|\bu\b|\bh\b/.test(unit) ? value * 60 : value;
     return minutes >= 45 && minutes <= 300 ? Math.round(minutes) : null;
   };
   const patterns: Array<{ regex: RegExp; unitGroup: number; valueGroup: number }> = [
-    { regex: new RegExp("examenduur\\\\s*[:\\\\-]?\\\\s*" + number + "\\\\s*(uur|uren|u|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
-    { regex: new RegExp("(?:dit|het) examen\\\\s+(?:duurt|neemt)\\\\s+" + number + "\\\\s*(uur|uren|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
-    { regex: new RegExp("(?:je hebt|u hebt)\\\\s+(?:voor dit examen\\\\s+)?" + word + "\\\\s+uur\\\\s+(?:de\\\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 0 },
-    { regex: new RegExp("voor dit examen.{0,90}?" + number + "\\\\s*(uur|uren|minuten|min)\\\\s+(?:de\\\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 2 },
-    { regex: new RegExp("(?:tijdsduur|duur)\\\\s*[:\\\\-]\\\\s*" + number + "\\\\s*(uur|uren|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("examenduur\\s*[:\\-]?\\s*" + number + "\\s*(uur|uren|u|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:dit|het) examen\\s+(?:duurt|neemt)\\s+" + number + "\\s*(uur|uren|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:je hebt|u hebt)\\s+(?:voor dit examen\\s+)?" + word + "\\s+uur\\s+(?:de\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 0 },
+    { regex: new RegExp("voor dit examen.{0,90}?" + number + "\\s*(uur|uren|minuten|min)\\s+(?:de\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:tijdsduur|duur)\\s*[:\\-]\\s*" + number + "\\s*(uur|uren|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
   ];
   for (const pattern of patterns) {
     const match = clean.match(pattern.regex);
