@@ -31,6 +31,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
+import { PageTitle } from "@/components/PageTitle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -701,7 +702,8 @@ export default function Ontdekken() {
 
   return (
     <div className="w-full">
-      {/* Toggle - Mijn Communities / Ontdekken + Search button - centered, no page title */}
+      <PageTitle className="mb-8">{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle>
+      {/* Toggle - Mijn Communities / Ontdekken + Search button - centered */}
       <div className="flex justify-center items-center gap-3 mb-8">
         {/* Toggle - hidden when search expanded */}
         <div
