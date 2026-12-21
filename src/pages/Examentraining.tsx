@@ -1431,7 +1431,7 @@ function ExamSessionRunner({
                 {(examResult.results || []).map((row: any) => {
                   const examItem = items.find((entry) => entry.id === row.id);
                   return <div key={row.id} className="border-t pt-3">
-                    <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{examItem?.number || row.id} · {examItem?.title || "Vraagonderdeel"}</span><strong className="tabular-nums">{row.score == null ? "—" : row.score + " / " + row.max_points}</strong></div>
+                    <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{examItem?.number || row.id} · <FormulaText text={examItem?.title || "Vraagonderdeel"} /></span><strong className="tabular-nums">{row.score == null ? "—" : row.score + " / " + row.max_points}</strong></div>
                     {row.feedback && <div className="mt-1 text-sm text-muted-foreground"><FormulaText text={row.feedback} /></div>}
                   </div>;
                 })}
@@ -1469,7 +1469,7 @@ function ExamSessionRunner({
       )}
 
       <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "space-y-2"}>
-        <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-semibold md:text-2xl">{item.number} · {item.title}</h1><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-semibold md:text-2xl">{item.number} · <FormulaText text={item.title} /></h1><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
         <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-1.5" />
       </div>
 
@@ -1502,6 +1502,12 @@ function ExamSessionRunner({
               rows={isFullExam ? 14 : 7}
               className="min-h-[180px] flex-1 resize-y rounded-xl"
             />
+            {!isFullExam && (answer.includes("\\(") || answer.includes("\\[") || answer.includes("$") || /\$[^$]+\$/.test(answer)) && (
+              <div className="rounded-xl border bg-muted/20 p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Formuleweergave</p>
+                <div className="text-sm"><FormulaText text={answer} /></div>
+              </div>
+            )}
             {!isFullExam && (
               <>
                 <Button
