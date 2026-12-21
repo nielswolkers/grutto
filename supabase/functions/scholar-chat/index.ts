@@ -845,7 +845,13 @@ Deno.serve(async (req) => {
             studySetActions.push({ id: (result as any).id, title: (result as any).title, emoji: (result as any).emoji, action: (result as any).action });
           }
           searchLog.push({ tool: call.function?.name, args, count: items.length });
+          const extraFields = Object.fromEntries(
+            Object.entries(result || {}).filter(([key]) =>
+              !["error", "sets", "data", "id", "title", "action", "cards", "results", "total"].includes(key)
+            ),
+          );
           const trimmed = {
+            ...extraFields,
             ...(result?.error ? { error: result.error } : {}),
             ...((result as any)?.sets ? { sets: (result as any).sets } : {}),
             ...((result as any)?.data !== undefined ? { data: (result as any).data } : {}),
