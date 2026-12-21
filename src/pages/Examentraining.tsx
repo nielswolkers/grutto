@@ -395,7 +395,7 @@ export default function Examentraining() {
       // Prefer the actual official cover page. AlleExamens also publishes an
       // "alles in één" bundle; the separate questions PDF can omit its cover.
       if (targetPaper) {
-        const coverUrl = targetPaper.question_url || "";
+        const coverUrl = targetPaper.bundle_url || targetPaper.question_url || "";
         if (coverUrl) {
           const coverDuration = await readOfficialExamDuration(coverUrl);
           if (coverDuration) {
@@ -502,6 +502,7 @@ export default function Examentraining() {
               topic: topic,
               question_url: paper.question_url,
               marking_url: paper.marking_url,
+              duration_url: targetPaper?.bundle_url || "",
             },
           });
           if (error || data?.error) continue;
