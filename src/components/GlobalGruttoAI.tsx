@@ -67,6 +67,7 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   payload?: AssistantPayload;
+  hasAttachments?: boolean;
 };
 type StarredRow = {
   id: string;
@@ -323,6 +324,7 @@ export default function GlobalGruttoAI() {
         role: row.role,
         content: typeof row.parts?.text === "string" ? row.parts.text : "",
         payload: row.role === "assistant" ? parsePayload(String(row.parts?.text || ""), row.parts?.payload) : undefined,
+        hasAttachments: Array.isArray(row.parts?.attachment_names) && row.parts.attachment_names.length > 0,
       })));
     };
     void loadMessages();
@@ -385,7 +387,7 @@ export default function GlobalGruttoAI() {
     setAttachments([]);
     const names = sentAttachments.map((attachment) => attachment.name);
     const visibleContent = prompt || `(${sentAttachments.length} bijlage${sentAttachments.length === 1 ? "" : "n"})`;
-    const optimisticUser: Message = { id: crypto.randomUUID(), role: "user", content: visibleContent };
+    const optimisticUser: Message = { id: crypto.randomUUID(), role: "user", content: visibleContent, hasAttachments: sentAttachments.length > 0 };
     setMessages([...previous, optimisticUser]);
 
     let threadId = activeId;
@@ -497,6 +499,10 @@ export default function GlobalGruttoAI() {
     while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex -= 1;
     if (userIndex < 0) return;
 
+    if (messages[userIndex].hasAttachments) {
+      toast.error("Stuur de vraag opnieuw met het bestand om dit antwoord te laten hergenereren.");
+      return;
+    }
     const prompt = messages[userIndex].content;
     const discardedIds = messages.slice(userIndex).map((message) => message.id);
     const previous = messages.slice(0, userIndex);
