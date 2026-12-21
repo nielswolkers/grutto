@@ -297,6 +297,43 @@ export default function Scholar() {
     await send(text, base);
   }
 
+  async function shareConversation() {
+    if (!messages.length) return;
+    const title = threads.find((thread) => thread.id === activeId)?.title || "Gesprek met Grutto AI";
+    const transcript = messages.map((message) => {
+      const speaker = message.role === "user" ? "Jij" : "Grutto AI";
+      const parts = [`${speaker}: ${message.content || ""}`];
+      if (message.hasAttachments) parts.push("[Bijlage meegestuurd]");
+      if (message.role === "assistant" && message.payload?.results?.length) {
+        parts.push(message.payload.results.map((result) =>
+          `- ${result.title}${result.citation ? `\n  ${result.citation}` : result.link ? `\n  ${result.link}` : ""}`
+        ).join("\n"));
+      }
+      if (message.role === "assistant" && message.payload?.study_sets?.length) {
+        parts.push("Studiesets: " + message.payload.study_sets.map((set) => set.title).join(", "));
+      }
+      if (message.role === "assistant" && message.payload?.comparison) parts.push(message.payload.comparison);
+      return parts.join("\n");
+    }).join("\n\n");
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text: transcript });
+      } else {
+        await navigator.clipboard.writeText(transcript);
+        toast.success("Volledig gesprek gekopieerd om te delen.");
+      }
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(transcript);
+        toast.success("Volledig gesprek gekopieerd om te delen.");
+      } catch {
+        toast.error("Het gesprek kon niet worden gedeeld of gekopieerd.");
+      }
+    }
+  }
+
   async function regenerateAssistant(messageId: string) {
     const assistantIndex = messages.findIndex((message) => message.id === messageId);
     if (assistantIndex < 0 || sending || !activeId) return;
@@ -479,9 +516,12 @@ export default function Scholar() {
           </div>
         </div>
 
-        <div className="p-3">
+        <div className="space-y-1 p-3">
           <Button onClick={() => void newThread()} className="w-full justify-start gap-3 rounded-xl" variant="outline">
             <Plus className="h-4 w-4" /> Nieuw gesprek
+          </Button>
+          <Button onClick={() => void shareConversation()} className="w-full justify-start gap-3 rounded-xl" variant="ghost" disabled={messages.length === 0}>
+            <Share2 className="h-4 w-4" /> Deel gesprek
           </Button>
         </div>
 
@@ -600,7 +640,7 @@ export default function Scholar() {
                 />
               ))
             )}
-            {sending && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Onderzoeken… (synoniemen, meerdere rondes)</div>}
+            {sending && <div className="pt-8"><div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Onderzoeken… (synoniemen, meerdere rondes)</div></div>}
           </div>
         </div>
 
