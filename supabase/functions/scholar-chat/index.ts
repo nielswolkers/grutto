@@ -713,10 +713,10 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   if (name === "list_exam_progress") {
     let progressQuery = db.from("exam_progress")
       .select("level, subject, domain_code, domain_title, attempts, scored_attempts, earned_points, total_points, last_practiced_at")
-      .eq("user_id", userId).limit(200);
+      .eq("user_id", userId).limit(500);
     let goalsQuery = db.from("exam_goals")
       .select("level, subject, topic, section, target_percentage, target_date, notes, is_exam_topic")
-      .eq("user_id", userId).limit(150);
+      .eq("user_id", userId).limit(500);
     if (args.subject) {
       progressQuery = progressQuery.eq("subject", args.subject);
       goalsQuery = goalsQuery.eq("subject", args.subject);
