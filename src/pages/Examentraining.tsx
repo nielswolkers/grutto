@@ -17,7 +17,7 @@ import {
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
 import { inferExamLevelFromMagisterYears } from "@/lib/magister";
-import { ExamSourcePreview } from "@/components/ExamSourcePreview";
+import { ExamSourcePreview, readOfficialExamDuration } from "@/components/ExamSourcePreview";
 
 type ExamPaper = {
   id: string;
@@ -391,6 +391,16 @@ export default function Examentraining() {
       let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
       let officialTotalMaxPoints: number | null = targetPaper?.total_max_points ?? null;
 
+      // Prefer the actual official cover page. AlleExamens also publishes an
+      // "alles in één" bundle; the separate questions PDF can omit its cover.
+      if (targetPaper) {
+        const coverUrl = targetPaper.bundle_url || targetPaper.question_url || "";
+        if (coverUrl) {
+          const coverDuration = await readOfficialExamDuration(coverUrl);
+          if (coverDuration) examDurationMinutes = coverDuration;
+        }
+      }
+
       if (targetPaper && !targetPaper.marking_url) {
         throw new Error("Dit examen heeft geen gevonden officieel correctievoorschrift en kan daarom niet betrouwbaar worden afgenomen.");
       }
@@ -488,6 +498,7 @@ export default function Examentraining() {
               topic: topic,
               question_url: paper.question_url,
               marking_url: paper.marking_url,
+              duration_url: targetPaper?.bundle_url || "",
             },
           });
           if (error || data?.error) continue;
