@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,7 @@ import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
 
+type GruttoAiPracticeAction = { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string; prepared?: boolean };
 type ExamPaper = {
   id: string;
   level: ExamLevel;
@@ -227,6 +228,8 @@ async function answerPhotoToDataUrl(file: File): Promise<string> {
 export default function Examentraining() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [pendingAiPractice, setPendingAiPractice] = useState<GruttoAiPracticeAction | null>(null);
   const [level, setLevel] = useState<ExamLevel | "">("");
   const [subject, setSubject] = useState("");
   const [profileReady, setProfileReady] = useState(false);
@@ -249,6 +252,13 @@ export default function Examentraining() {
   const [expandedTopicGroup, setExpandedTopicGroup] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<SessionRow | null>(null);
   const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    const action = (location.state as any)?.gruttoAiAction as GruttoAiPracticeAction | undefined;
+    if (action?.type !== "start_exam_practice") return;
+    setPendingAiPractice({ ...action, prepared: false });
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.key, location.pathname, location.state, navigate]);
 
   const refreshExamGoals = useCallback(async () => {
     if (!user) return;
@@ -755,6 +765,57 @@ export default function Examentraining() {
       setStarting(false);
     }
   };
+
+  useEffect(() => {
+    if (!pendingAiPractice || !profileReady || starting) return;
+
+    if (pendingAiPractice.level && level && pendingAiPractice.level !== level) {
+      toast.error("Het gevraagde niveau wijkt af van je ingestelde examenniveau. Pas dit eerst aan in Examentraining.");
+      setPendingAiPractice(null);
+      return;
+    }
+    if (!level && pendingAiPractice.level) {
+      setLevel(pendingAiPractice.level);
+      setPendingAiPractice({ ...pendingAiPractice, prepared: true });
+      return;
+    }
+
+    const requestedSubject = String(pendingAiPractice.subject || "").trim();
+    const matchingSubject = requestedSubject
+      ? subjectRows.find((row) => normalizeExamSubject(row.name) === normalizeExamSubject(requestedSubject))
+      : subjectRows.find((row) => normalizeExamSubject(row.name) === normalizeExamSubject(subject));
+    if (requestedSubject && !matchingSubject) {
+      toast.error("Dit vak staat niet tussen je beschikbare examenvakken in Examentraining. Kies daar eerst een vak.");
+      setPendingAiPractice(null);
+      return;
+    }
+
+    const targetSubject = matchingSubject?.name || subject;
+    if (!targetSubject) {
+      toast.error("Kies eerst je examenvak in Examentraining. Daarna kun je Grutto AI vragen om Oefenen te starten.");
+      setPendingAiPractice(null);
+      return;
+    }
+
+    if (!pendingAiPractice.prepared || targetSubject !== subject) {
+      setTrainingMode("practice");
+      setSelectedSubjectId(matchingSubject?.id ?? null);
+      setSelectedTopic(pendingAiPractice.topic || "");
+      setSelectedTopicSection(pendingAiPractice.section || "");
+      setTopicCode("");
+      if (targetSubject !== subject) {
+        setCatalog(null);
+        setCatalogLoading(true);
+        setSubject(targetSubject);
+      }
+      setPendingAiPractice({ ...pendingAiPractice, prepared: true });
+      return;
+    }
+
+    if (catalogLoading || !catalog) return;
+    setPendingAiPractice(null);
+    void startSession();
+  }, [pendingAiPractice, profileReady, starting, level, subjectRows, subject, catalogLoading, catalog]);
 
   const resumeSession = async (session: SessionRow) => {
     const { data, error } = await db.from("exam_sessions").select("*").eq("id", session.id).single();
