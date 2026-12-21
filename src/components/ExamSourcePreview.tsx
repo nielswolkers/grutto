@@ -34,7 +34,13 @@ async function loadPdfDocument(url: string) {
     pending = (async () => {
       const source = await loadSource(url);
       if (source.kind !== "pdf") return source;
-      return getDocument({ data: base64ToBytes(source.data_url) }).promise;
+      // Keep PDF rasterization on the main thread. PDF.js 6 has a separate
+      // renderer-worker path; this app only configures the PDF parsing worker.
+      // The legacy canvasContext path is deterministic across browsers.
+      return getDocument({
+        data: base64ToBytes(source.data_url),
+        disableWorkerRendering: true,
+      }).promise;
     })();
     pdfCache.set(url, pending);
     pending.catch(() => pdfCache.delete(url));
@@ -85,7 +91,14 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         const pageCanvas = window.document.createElement("canvas");
         pageCanvas.width = Math.ceil(viewport.width);
         pageCanvas.height = Math.ceil(viewport.height);
-        await pdfPage.render({ canvas: pageCanvas, viewport, background: "#ffffff" }).promise;
+        const pageContext = pageCanvas.getContext("2d", { alpha: false });
+        if (!pageContext) throw new Error("De examenpagina kan niet worden voorbereid.");
+        await pdfPage.render({
+          canvas: null,
+          canvasContext: pageContext,
+          viewport,
+          background: "#ffffff",
+        }).promise;
         if (cancelled) return;
 
         let cropLeft = 0;
