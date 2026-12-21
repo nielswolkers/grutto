@@ -45,6 +45,15 @@ async function loadPdfDocument(url: string) {
 
 function parseOfficialDuration(text: string): number | null {
   const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
+  // Dutch CE covers commonly print the duration only as a sitting interval,
+  // e.g. "13.30 - 16.30 uur". Calculate from those printed endpoints.
+  const interval = clean.match(/\b(\d{1,2})[.:](\d{2})\s*(?:uur)?\s*(?:-|–|—|tot)\s*(\d{1,2})[.:](\d{2})\s*(?:uur)\b/);
+  if (interval) {
+    const start = Number(interval[1]) * 60 + Number(interval[2]);
+    const end = Number(interval[3]) * 60 + Number(interval[4]);
+    const duration = end - start;
+    if (duration >= 45 && duration <= 300) return duration;
+  }
   const number = "(\\d{1,2}(?:\\.\\d+)?)";
   const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
   const toMinutes = (raw: string, unit: string) => {
