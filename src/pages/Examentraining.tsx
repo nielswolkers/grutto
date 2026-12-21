@@ -251,6 +251,11 @@ export default function Examentraining() {
   const activeProgress = useMemo(() => progressRows.filter((row) =>
     row.level === level && row.subject === subject
   ), [progressRows, level, subject]);
+  const observedProgress = useMemo(() => {
+    const officialCodes = new Set(domains.map((domain) => domain.code));
+    return activeProgress.filter((row) => !officialCodes.has(row.domain_code))
+      .sort((a, b) => String(a.domain_title || "").localeCompare(String(b.domain_title || ""), "nl"));
+  }, [activeProgress, domains]);
   const weakestDomain = useMemo(() => {
     if (!domains.length) return null;
     const scored = domains.map((domain) => {
@@ -278,7 +283,11 @@ export default function Examentraining() {
     return [...activeProgress].sort((a, b) => Number(a.attempts || 0) - Number(b.attempts || 0))[0];
   }, [activeProgress]);
   const selectedObservedTopic = selectedTopic
-    ? activeProgress.find((row) => normalized(row.domain_title || "") === normalized(selectedTopic))
+    ? activeProgress.find((row) => {
+        const title = normalized(row.domain_title || "");
+        const selected = normalized([selectedTopicSection, selectedTopic].filter(Boolean).join(" "));
+        return title === selected || title.endsWith(normalized(selectedTopic));
+      })
     : null;
 
   const activeSessionCandidate = sessions.find((session) => session.status === "active"
@@ -364,7 +373,7 @@ export default function Examentraining() {
     setStarting(true);
     try {
       if (fullscreenRequest) await fullscreenRequest;
-      const selectedDomain = selectedTopic
+      const selectedDomain = selectedTopic && !selectedTopicSection
         ? domains.find((candidate: any) => {
             const topicText = normalized(selectedTopic);
             const titleText = normalized(candidate.title);
@@ -374,9 +383,9 @@ export default function Examentraining() {
         : null;
       const domain = targetPaper ? null : selectedDomain || (selectedTopic ? null : chosenDomain || weakestDomain);
       const topic = targetPaper ? "" : selectedTopic || domain?.title || weakestObservedTopic?.domain_title || "";
-      const domainCode = domain?.code || selectedObservedTopic?.domain_code || (selectedTopic
-        ? normalized(selectedTopic).replace(/\s+/g, "-")
-        : weakestObservedTopic?.domain_code || "MIX");
+      const domainCode = domain?.code || (selectedTopic
+        ? normalized([selectedTopicSection, selectedTopic].filter(Boolean).join(" ")).replace(/\s+/g, "-")
+        : selectedObservedTopic?.domain_code || weakestObservedTopic?.domain_code || "MIX");
       const keywords = domain?.keywords || [];
       let items: ExamItem[] = [];
       let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
@@ -410,7 +419,9 @@ export default function Examentraining() {
               id: sourceItem.id + "-" + question.number,
               title: question.title,
               number: question.number,
-              domain: questionDomain,
+              domain: selectedTopicSection && selectedTopic
+                ? selectedTopicSection + " · " + selectedTopic
+                : questionDomain,
               domainCode: domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode,
               maxPoints: question.max_points,
               page: question.page,
@@ -441,7 +452,9 @@ export default function Examentraining() {
                 id: resource.id + "-" + question.number,
                 title: question.title,
                 number: question.number,
-                domain: question.domain || selectedTopic,
+                domain: selectedTopicSection
+                  ? selectedTopicSection + " · " + selectedTopic
+                  : question.domain || selectedTopic,
                 domainCode,
                 maxPoints: question.max_points,
                 page: question.page,
@@ -856,6 +869,29 @@ export default function Examentraining() {
                   </button>;
                 })}
               </div>
+              {observedProgress.length > 0 && <div className="space-y-2 pt-4">
+                <div><h3 className="font-semibold">Jouw geoefende thema's</h3><p className="text-xs text-muted-foreground">Voortgang uit je daadwerkelijke oefenantwoorden.</p></div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {observedProgress.map((row) => {
+                    const total = Number(row.total_points || 0);
+                    const percent = total > 0 ? Math.round(Number(row.earned_points || 0) / total * 100) : null;
+                    return <button key={row.domain_code} type="button" onClick={() => {
+                      const parts = String(row.domain_title || row.domain_code).split(" · ");
+                      if (parts.length > 1) {
+                        setSelectedTopic(parts.slice(1).join(" · "));
+                        setSelectedTopicSection(parts[0]);
+                      } else {
+                        setSelectedTopic(parts[0]);
+                        setSelectedTopicSection("");
+                      }
+                      setActiveTab("today");
+                    }} className="rounded-xl border p-3 text-left transition-colors hover:bg-muted/50">
+                      <div className="flex items-center justify-between gap-2"><span className="font-medium">{row.domain_title || row.domain_code}</span>{percent !== null && <Badge variant="outline">{percent}%</Badge>}</div>
+                      <p className="mt-1 text-xs text-muted-foreground">{row.attempts} nakijkmomenten · {total > 0 ? Number(row.earned_points).toFixed(1) + " / " + total.toFixed(1) + " punten" : "nog geen puntenscore"}</p>
+                    </button>;
+                  })}
+                </div>
+              </div>}
             ) : activeProgress.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {activeProgress.map((row) => <button key={row.domain_code} type="button" onClick={() => { setSelectedTopic(row.domain_title || row.domain_code); setSelectedTopicSection(""); setActiveTab("today"); }} className="rounded-xl border p-3 text-left hover:bg-muted/50">
