@@ -334,7 +334,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
   return (
     <div className="w-full">
       {((section === "recent" && !selectedStudySetId && !showCreateStudySet) || section === "bestanden") && (
-        <PageTitle className={section === "recent" ? "mb-2 ml-6" : "mb-6"}>
+        <PageTitle className={section === "recent" ? "mb-2" : "mb-6"}>
           {section === "recent" ? "Flashcards" : "Bestanden"}
         </PageTitle>
       )}
