@@ -104,8 +104,8 @@ export function ExamProgressChart({
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chart.data} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border" />
-              <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(value) => value + "%"} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={42} />
+              <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} height={34} label={{ value: "Tijd", position: "insideBottom", offset: -3 }} />
+              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(value) => value + "%"} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={42} label={{ value: "Percentage", angle: -90, position: "insideLeft", offset: 4 }} />
               <Tooltip formatter={(value: number | null) => value === null ? ["Geen score", ""] : [value + "%", "Score"]} contentStyle={{ borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--background))" }} />
               {chart.series.map((series) => (
                 <Line key={series.key} type="monotone" dataKey={series.key} name={series.subject} stroke={series.color} strokeWidth={2.5} dot={{ r: 3, strokeWidth: 0 }} activeDot={{ r: 5 }} connectNulls={false} />
