@@ -273,7 +273,7 @@ export default function Examentraining() {
         db.from("exam_profiles").select("*").eq("user_id", user.id).maybeSingle(),
         getCurrentMagisterExamCourses(user.id),
         db.from("exam_progress").select("*").eq("user_id", user.id),
-        db.from("exam_sessions").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12),
+        db.from("exam_sessions").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(100),
         db.from("exam_sessions").select("id,subject,level,answers,updated_at,started_at,mode").eq("user_id", user.id).gte("updated_at", sevenDaysAgo).order("updated_at", { ascending: true }).limit(300),
         db.from("exam_domains").select("*").eq("syllabus_year", 2027),
         db.from("magister_years").select("label,begin_date,end_date").eq("user_id", user.id),
@@ -442,6 +442,11 @@ export default function Examentraining() {
         || normalized(row.domain_title || "").endsWith(normalized(selectedTopic))
       ))
     : null;
+
+  const visibleSessions = useMemo(() => sessions.filter((session) =>
+    (!level || session.level === level)
+      && visibleSubjectNames.includes(normalizeExamSubject(String(session.subject || "")))
+  ), [sessions, level, visibleSubjectNames]);
 
   const activeSessionCandidate = sessions.find((session) => session.status === "active"
     && session.level === level && session.subject === subject);
@@ -1046,9 +1051,9 @@ export default function Examentraining() {
         <Card className="order-2 rounded-2xl border">
           <CardContent className="p-5">
             <div className="mb-3 flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Verder met je voorbereiding</div>
-            {sessions.length ? (
+            {visibleSessions.length ? (
               <div className="space-y-3">
-                {sessions.slice(0, 5).map((session) => (
+                {visibleSessions.slice(0, 5).map((session) => (
                   <button key={session.id} onClick={() => void resumeSession(session)} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors hover:bg-muted/50">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{session.title}</span>
@@ -1058,7 +1063,9 @@ export default function Examentraining() {
                   </button>
                 ))}
               </div>
-            ) : <p className="py-4 text-sm text-muted-foreground">Je eerste oefensessie komt hier te staan, inclusief de vragen die je al hebt gemaakt.</p>}
+            ) : <p className="py-4 text-sm text-muted-foreground">{selectedSubjectId
+              ? `Je hebt nog geen oefensessies voor ${subject}.`
+              : "Je eerste oefensessie komt hier te staan, inclusief de vragen die je al hebt gemaakt."}</p>}
           </CardContent>
         </Card>
       </div>
