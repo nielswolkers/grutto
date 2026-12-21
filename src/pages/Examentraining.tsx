@@ -864,54 +864,88 @@ export default function Examentraining() {
   );
 }
 
+
 function ExamSessionRunner({
   session, onClose, onFinish, onUpdated,
 }: {
   session: SessionRow;
   onClose: () => void;
-  onFinish: () => void;
+  onFinish: (payload?: { answers?: SessionAnswers; result?: any }) => Promise<boolean | void> | boolean | void;
   onUpdated: (session: SessionRow) => void;
 }) {
-  const [index, setIndex] = useState(() => {
-    const savedIndex = Number(session.answers?.__meta?.currentIndex ?? 0);
-    const lastIndex = Math.max(0, (session.items?.length || 1) - 1);
-    return Math.max(0, Math.min(lastIndex, Number.isFinite(savedIndex) ? savedIndex : 0));
-  });
-  const [answer, setAnswer] = useState(session.answers?.[session.items?.[0]?.id]?.answer || "");
-  const [studentQuestion, setStudentQuestion] = useState(session.answers?.[session.items?.[0]?.id]?.question || "");
-  const [review, setReview] = useState<ExamReview | null>(session.answers?.[session.items?.[0]?.id]?.review || null);
-  const [checking, setChecking] = useState(false);
+  const isFullExam = session.mode === "full";
   const items = session.items || [];
+  const initialIndex = Number(session.answers?.__meta?.currentIndex ?? 0);
+  const [index, setIndex] = useState(() => Math.max(0, Math.min(Math.max(0, items.length - 1), Number.isFinite(initialIndex) ? initialIndex : 0)));
+  const [answer, setAnswer] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.answer || "");
+  const [studentQuestion, setStudentQuestion] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.question || "");
+  const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
+  const [checking, setChecking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [examResult, setExamResult] = useState<any>(session.answers?.__meta?.examResult || null);
+  const [remainingSeconds, setRemainingSeconds] = useState(() => {
+    const duration = Number(session.answers?.__meta?.durationMinutes || 180);
+    const started = new Date(session.started_at).getTime();
+    return Math.max(0, Math.ceil((started + duration * 60_000 - Date.now()) / 1000));
+  });
+  const [fullscreenLost, setFullscreenLost] = useState(() => isFullExam && !document.fullscreenElement);
+  const answersRef = useRef<SessionAnswers>(session.answers || {});
+  const autoSubmitRef = useRef(false);
   const item = items[index];
-  const saved = item ? session.answers?.[item.id] : undefined;
+  const saved = item ? answersRef.current?.[item.id] || session.answers?.[item.id] : undefined;
+  const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 180);
+
+  useEffect(() => {
+    answersRef.current = session.answers || {};
+  }, [session.id]);
 
   useEffect(() => {
     setAnswer(saved?.answer || "");
     setStudentQuestion(saved?.question || "");
     setReview(saved?.review || null);
-  }, [item?.id, saved?.answer, saved?.question, saved?.review]);
+  }, [item?.id]);
 
-  const persistAnswer = async (
+  const persistCurrent = async (
     nextAnswer: string,
     nextQuestion: string,
     nextReview: ExamReview | null,
-    notify = true,
     nextIndex = index,
+    notify = true,
   ) => {
-    if (!item) return;
+    if (!item) return false;
     const answers: SessionAnswers = {
-      ...(session.answers || {}),
-      [item.id]: { answer: nextAnswer, question: nextQuestion || undefined, review: nextReview || undefined },
-      __meta: { ...(session.answers?.__meta || {}), currentIndex: nextIndex },
+      ...(answersRef.current || {}),
+      [item.id]: {
+        answer: nextAnswer,
+        question: nextQuestion || undefined,
+        review: nextReview || undefined,
+      },
+      __meta: {
+        ...(answersRef.current?.__meta || {}),
+        currentIndex: nextIndex,
+      },
     };
-    const next = { ...session, answers };
+    answersRef.current = answers;
     const { error } = await db.from("exam_sessions").update({ answers }).eq("id", session.id);
-    if (error) toast.error("Je antwoord kon niet worden opgeslagen.");
-    if (notify) onUpdated(next);
+    if (error) {
+      toast.error("Je antwoord kon niet worden opgeslagen.");
+      return false;
+    }
+    if (notify) onUpdated({ ...session, answers });
+    return true;
   };
 
+  // In an exam, saving is automatic and never triggers feedback.
+  useEffect(() => {
+    if (!isFullExam || !item || examResult || session.status === "completed") return;
+    const timeout = window.setTimeout(() => {
+      void persistCurrent(answer, "", null, index, true);
+    }, 650);
+    return () => window.clearTimeout(timeout);
+  }, [answer, index, isFullExam, examResult, item?.id]);
+
   const checkAnswer = async () => {
-    if (!item || checking) return;
+    if (!item || checking || isFullExam) return;
     if (!answer.trim() && !studentQuestion.trim()) {
       toast.error("Schrijf je antwoord of stel een vraag over deze opgave.");
       return;
@@ -924,8 +958,12 @@ function ExamSessionRunner({
     try {
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
-          mode: studentQuestion.trim() && !answer.trim() ? "explain" : "review", question_url: item.questionUrl, marking_url: item.markingUrl,
-          question_number: item.number, question_title: item.title, topic: item.domain,
+          mode: studentQuestion.trim() && !answer.trim() ? "explain" : "review",
+          question_url: item.questionUrl,
+          marking_url: item.markingUrl,
+          question_number: item.number,
+          question_title: item.title,
+          topic: item.domain,
           student_answer: answer,
           student_question: studentQuestion,
         },
@@ -933,50 +971,44 @@ function ExamSessionRunner({
       if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
       const nextReview = data as ExamReview;
       setReview(nextReview);
-      await persistAnswer(answer, studentQuestion, nextReview, false);
+      const savedOk = await persistCurrent(answer, studentQuestion, nextReview, index, false);
+      if (!savedOk) return;
 
       if (answer.trim() && item.domainCode) {
         const existing = await db.from("exam_progress").select("*")
           .eq("user_id", session.user_id).eq("level", session.level)
           .eq("subject", session.subject).eq("domain_code", item.domainCode).maybeSingle();
+        if (existing.error) throw existing.error;
         const previous = existing.data || {};
-        // exam_progress represents the latest checked result per question.
-        // Rechecking an edited answer replaces that question's previous
-        // contribution instead of incorrectly adding the same question twice.
-        const previousQuestionScore = saved?.review?.score;
-        const previousQuestionMaxPoints = saved?.review?.max_points;
-        const hasPreviousOfficialScore = previousQuestionScore != null
-          && previousQuestionMaxPoints != null
-          && Number.isFinite(Number(previousQuestionScore))
-          && Number.isFinite(Number(previousQuestionMaxPoints));
-        const hasOfficialScore = nextReview.score !== null
-          && nextReview.score !== undefined
-          && nextReview.max_points !== null
-          && nextReview.max_points !== undefined
-          && Number.isFinite(Number(nextReview.score))
-          && Number.isFinite(Number(nextReview.max_points));
+        const previousScore = saved?.review?.score;
+        const previousMax = saved?.review?.max_points;
+        const hasPreviousScore = previousScore != null && previousMax != null;
+        const hasNewScore = nextReview.score != null && nextReview.max_points != null;
         const earned = Math.max(0,
           Number(previous.earned_points || 0)
-          - (hasPreviousOfficialScore ? Number(previousQuestionScore || 0) : 0)
-          + (hasOfficialScore ? Number(nextReview.score || 0) : 0)
+          - (hasPreviousScore ? Number(previousScore) : 0)
+          + (hasNewScore ? Number(nextReview.score) : 0)
         );
         const total = Math.max(0,
           Number(previous.total_points || 0)
-          - (hasPreviousOfficialScore ? Number(previousQuestionMaxPoints || 0) : 0)
-          + (hasOfficialScore ? Number(nextReview.max_points || 0) : 0)
+          - (hasPreviousScore ? Number(previousMax) : 0)
+          + (hasNewScore ? Number(nextReview.max_points) : 0)
         );
         const scoredAttempts = Math.max(0,
           Number(previous.scored_attempts || 0)
-          - (hasPreviousOfficialScore ? 1 : 0)
-          + (hasOfficialScore ? 1 : 0)
+          - (hasPreviousScore ? 1 : 0)
+          + (hasNewScore ? 1 : 0)
         );
         const { error: progressError } = await db.from("exam_progress").upsert({
-          user_id: session.user_id, level: session.level, subject: session.subject,
-          domain_code: item.domainCode, domain_title: item.domain || item.domainCode,
-          // Attempts counts unique question parts, not repeat submissions.
+          user_id: session.user_id,
+          level: session.level,
+          subject: session.subject,
+          domain_code: item.domainCode,
+          domain_title: item.domain || item.domainCode,
           attempts: Number(previous.attempts || 0) + (saved?.review ? 0 : 1),
           scored_attempts: scoredAttempts,
-          earned_points: earned, total_points: total,
+          earned_points: earned,
+          total_points: total,
           last_practiced_at: new Date().toISOString(),
         }, { onConflict: "user_id,level,subject,domain_code" });
         if (progressError) {
@@ -987,11 +1019,13 @@ function ExamSessionRunner({
       onUpdated({
         ...session,
         answers: {
-          ...(session.answers || {}),
+          ...(answersRef.current || {}),
           [item.id]: { answer, question: studentQuestion || undefined, review: nextReview },
         },
       });
-      toast.success(studentQuestion.trim() && !answer.trim() ? "Grutto heeft je vraag over de originele opgave beantwoord." : "Je antwoord is nagekeken op basis van de examenbron.");
+      toast.success(studentQuestion.trim() && !answer.trim()
+        ? "Grutto heeft je vraag over de originele opgave beantwoord."
+        : "Je antwoord is nagekeken aan de hand van het beschikbare modelantwoord.");
     } catch (error: any) {
       toast.error(error?.message || "Nakijken is niet gelukt.");
     } finally {
@@ -999,91 +1033,278 @@ function ExamSessionRunner({
     }
   };
 
-  const finishCurrentSession = async () => {
-    if (item) await persistAnswer(answer, studentQuestion, review);
-    onFinish();
+  const finishFullExam = async (timeExpired = false) => {
+    if (!isFullExam || submitting || examResult || autoSubmitRef.current) return;
+    autoSubmitRef.current = true;
+    setSubmitting(true);
+    try {
+      let finalAnswers: SessionAnswers = { ...(answersRef.current || {}) };
+      if (item) {
+        finalAnswers[item.id] = { answer, question: undefined, review: undefined };
+      }
+      finalAnswers.__meta = {
+        ...(finalAnswers.__meta || {}),
+        currentIndex: index,
+        durationMinutes,
+      };
+      answersRef.current = finalAnswers;
+      const { error: saveError } = await db.from("exam_sessions").update({ answers: finalAnswers }).eq("id", session.id);
+      if (saveError) throw new Error("De laatste antwoorden konden niet worden opgeslagen. Probeer opnieuw in te leveren.");
+
+      const firstItem = items[0];
+      if (!firstItem?.markingUrl) throw new Error("Het officiële correctievoorschrift ontbreekt; het examen kan niet betrouwbaar worden nagekeken.");
+      const payloadItems = items.map((examItem) => ({
+        id: examItem.id,
+        number: examItem.number,
+        title: examItem.title,
+        domain: examItem.domain,
+        max_points: examItem.maxPoints,
+        answer: finalAnswers[examItem.id]?.answer || "",
+      }));
+      const { data, error } = await supabase.functions.invoke("exam-coach", {
+        body: {
+          mode: "grade-exam",
+          question_url: firstItem.questionUrl,
+          marking_url: firstItem.markingUrl,
+          norming_url: finalAnswers.__meta?.normingUrl || null,
+          items: payloadItems,
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Het examen kon niet worden nagekeken.");
+      const result = data as any;
+      const savedAnswers: SessionAnswers = {
+        ...finalAnswers,
+        __meta: { ...(finalAnswers.__meta || {}), examResult: result },
+      };
+      answersRef.current = savedAnswers;
+      const finished = await onFinish({ answers: savedAnswers, result });
+      if (finished === false) throw new Error("Het resultaat kon niet worden opgeslagen.");
+      setExamResult(result);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (timeExpired) toast.info("De examentijd is verstreken. Je antwoorden zijn ingeleverd.");
+    } catch (error: any) {
+      autoSubmitRef.current = false;
+      toast.error(error?.message || "Inleveren is niet gelukt. Je antwoorden blijven opgeslagen; probeer opnieuw.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const closeAndSave = async () => {
-    if (item) await persistAnswer(answer, studentQuestion, review);
-    onClose();
+  useEffect(() => {
+    if (!isFullExam || examResult || session.status === "completed") return;
+    const startedAt = new Date(session.started_at).getTime();
+    const deadline = startedAt + durationMinutes * 60_000;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemainingSeconds(seconds);
+      if (seconds === 0 && !autoSubmitRef.current) void finishFullExam(true);
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [isFullExam, session.id, session.started_at, durationMinutes, examResult]);
+
+  useEffect(() => {
+    if (!isFullExam || examResult) return;
+    const handleFullscreen = () => {
+      const lost = !document.fullscreenElement;
+      setFullscreenLost(lost);
+      if (lost) {
+        const nextAnswers: SessionAnswers = {
+          ...(answersRef.current || {}),
+          __meta: {
+            ...(answersRef.current?.__meta || {}),
+            fullscreenExits: Number(answersRef.current?.__meta?.fullscreenExits || 0) + 1,
+          },
+        };
+        answersRef.current = nextAnswers;
+        void db.from("exam_sessions").update({ answers: nextAnswers }).eq("id", session.id);
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFullscreen);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreen);
+  }, [isFullExam, examResult, session.id]);
+
+  const reenterFullscreen = async () => {
+    try {
+      await document.documentElement.requestFullscreen();
+      setFullscreenLost(!document.fullscreenElement);
+    } catch {
+      toast.error("Volledig scherm kon niet worden hervat. De examentimer loopt door.");
+    }
   };
 
   const changeItem = async (nextIndex: number) => {
     const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
-    if (item) await persistAnswer(answer, studentQuestion, review, true, boundedIndex);
+    const savedOk = await persistCurrent(answer, studentQuestion, review, boundedIndex, true);
+    if (!savedOk) return;
     setIndex(boundedIndex);
   };
 
-  if (!item) return <div className="p-8">Deze oefensessie bevat geen opgaven.</div>;
-  const sourceUrl = item.page && item.questionUrl.toLowerCase().endsWith(".pdf")
-    ? item.questionUrl + "#page=" + item.page
-    : item.questionUrl;
+  const finishPractice = async () => {
+    if (item) {
+      const savedOk = await persistCurrent(answer, studentQuestion, review, index, true);
+      if (!savedOk) return;
+    }
+    await onFinish({ answers: answersRef.current });
+  };
+
+  const closeAndSave = async () => {
+    if (isFullExam && !examResult) return;
+    if (!isFullExam && item) await persistCurrent(answer, studentQuestion, review, index, false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    onClose();
+  };
+
+  const formatTime = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return h > 0
+      ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+      : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
+
+  if (!item) return <div className="p-8">Deze sessie bevat geen opgaven.</div>;
+
+  if (isFullExam && examResult) {
+    return (
+      <div className="fixed inset-0 z-[10000] overflow-y-auto bg-background p-4 md:p-8">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <div className="text-sm font-medium text-muted-foreground">Grutto · Resultaat centraal examen</div>
+          <div className="rounded-3xl border bg-card p-6 text-center shadow-sm md:p-10">
+            <Trophy className="mx-auto h-10 w-10 text-primary" />
+            <h1 className="mt-4 text-3xl font-semibold">Examen afgerond</h1>
+            {examResult.grade != null ? (
+              <>
+                <p className="mt-7 text-7xl font-semibold tabular-nums tracking-tight">{Number(examResult.grade).toFixed(1)}</p>
+                <p className="mt-2 text-sm text-muted-foreground">Eindcijfer · N-term {examResult.n_term}</p>
+              </>
+            ) : (
+              <div className="mt-7">
+                <p className="text-4xl font-semibold tabular-nums">{Number(examResult.earned_points || 0).toFixed(1)} / {Number(examResult.total_points || 0).toFixed(1)}</p>
+                <p className="mt-2 text-sm text-muted-foreground">Scorepunten behaald</p>
+              </div>
+            )}
+            <p className="mt-5 text-sm text-muted-foreground">{examResult.norming_note || "Het resultaat is opgeslagen."}</p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-muted/50 p-4"><p className="text-xs text-muted-foreground">Behaalde punten</p><p className="mt-1 text-2xl font-semibold tabular-nums">{Number(examResult.earned_points || 0).toFixed(1)}</p></div>
+              <div className="rounded-2xl bg-muted/50 p-4"><p className="text-xs text-muted-foreground">Maximumscore</p><p className="mt-1 text-2xl font-semibold tabular-nums">{Number(examResult.total_points || 0).toFixed(1)}</p></div>
+            </div>
+          </div>
+          <Card className="rounded-2xl">
+            <CardContent className="p-5">
+              <h2 className="mb-3 font-semibold">Nakijkresultaat per vraag</h2>
+              <div className="space-y-3">
+                {(examResult.results || []).map((row: any) => {
+                  const examItem = items.find((entry) => entry.id === row.id);
+                  return <div key={row.id} className="border-t pt-3">
+                    <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{examItem?.number || row.id} · {examItem?.title || "Vraagonderdeel"}</span><strong className="tabular-nums">{row.score == null ? "—" : row.score + " / " + row.max_points}</strong></div>
+                    {row.feedback && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{row.feedback}</p>}
+                  </div>;
+                })}
+              </div>
+            </CardContent>
+          </Card>
+          <div className="flex justify-end"><Button className="rounded-xl" onClick={() => void closeAndSave()}>Terug naar Examentraining</Button></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-7rem)] max-w-7xl flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={() => void closeAndSave()} className="-ml-2"><ArrowLeft className="mr-2 h-4 w-4" /> Terug naar overzicht</Button>
-        <div className="text-sm text-muted-foreground">{session.subject} · {session.level} · {session.topic_title || "Oefenmix"}</div>
-        <Button variant="outline" className="rounded-full" onClick={() => void finishCurrentSession()}><CheckCircle2 className="mr-2 h-4 w-4" /> Sessie afronden</Button>
+    <div className={isFullExam ? "fixed inset-0 z-[10000] flex min-h-0 flex-col overflow-hidden bg-background" : "mx-auto flex min-h-[calc(100vh-7rem)] max-w-7xl flex-col gap-4"}>
+      {isFullExam ? (
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-3 md:px-8">
+          <div className="min-w-0"><p className="truncate text-sm font-semibold">{session.title}</p><p className="text-xs text-muted-foreground">{session.subject} · {session.level} · Volledig examen</p></div>
+          <div className={"rounded-xl px-4 py-2 text-lg font-semibold tabular-nums " + (remainingSeconds <= 300 ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+            {formatTime(remainingSeconds)}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="ghost" onClick={() => void closeAndSave()} className="-ml-2"><ArrowLeft className="mr-2 h-4 w-4" /> Terug naar overzicht</Button>
+          <div className="text-sm text-muted-foreground">{session.subject} · {session.level} · {session.topic_title || "Oefenmix"}</div>
+          <Button variant="outline" className="rounded-full" onClick={() => void finishPractice()}><CheckCircle2 className="mr-2 h-4 w-4" /> Sessie afronden</Button>
+        </div>
+      )}
+
+      <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "space-y-2"}>
+        <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-semibold md:text-2xl">{item.number} · {item.title}</h1><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
+        <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-1.5" />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">{session.title}</h1><span className="text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
-        <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-2" />
-      </div>
-
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]">
-        <Card className="min-h-[520px] overflow-hidden rounded-2xl">
+      <div className={isFullExam ? "grid min-h-0 flex-1 gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:p-5" : "grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]"}>
+        <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col p-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
-              <div><Badge variant="secondary">{item.domain || session.subject}</Badge><h2 className="mt-1 font-semibold">{item.number} · {item.title}</h2><p className="text-xs text-muted-foreground">{item.paperTitle} · {item.sourceName}</p></div>
-              <a href={sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">Open origineel <ExternalLink className="h-3 w-3" /></a>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b p-3 md:p-4">
+              <div className="min-w-0"><Badge variant="secondary">{item.domain || session.subject}</Badge><p className="mt-1 truncate text-xs text-muted-foreground">{item.paperTitle}</p></div>
             </div>
-            {item.reason && <p className="border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">{item.reason}</p>}
-            <iframe title="Originele examenvraag" src={sourceUrl} className="min-h-[430px] flex-1 bg-muted/20" />
+            {item.reason && !isFullExam && <p className="shrink-0 border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">{item.reason}</p>}
+            <div className="min-h-0 flex-1 p-2 md:p-3">
+              <ExamSourcePreview url={item.questionUrl} page={item.page} number={item.number} />
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl">
-          <CardContent className="space-y-4 p-5">
-            <div><h2 className="font-semibold">Jouw antwoord</h2><p className="mt-1 text-sm text-muted-foreground">Maak eerst zelf de opgave of stel een vraag. Grutto AI gebruikt de oorspronkelijke examenbron en de beschikbare correctie-/antwoordbron.</p></div>
-            <Textarea value={answer} onChange={(event) => { setAnswer(event.target.value); setReview(null); }} placeholder="Schrijf hier je antwoord of uitwerking…" rows={7} className="resize-y rounded-xl" />
-            <Textarea value={studentQuestion} onChange={(event) => { setStudentQuestion(event.target.value); setReview(null); }} placeholder="Of stel een vraag over deze opgave (optioneel)…" rows={3} className="resize-y rounded-xl" />
-            <Button className="h-11 w-full rounded-xl" onClick={() => void checkAnswer()} disabled={checking || (!answer.trim() && !studentQuestion.trim())}>
-              {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-              {studentQuestion.trim() && !answer.trim() ? "Vraag Grutto AI om uitleg" : "Laat Grutto AI nakijken"}
-            </Button>
-            {review && <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">Feedback</span>
-                {review.score !== null && review.max_points !== null
-                  ? <Badge variant="outline">AI-inschatting · {review.score} / {review.max_points} punten</Badge>
-                  : <Badge variant="secondary">Geen score-indicatie beschikbaar</Badge>}
-              </div>
-              {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
-              {review.explanation && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p><p className="whitespace-pre-wrap text-sm">{review.explanation}</p></div>}
-              {review.criteria?.length > 0 && <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Beoordelingspunten</p>
-                {review.criteria.map((criterion, i) => <div key={i} className="border-t pt-2 text-sm">
-                  <p className="font-medium">{criterion.criterion}</p>
-                  {criterion.feedback && <p className="text-muted-foreground">{criterion.feedback}</p>}
-                </div>)}
-              </div>}
-              {review.next_step && <div className="rounded-lg bg-background p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Volgende stap</p><p className="mt-1 text-sm">{review.next_step}</p></div>}
-              {review.source_note && <p className="text-xs text-muted-foreground">{review.source_note}</p>}
-              <p className="text-xs text-muted-foreground">Betrouwbaarheid: {review.confidence}. De AI-inschatting vervangt nooit het officiële correctievoorschrift.</p>
-            </div>}
-            {item.markingUrl && <a href={item.markingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">Officieel correctievoorschrift <ExternalLink className="h-3 w-3" /></a>}
-            <div className="flex items-center justify-between border-t pt-3">
-              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0} onClick={() => void changeItem(index - 1)}><ArrowLeft className="mr-1 h-3.5 w-3.5" /> Vorige</Button>
+        <Card className="min-h-0 overflow-hidden rounded-2xl">
+          <CardContent className="flex h-full flex-col gap-4 p-4 md:p-5">
+            <div className="shrink-0"><h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2><p className="mt-1 text-sm text-muted-foreground">{isFullExam ? "Vul je uitwerking in. Grutto geeft tijdens het examen geen hints, score of feedback." : "Grutto vergelijkt je antwoord zo nauwkeurig mogelijk met het officiële correctievoorschrift of beschikbare uitwerkingenmodel."}</p></div>
+            <Textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (!isFullExam) setReview(null); }} placeholder="Schrijf hier je antwoord of volledige uitwerking…" rows={isFullExam ? 14 : 7} className="min-h-[180px] flex-1 resize-y rounded-xl" />
+            {!isFullExam && (
+              <>
+                <Textarea value={studentQuestion} onChange={(event) => { setStudentQuestion(event.target.value); setReview(null); }} placeholder="Of stel een vraag over deze opgave (optioneel)…" rows={3} className="resize-y rounded-xl" />
+                <Button className="h-11 w-full rounded-xl" onClick={() => void checkAnswer()} disabled={checking || (!answer.trim() && !studentQuestion.trim())}>
+                  {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                  {studentQuestion.trim() && !answer.trim() ? "Vraag om uitleg" : "Nakijken"}
+                </Button>
+                {review && <div className="max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border bg-muted/30 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">Beoordeling</span>
+                    {review.score !== null && review.max_points !== null
+                      ? <Badge variant="outline">{review.score_basis === "official" ? "Correctievoorschrift" : "Uitwerkingenmodel"} · {review.score} / {review.max_points} punten</Badge>
+                      : <Badge variant="secondary">Geen betrouwbare puntenscore</Badge>}
+                  </div>
+                  {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
+                  {review.explanation && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p><p className="whitespace-pre-wrap text-sm">{review.explanation}</p></div>}
+                  {review.criteria?.length > 0 && <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Beoordelingspunten</p>
+                    {review.criteria.map((criterion, i) => <div key={i} className="border-t pt-2 text-sm"><p className="font-medium">{criterion.criterion}</p>{criterion.feedback && <p className="text-muted-foreground">{criterion.feedback}</p>}</div>)}
+                  </div>}
+                  {review.next_step && <div className="rounded-lg bg-background p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Volgende stap</p><p className="mt-1 text-sm">{review.next_step}</p></div>}
+                  {review.source_note && <p className="text-xs text-muted-foreground">{review.source_note}</p>}
+                  <p className="text-xs text-muted-foreground">Betrouwbaarheid: {review.confidence}. Een AI-beoordeling blijft een inschatting.</p>
+                </div>}
+              </>
+            )}
+            <div className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t pt-3">
+              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0 || submitting} onClick={() => void changeItem(index - 1)}><ArrowLeft className="mr-1 h-3.5 w-3.5" /> Vorige</Button>
               {index < items.length - 1
-                ? <Button size="sm" className="rounded-full" onClick={() => void changeItem(index + 1)}>Volgende <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button>
-                : <Button size="sm" className="rounded-full" onClick={() => void finishCurrentSession()}><Trophy className="mr-1 h-3.5 w-3.5" /> Afronden</Button>}
+                ? <Button size="sm" className="rounded-full" disabled={submitting} onClick={() => void changeItem(index + 1)}>Volgende <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button>
+                : isFullExam
+                  ? <Button size="sm" variant="destructive" className="rounded-full" disabled={submitting} onClick={() => void finishFullExam(false)}>{submitting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Trophy className="mr-1 h-3.5 w-3.5" />} Inleveren en nakijken</Button>
+                  : <Button size="sm" className="rounded-full" onClick={() => void finishPractice()}><Trophy className="mr-1 h-3.5 w-3.5" /> Afronden</Button>}
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {isFullExam && fullscreenLost && !examResult && (
+        <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-background/95 p-6 text-center backdrop-blur-md">
+          <div className="max-w-md space-y-4 rounded-3xl border bg-card p-8 shadow-xl">
+            <div className="text-3xl font-semibold tabular-nums text-destructive">{formatTime(remainingSeconds)}</div>
+            <h2 className="text-xl font-semibold">Je hebt het volledige scherm verlaten</h2>
+            <p className="text-sm text-muted-foreground">De examentimer loopt door. Je kunt pas verder wanneer je terugkeert naar de examenmodus.</p>
+            <Button className="w-full rounded-xl" onClick={() => void reenterFullscreen()}>Terug naar fullscreen</Button>
+          </div>
+        </div>
+      )}
+
+      {isFullExam && submitting && !examResult && (
+        <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-background/90 p-6 backdrop-blur-md">
+          <div className="space-y-3 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin" /><h2 className="text-xl font-semibold">Je examen wordt nagekeken</h2><p className="text-sm text-muted-foreground">Je krijgt nu pas feedback en je eindcijfer wordt berekend.</p></div>
+        </div>
+      )}
     </div>
   );
 }
