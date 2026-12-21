@@ -158,7 +158,6 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         const pageContext = pageCanvas.getContext("2d", { alpha: false });
         if (!pageContext) throw new Error("De examenpagina kan niet worden voorbereid.");
         await pdfPage.render({
-          canvas: null,
           canvasContext: pageContext,
           viewport,
           background: "#ffffff",
