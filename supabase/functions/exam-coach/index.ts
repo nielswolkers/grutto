@@ -209,8 +209,10 @@ Deno.serve(async (req) => {
       const complete = grades.every((row: any) => row.score !== null && row.max_points !== null);
       const earned = grades.reduce((sum: number, row: any) => sum + (row.score ?? 0), 0);
       const maximum = grades.reduce((sum: number, row: any) => sum + (row.max_points ?? 0), 0);
-      const officialNTerm = normingSource && Number.isFinite(Number(payload.n_term))
-        && Number(payload.n_term) >= 0 && Number(payload.n_term) <= 2 ? Number(payload.n_term) : null;
+      const parsedNTerm = payload.n_term !== null && payload.n_term !== undefined && payload.n_term !== ""
+        ? Number(payload.n_term) : NaN;
+      const officialNTerm = normingSource && Number.isFinite(parsedNTerm)
+        && parsedNTerm >= 0 && parsedNTerm <= 2 ? parsedNTerm : null;
       const usedStandardFallback = officialNTerm === null && body.use_standard_n_term === true;
       const nTerm = officialNTerm ?? (usedStandardFallback ? 1 : null);
       const grade = complete && maximum > 0 && nTerm !== null ? calculateCeGrade(earned, maximum, nTerm) : null;
@@ -320,7 +322,8 @@ Deno.serve(async (req) => {
       return json({
         questions, note: String(payload.note || ""), source_url: questionUrl, marking_url: resolvedMarkingUrl || null,
         duration_minutes: Number.isFinite(duration) && duration >= 45 && duration <= 300 ? duration : null,
-        total_max_points: Number.isFinite(Number(payload.total_max_points)) ? Number(payload.total_max_points) : null,
+        total_max_points: payload.total_max_points !== null && payload.total_max_points !== undefined && payload.total_max_points !== ""
+          && Number.isFinite(Number(payload.total_max_points)) ? Number(payload.total_max_points) : null,
       });
     }
     const officialMarkingSource = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
