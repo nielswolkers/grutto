@@ -522,7 +522,6 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       profileResult, subjectsResult, yearsResult, tasksResult, studyResult,
       examProfileResult, progressResult, goalsResult, examSessionsResult,
       filesResult, notesResult, groupsResult, membershipsResult,
-      domainsResult, topicsResult,
     ] = await Promise.all([
       db.from("profiles").select("username, full_name, display_name, study_goal_minutes").eq("user_id", userId).maybeSingle(),
       db.from("subjects").select("id, name, emoji").eq("user_id", userId).order("sort_order"),
@@ -537,9 +536,19 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       db.from("notes").select("id, title, content, folder_name, is_pinned, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(100),
       db.from("study_groups").select("id, name, bio, is_public, owner_id, created_at").eq("owner_id", userId).limit(100),
       db.from("group_members").select("group_id, status").eq("user_id", userId).eq("status", "accepted").limit(200),
-      db.from("exam_domains").select("id, level, subject, code, title, parent_code, ce, syllabus_year, source_name, source_url").eq("syllabus_year", 2027).limit(500),
-      db.from("exam_topics").select("id, level, subject, topic, section, source_name, source_url, source_page_url, kind").limit(1000),
     ]);
+    const examLevel = examProfileResult.data?.level;
+    const examYear = examProfileResult.data?.exam_year || 2027;
+    const examSubjects = Array.isArray(examProfileResult.data?.selected_subjects) ? examProfileResult.data.selected_subjects : [];
+    let domainsQuery = db.from("exam_domains")
+      .select("id, level, subject, code, title, parent_code, ce, syllabus_year, source_name, source_url, keywords")
+      .eq("syllabus_year", examYear).limit(1000);
+    let topicsQuery = db.from("exam_topics")
+      .select("id, level, subject, topic, section, source_name, source_url, source_page_url, kind")
+      .limit(1500);
+    if (examLevel) { domainsQuery = domainsQuery.eq("level", examLevel); topicsQuery = topicsQuery.eq("level", examLevel); }
+    if (examSubjects.length) { domainsQuery = domainsQuery.in("subject", examSubjects); topicsQuery = topicsQuery.in("subject", examSubjects); }
+    const [domainsResult, topicsResult] = await Promise.all([domainsQuery, topicsQuery]);
     const calendarResult = await listCalendarEventsForUser(db, userId, { from, to }, SUPABASE_URL, SERVICE_ROLE);
     const studySets = await listStudySets(userId, "", false);
     const memberGroupIds = (membershipsResult.data || []).map((row: any) => row.group_id).filter(Boolean);
@@ -564,7 +573,8 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       ["taken", tasksResult.error], ["studietijd", studyResult.error], ["examenprofiel", examProfileResult.error],
       ["examenvoortgang", progressResult.error], ["examendoelen", goalsResult.error], ["oefenexamens", examSessionsResult.error],
       ["bestanden", filesResult.error], ["notities", notesResult.error], ["studiegroepen", groupsResult.error],
-      ["examendomeinen", domainsResult.error], ["examenthema's", topicsResult.error],
+      ["groepslidmaatschappen", membershipsResult.error], ["examendomeinen", domainsResult.error], ["examenthema's", topicsResult.error],
+      ["studiesets", studySets.error ? { message: studySets.error } : null],
     ].filter((entry: any) => entry[1]).map((entry: any) => ({ area: entry[0], message: entry[1].message }));
     return {
       profile: profileResult.data || null,
