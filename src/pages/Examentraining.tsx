@@ -919,8 +919,8 @@ function ExamSessionRunner({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">Feedback</span>
                 {review.score !== null && review.max_points !== null
-                  ? <Badge>{review.score} / {review.max_points} punten</Badge>
-                  : <Badge variant="secondary">Geen officiële score beschikbaar</Badge>}
+                  ? <Badge variant="outline">AI-inschatting · {review.score} / {review.max_points} punten</Badge>
+                  : <Badge variant="secondary">Geen score-indicatie beschikbaar</Badge>}
               </div>
               {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
               {review.explanation && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p><p className="whitespace-pre-wrap text-sm">{review.explanation}</p></div>}
@@ -932,7 +932,8 @@ function ExamSessionRunner({
                 </div>)}
               </div>}
               {review.next_step && <div className="rounded-lg bg-background p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Volgende stap</p><p className="mt-1 text-sm">{review.next_step}</p></div>}
-              <p className="text-xs text-muted-foreground">Betrouwbaarheid: {review.confidence}. Controleer bij twijfel het officiële correctievoorschrift.</p>
+              {review.source_note && <p className="text-xs text-muted-foreground">{review.source_note}</p>}
+              <p className="text-xs text-muted-foreground">Betrouwbaarheid: {review.confidence}. De AI-inschatting vervangt nooit het officiële correctievoorschrift.</p>
             </div>}
             {item.markingUrl && <a href={item.markingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">Officieel correctievoorschrift <ExternalLink className="h-3 w-3" /></a>}
             <div className="flex items-center justify-between border-t pt-3">
