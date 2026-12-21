@@ -1,0 +1,113 @@
+import { useEffect, useRef, useState } from "react";
+import { Loader2, RotateCw } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+type SourcePayload = { kind: "pdf"; data_url: string; name: string } | { kind: "text"; text: string; source_url: string };
+
+const pdfCache = new Map<string, Promise<any>>();
+
+function base64ToBytes(dataUrl: string) {
+  const base64 = dataUrl.includes(",") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function loadSource(url: string): Promise<SourcePayload> {
+  const { data, error } = await supabase.functions.invoke("exam-coach", {
+    body: { mode: "source-page", question_url: url },
+  });
+  if (error || data?.error) throw new Error(data?.error || error?.message || "De opgave kon niet worden geladen.");
+  return data as SourcePayload;
+}
+
+async function loadPdfDocument(url: string) {
+  let pending = pdfCache.get(url);
+  if (!pending) {
+    pending = (async () => {
+      const source = await loadSource(url);
+      if (source.kind !== "pdf") return source;
+      return getDocument({ data: base64ToBytes(source.data_url) }).promise;
+    })();
+    pdfCache.set(url, pending);
+    pending.catch(() => pdfCache.delete(url));
+  }
+  return pending;
+}
+
+export function ExamSourcePreview({ url, page, number }: { url: string; page: number | null; number: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [textSource, setTextSource] = useState("");
+  const [pageCount, setPageCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    setTextSource("");
+    setPageCount(0);
+
+    const render = async () => {
+      try {
+        const document = await loadPdfDocument(url);
+        if (cancelled) return;
+        if (!(document as any).getPage) {
+          setTextSource((document as SourcePayload).text || "");
+          setLoading(false);
+          return;
+        }
+        const pdf = document as any;
+        const total = Number(pdf.numPages || 1);
+        setPageCount(total);
+        const pageNumber = Math.max(1, Math.min(total, Number(page || 1)));
+        const pdfPage = await pdf.getPage(pageNumber);
+        if (cancelled || !canvasRef.current) return;
+        const canvas = canvasRef.current;
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("De examenpagina kan niet worden weergegeven.");
+        const base = pdfPage.getViewport({ scale: 1 });
+        const availableWidth = Math.max(320, canvas.parentElement?.clientWidth || 900);
+        const cssScale = Math.min(1.55, (availableWidth - 28) / base.width);
+        const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+        const viewport = pdfPage.getViewport({ scale: cssScale * pixelRatio });
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.style.width = `${viewport.width / pixelRatio}px`;
+        canvas.style.height = `${viewport.height / pixelRatio}px`;
+        await pdfPage.render({ canvasContext: context, viewport }).promise;
+        if (!cancelled) setLoading(false);
+      } catch (reason: any) {
+        if (!cancelled) {
+          setError(reason?.message || "De originele examenvraag kon niet worden weergegeven.");
+          setLoading(false);
+        }
+      }
+    };
+    void render();
+    return () => { cancelled = true; };
+  }, [url, page]);
+
+  return (
+    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
+      <div className="flex items-center justify-between border-b bg-background/80 px-3 py-2 text-xs text-muted-foreground">
+        <span>Originele opgave · vraag {number}</span>
+        {pageCount > 0 && <span>Pagina {Math.max(1, Math.min(pageCount, Number(page || 1)))} / {pageCount}</span>}
+      </div>
+      {loading && <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Opgave als afbeelding laden…</div>}
+      {error && <div className="p-4"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert><Button className="mt-3" size="sm" variant="outline" onClick={() => { pdfCache.delete(url); setLoading(true); setError(""); setPageCount(0); }}><RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden</Button></div>}
+      {textSource && !loading && <div className="max-h-[720px] overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground"><p className="mb-3 text-xs font-sans text-muted-foreground">Bronpagina weergegeven als leesbare opgave.</p><div className="whitespace-pre-wrap">{textSource}</div></div>}
+      <div className={loading || error || textSource ? "hidden" : "flex flex-1 justify-center overflow-auto bg-muted/30 p-3"}>
+        <canvas ref={canvasRef} className="h-auto max-w-full rounded-sm bg-white shadow-sm" aria-label="Afbeelding van de originele examenpagina" />
+      </div>
+    </div>
+  );
+}
