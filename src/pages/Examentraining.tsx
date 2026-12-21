@@ -922,12 +922,12 @@ export default function Examentraining() {
   return (
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
       {/* Top bar: page title, independent exam selector, and Grutto AI action. */}
-      <div className="mb-8 grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_400px_minmax(0,1fr)]">
-        <h1 className="text-center text-3xl font-semibold tracking-tight sm:text-left">Examentraining</h1>
+      <div className="mb-8 flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
+        <h1 className="whitespace-nowrap text-center text-3xl font-semibold tracking-tight lg:text-left">Examentraining</h1>
 
         {/* Independent selector styled like Discover; it remains a separate component/page. */}
         <div className="flex justify-center">
-          <div className="relative inline-flex w-full max-w-[400px] min-w-[min(100%,400px)] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
+          <div className="relative inline-flex h-fit w-[400px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
             <div
               className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
               style={{
@@ -954,7 +954,7 @@ export default function Examentraining() {
           </div>
         </div>
 
-        <div className="flex justify-center sm:justify-end">
+        <div className="flex justify-center lg:justify-end">
           <button
             type="button"
             aria-label="Open Grutto AI"
