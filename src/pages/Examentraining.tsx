@@ -112,6 +112,7 @@ type SessionRow = {
   items: ExamItem[];
   answers: SessionAnswers;
   status: string;
+  started_at: string;
   updated_at: string;
 };
 
