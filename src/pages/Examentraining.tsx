@@ -805,12 +805,12 @@ function ExamSessionRunner({
         // exam_progress represents the latest checked result per question.
         // Rechecking an edited answer replaces that question's previous
         // contribution instead of incorrectly adding the same question twice.
-        const hasPreviousOfficialScore = saved?.review?.score !== null
-          && saved?.review?.score !== undefined
-          && saved?.review?.max_points !== null
-          && saved?.review?.max_points !== undefined
-          && Number.isFinite(Number(saved.review.score))
-          && Number.isFinite(Number(saved.review.max_points));
+        const previousQuestionScore = saved?.review?.score;
+        const previousQuestionMaxPoints = saved?.review?.max_points;
+        const hasPreviousOfficialScore = previousQuestionScore != null
+          && previousQuestionMaxPoints != null
+          && Number.isFinite(Number(previousQuestionScore))
+          && Number.isFinite(Number(previousQuestionMaxPoints));
         const hasOfficialScore = nextReview.score !== null
           && nextReview.score !== undefined
           && nextReview.max_points !== null
@@ -819,12 +819,12 @@ function ExamSessionRunner({
           && Number.isFinite(Number(nextReview.max_points));
         const earned = Math.max(0,
           Number(previous.earned_points || 0)
-          - (hasPreviousOfficialScore ? Number(saved?.review?.score || 0) : 0)
+          - (hasPreviousOfficialScore ? Number(previousQuestionScore || 0) : 0)
           + (hasOfficialScore ? Number(nextReview.score || 0) : 0)
         );
         const total = Math.max(0,
           Number(previous.total_points || 0)
-          - (hasPreviousOfficialScore ? Number(saved?.review?.max_points || 0) : 0)
+          - (hasPreviousOfficialScore ? Number(previousQuestionMaxPoints || 0) : 0)
           + (hasOfficialScore ? Number(nextReview.max_points || 0) : 0)
         );
         const scoredAttempts = Math.max(0,
