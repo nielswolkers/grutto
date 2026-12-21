@@ -522,17 +522,73 @@ export default function Examentraining() {
     setActiveSession(data as SessionRow);
   };
 
-  const finishSession = async () => {
+  const finishSession = async (payload?: { answers?: SessionAnswers; result?: any }) => {
     if (!activeSession) return;
-    const { error } = await db.from("exam_sessions").update({
-      status: "completed", completed_at: new Date().toISOString(),
-    }).eq("id", activeSession.id);
-    if (error) toast.error("Sessie kon niet worden afgerond.");
-    else {
-      setSessions((rows) => rows.map((row) => row.id === activeSession.id ? { ...row, status: "completed" } : row));
-      setActiveSession(null);
-      toast.success("Oefensessie afgerond. Je voortgang is bijgewerkt.");
+    const result = payload?.result;
+    const answers = payload?.answers || activeSession.answers || {};
+    const update: any = {
+      status: "completed",
+      completed_at: new Date().toISOString(),
+      answers,
+    };
+    if (result) {
+      update.earned_points = result.earned_points;
+      update.total_points = result.total_points;
     }
+    const { error } = await db.from("exam_sessions").update(update).eq("id", activeSession.id);
+    if (error) {
+      toast.error("De sessie kon niet veilig worden afgerond en opgeslagen.");
+      return false;
+    }
+    const completed = { ...activeSession, ...update } as SessionRow;
+    setSessions((rows) => [completed, ...rows.filter((row) => row.id !== activeSession.id)]);
+    if (!result) {
+      setActiveSession(null);
+      toast.success("Oefensessie opgeslagen.");
+      return true;
+    }
+
+    setActiveSession(completed);
+    const itemMap = new Map((activeSession.items || []).map((item) => [item.id, item]));
+    const grouped = new Map<string, { title: string; earned: number; total: number; attempts: number }>();
+    (result.results || []).forEach((row: any) => {
+      const item = itemMap.get(row.id);
+      if (!item?.domainCode || row.score == null || row.max_points == null) return;
+      const previous = grouped.get(item.domainCode) || { title: item.domain || item.domainCode, earned: 0, total: 0, attempts: 0 };
+      previous.earned += Number(row.score);
+      previous.total += Number(row.max_points);
+      previous.attempts += 1;
+      grouped.set(item.domainCode, previous);
+    });
+    let progressFailed = false;
+    for (const [domainCode, aggregate] of grouped) {
+      const existing = await db.from("exam_progress").select("*")
+        .eq("user_id", activeSession.user_id).eq("level", activeSession.level)
+        .eq("subject", activeSession.subject).eq("domain_code", domainCode).maybeSingle();
+      const previous = existing.data || {};
+      const { error: progressError } = await db.from("exam_progress").upsert({
+        user_id: activeSession.user_id,
+        level: activeSession.level,
+        subject: activeSession.subject,
+        domain_code: domainCode,
+        domain_title: aggregate.title,
+        attempts: Number(previous.attempts || 0) + aggregate.attempts,
+        scored_attempts: Number(previous.scored_attempts || 0) + aggregate.attempts,
+        earned_points: Number(previous.earned_points || 0) + aggregate.earned,
+        total_points: Number(previous.total_points || 0) + aggregate.total,
+        last_practiced_at: new Date().toISOString(),
+      }, { onConflict: "user_id,level,subject,domain_code" });
+      if (progressError) progressFailed = true;
+    }
+    const { data: refreshedProgress } = await db.from("exam_progress").select("*").eq("user_id", activeSession.user_id);
+    if (refreshedProgress) setProgressRows(refreshedProgress);
+    if (progressFailed) toast.error("Het cijfer is opgeslagen, maar een deel van je onderwerpvoortgang kon niet worden bijgewerkt.");
+    if (result.grade != null) {
+      toast.success(`Examen nagekeken: ${Number(result.earned_points).toFixed(1)} / ${Number(result.total_points).toFixed(1)} punten · cijfer ${Number(result.grade).toFixed(1)}.`);
+    } else {
+      toast.warning("De puntenscore is opgeslagen. Er is geen verifieerbare officiële N-term gevonden; daarom is geen cijfer verzonnen.");
+    }
+    return true;
   };
 
   if (!profileReady) {
@@ -583,14 +639,15 @@ export default function Examentraining() {
   const recommendation = activeSessionCandidate
     ? "Je hebt een oefensessie openstaan. Ga verder waar je gebleven was."
     : selectedTopic
-      ? "Grutto zoekt bestaande examenopgaven over " + selectedTopic + "."
+      ? "Je oefent uitsluitend met bestaande opgaven over " + selectedTopic + "."
       : weakestDomain
         ? activeProgress.some((row) => row.domain_code === weakestDomain.code && Number(row.total_points) > 0)
-          ? "Je laagste score is bij " + weakestDomain.title + ". Grutto kiest daar bestaande examenopgaven voor."
-          : "Start met " + weakestDomain.title + ". Grutto gebruikt je antwoorden om je niveau vast te stellen."
+          ? "Je laagste score is bij " + weakestDomain.title + "."
+          : "Start met " + weakestDomain.title + "."
         : weakestObservedTopic
-          ? "Grutto kiest bestaande examenopgaven voor " + weakestObservedTopic.domain_title + ", op basis van je eerdere antwoorden."
-          : "Grutto stelt een mix samen van bestaande examenvragen uit officiële examens.";
+          ? "Je zwakste onderwerp is " + weakestObservedTopic.domain_title + "."
+          : "Kies een thema of start met een gerichte oefenmix.";
+  const fullExamPaper = (catalog?.papers || []).find((paper) => Boolean(paper.question_url && paper.marking_url));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12">
@@ -679,12 +736,26 @@ export default function Examentraining() {
       <div className="flex flex-wrap gap-2">
         {([
           ["today", "Voor jou"],
-          ["topics", "Onderwerpen"],
-          ["exams", "Examenbank"],
+          ["topics", "Thema's en subthema's"],
         ] as const).map(([id, label]) => (
           <Button key={id} size="sm" variant={activeTab === id ? "default" : "outline"} className="rounded-full" onClick={() => setActiveTab(id)}>{label}</Button>
         ))}
       </div>
+
+      <Card className="overflow-hidden rounded-2xl border">
+        <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" /> Volledig oefenexamen</div>
+            <p className="max-w-2xl text-sm text-muted-foreground">Maak één compleet centraal examen onder tijdsdruk. Geen hints, feedback of nakijken tussendoor. Je antwoorden worden automatisch opgeslagen; na inleveren berekent Grutto je punten en cijfer met de beschikbare officiële normering.</p>
+            {!catalogLoading && catalog && !fullExamPaper && <p className="text-xs text-amber-600">Er is voor dit vak momenteel geen examen gevonden met een gekoppeld officieel correctievoorschrift.</p>}
+            {catalogLoading && <p className="text-xs text-muted-foreground">Beschikbaar examenmateriaal wordt op de achtergrond gecontroleerd…</p>}
+          </div>
+          <Button size="lg" className="h-12 shrink-0 rounded-xl px-6" disabled={!fullExamPaper || catalogLoading || starting} onClick={() => fullExamPaper && void startSession(fullExamPaper)}>
+            {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+            Start volledig examen
+          </Button>
+        </CardContent>
+      </Card>
 
       {activeTab === "today" && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -760,8 +831,23 @@ export default function Examentraining() {
             ) : <p className="text-sm text-muted-foreground">De officiële examens zijn beschikbaar. Zodra je echte examenvragen maakt, bouwt Grutto automatisch jouw onderwerpenoverzicht en voortgang op.</p>}
             {sourceTopics.length > 0 && <div className="mt-5 space-y-3">
               <div><h3 className="font-semibold">Thema's van de gratis examenbronnen</h3><p className="text-xs text-muted-foreground">Kies een concreet deelonderwerp. Grutto zoekt daarna originele examenvragen die hierbij passen.</p></div>
-              <div className="flex flex-wrap gap-2">{sourceTopics.map((topic) => <Button key={topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic ? "default" : "outline"} className="rounded-full" onClick={() => { setSelectedTopic(topic.topic); setActiveTab("today"); }}>{topic.topic}</Button>)}</div>
-              <p className="text-xs text-muted-foreground">Bron: {subject === "Biologie" ? "Biologiepagina" : "NatuurkundeUitgelegd"} · <a href={subject === "Biologie" ? (level === "VWO" ? "https://biologiepagina.nl/Vwo6/examenvwo.htm" : "https://biologiepagina.nl/Havo5/examen.htm") : "https://natuurkundeuitgelegd.nl/examenindex.php"} target="_blank" rel="noreferrer" className="underline">Bekijk de oorspronkelijke thema-index</a></p>
+              <div className="space-y-2">
+                {topicGroups.map(([group, topics]) => (
+                  <div key={group} className="overflow-hidden rounded-xl border">
+                    <button type="button" onClick={() => setExpandedTopicGroup(expandedTopicGroup === group ? null : group)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-muted/40">
+                      <span className="font-medium">{group}</span>
+                      <span className="text-xs text-muted-foreground">{topics.length} subthema's · {expandedTopicGroup === group ? "−" : "+"}</span>
+                    </button>
+                    {expandedTopicGroup === group && <div className="flex flex-wrap gap-2 border-t p-3">
+                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic ? "default" : "outline"} className="rounded-full" onClick={() => setSelectedTopic(topic.topic)}>{topic.topic}</Button>)}
+                    </div>}
+                  </div>
+                ))}
+              </div>
+              {selectedTopic && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
+                <p className="text-sm">Geselecteerd: <strong>{selectedTopic}</strong></p>
+                <Button size="sm" className="rounded-full" disabled={starting || catalogLoading} onClick={() => void startSession()}><Play className="mr-2 h-3.5 w-3.5" /> Oefen dit subthema</Button>
+              </div>}
             </div>}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <select value={topicCode} onChange={(event) => setTopicCode(event.target.value)} className="h-10 min-w-56 rounded-xl border border-input bg-background px-3 text-sm">
@@ -773,39 +859,7 @@ export default function Examentraining() {
         </Card>
       )}
 
-      {activeTab === "exams" && (
-        <Card className="rounded-2xl">
-          <CardContent className="p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div><h2 className="font-semibold">Bestaande centrale examens</h2><p className="text-sm text-muted-foreground">Opgaven, officiële correctievoorschriften en normering blijven bij de oorspronkelijke bron.</p></div>
-              <Button size="sm" variant="outline" className="rounded-full" disabled={catalogLoading} onClick={() => void loadCatalog()}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Vernieuwen</Button>
-            </div>
-            {catalogLoading ? <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Examenbank laden…</div>
-              : catalog?.papers?.length ? <div className="space-y-2">
-                {catalog.papers.map((paper) => (
-                  <div key={paper.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
-                    <div><p className="font-medium">{sourceTitle(paper)}</p><p className="text-xs text-muted-foreground">{paper.source_name} · {paper.exam_year || "archief"}</p></div>
-                    <div className="flex flex-wrap gap-2">
-                      {paper.question_url && <Button size="sm" className="h-8 rounded-full" onClick={() => void startSession(paper)} disabled={starting}><Play className="mr-1 h-3 w-3" /> Maak dit examen</Button>}
-                      {paper.question_url && <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={paper.question_url} target="_blank" rel="noreferrer">Opgaven <ExternalLink className="h-3 w-3" /></a>}
-                      {paper.marking_url && <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={paper.marking_url} target="_blank" rel="noreferrer">Correctie <ExternalLink className="h-3 w-3" /></a>}
-                      {paper.appendix_url && <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={paper.appendix_url} target="_blank" rel="noreferrer">Bijlage <ExternalLink className="h-3 w-3" /></a>}
-                      {paper.norming_url && <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={paper.norming_url} target="_blank" rel="noreferrer">Normering <ExternalLink className="h-3 w-3" /></a>}
-                    </div>
-                  </div>
-                ))}
-              </div> : <p className="py-6 text-sm text-muted-foreground">Geen examens gevonden. Kies een niveau en vak of laad de examenbank opnieuw.</p>}
-            <div className="mt-5 border-t pt-4">
-              <p className="mb-2 text-sm font-medium">Gebruikte bronnen</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {(catalog?.sources || EXAM_DOMAINS_SOURCES.filter((source) => source.subject === subject)).map((source) => (
-                  <a key={source.name + source.url} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">{source.name} <ExternalLink className="h-3 w-3" /></a>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+
     </div>
   );
 }
