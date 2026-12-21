@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
           "Verzin nooit beoordelingspunten of scorepunten. Gebruik known_max_points als bovengrens; als het voorschrift een andere maximumscore duidelijk aangeeft, meld dit in feedback maar wijk niet stilzwijgend af.",
           "Antwoorden tijdens het examen zijn niet voorzien van feedback; geef nu pas de eindbeoordeling.",
           "Vul ontbrekende antwoorden als 0 punten in. Geef voor ieder aangeleverd item een resultaat met hetzelfde id.",
-          "Geef ook de exacte officiële N-term als deze in het meegegeven normeringsdocument staat. Als geen officieel normeringsdocument is meegegeven of de N-term niet leesbaar/verifieerbaar is, zet n_term op null. Raad of verzin de N-term niet.",
-          "JSON-schema: {\"results\":[{\"id\":\"...\",\"score\":0,\"max_points\":2,\"feedback\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\"}],\"n_term\":number|null,\"norming_note\":\"...\"}.",
+           "Geef de exacte officiële N-term alleen terug wanneer je deze letterlijk in het meegegeven officiële normeringsdocument kunt aanwijzen. Kopieer in n_term_evidence het korte letterlijke tekstfragment waarin zowel 'N-term' als het bijbehorende getal zichtbaar zijn. Als dat fragment ontbreekt, onduidelijk is of niet uit de bron komt, zet zowel n_term als n_term_evidence op null. Raad of verzin de N-term niet.",
+           "JSON-schema: {\"results\":[{\"id\":\"...\",\"score\":0,\"max_points\":2,\"feedback\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\"}],\"n_term\":number|null,\"n_term_evidence\":string|null,\"norming_note\":\"...\"}.",
           "Items en antwoorden: " + JSON.stringify(examItems),
         ].join("\n") },
         sourceContentPart(questionSource),
@@ -202,6 +202,8 @@ Deno.serve(async (req) => {
           : row && row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))
             ? Number(row.score)
             : null;
+        const valid = max !== null && Number.isFinite(Number(max)) && Number(max) > 0
+          && score !== null && Number(score) >= 0 && Number(score) <= Number(max);
         return {
           id: item.id,
           score: valid ? Number(score) : null,
@@ -215,8 +217,13 @@ Deno.serve(async (req) => {
       const maximum = grades.reduce((sum: number, row: any) => sum + (row.max_points ?? 0), 0);
       const parsedNTerm = payload.n_term !== null && payload.n_term !== undefined && payload.n_term !== ""
         ? Number(payload.n_term) : NaN;
+      const evidence = String(payload.n_term_evidence || "").replace(/,/g, ".");
+      const evidenceMatch = evidence.match(/n[\s-]?term[^0-9]{0,30}([01](?:\.[0-9])?)/i);
+      const evidenceValue = evidenceMatch ? Number(evidenceMatch[1]) : NaN;
       const officialNTerm = normingSource && Number.isFinite(parsedNTerm)
-        && parsedNTerm >= 0 && parsedNTerm <= 2 ? parsedNTerm : null;
+        && parsedNTerm >= 0 && parsedNTerm <= 2
+        && Number.isFinite(evidenceValue) && Math.abs(evidenceValue - parsedNTerm) < 0.001
+        ? parsedNTerm : null;
       const usedStandardFallback = officialNTerm === null && body.use_standard_n_term === true;
       const nTerm = officialNTerm ?? (usedStandardFallback ? 1 : null);
       const grade = complete && maximum > 0 && nTerm !== null ? calculateCeGrade(earned, maximum, nTerm) : null;
