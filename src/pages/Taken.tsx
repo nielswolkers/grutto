@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import TaskCreateDialog from "@/components/tasks/TaskCreateDialog";
 import TaskViewDialog from "@/components/tasks/TaskViewDialog";
 import { cn } from "@/lib/utils";
+import { PageTitle } from "@/components/PageTitle";
 
 type RepeatType = "daily" | "weekly" | "monthly" | "yearly" | null;
 
@@ -360,9 +361,10 @@ const Taken = () => {
     <div className="w-full max-w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
       {/* Header with navigation */}
       <div className="flex items-center justify-between mb-8 flex-shrink-0">
-        <h1 className="text-4xl font-bold text-foreground capitalize truncate">
-          {formatDateHeader()}
-        </h1>
+        <div className="min-w-0">
+          <PageTitle>Taken</PageTitle>
+          <p className="mt-1 truncate text-sm font-medium capitalize text-muted-foreground">{formatDateHeader()}</p>
+        </div>
         <div className="mr-24 flex items-center gap-2 flex-shrink-0">
           <Button
             variant="outline"
