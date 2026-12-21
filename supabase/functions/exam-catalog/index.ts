@@ -129,10 +129,12 @@ function parseTopicAnchors(html: string, baseUrl: string, sourceName: string, su
   const items: any[] = [];
   let headingIndex = 0;
   let currentHeading = "";
+  let currentSubtopic = "";
   for (const anchor of anchors) {
     const position = anchor.index ?? 0;
     while (headingIndex < headings.length && headings[headingIndex].index < position) {
       currentHeading = headings[headingIndex].label;
+      currentSubtopic = "";
       headingIndex += 1;
     }
     const rawHref = anchor[1];
@@ -142,16 +144,28 @@ function parseTopicAnchors(html: string, baseUrl: string, sourceName: string, su
     if (!url) continue;
 
     if (mode === "physics") {
+      const parsed = new URL(url);
+      const path = parsed.pathname.toLowerCase();
+      const isLessonSubtopic = path.endsWith("/videolessen.php") && parsed.searchParams.has("video");
+      const isExplicitTopic = path.endsWith("/examenopgaven.php")
+        && (parsed.searchParams.has("onderwerp") || parsed.searchParams.has("vaardigheid"))
+        && !parsed.searchParams.has("examenopgave");
+      if (isLessonSubtopic || isExplicitTopic) {
+        currentSubtopic = label;
+        continue;
+      }
       if (!/examenopgaven\.php\?examenopgave=/i.test(url)) continue;
       const levelMatch = label.match(/\(([hv])\)/i);
       const itemLevel = levelMatch ? (levelMatch[1].toLowerCase() === "h" ? "HAVO" : "VWO") : level;
       if (itemLevel !== level) continue;
       items.push({
-        id: "natuurkundeuitgelegd-" + url.split("?")[1].replace(/[^a-z0-9]+/gi, "-"),
+        id: "natuurkundeuitgelegd-" + url.split("?")[1].replace(/[^a-z0-9]+/gi, "-") + "-" + (currentSubtopic || currentHeading).replace(/[^a-z0-9]+/gi, "-"),
         subject, level: itemLevel, title: label.replace(/\s*\([hv]\)\s*$/i, "").trim(),
-        topic: currentHeading || "Natuurkunde",
+        topic: currentSubtopic || currentHeading || "Natuurkunde",
+        section: currentHeading || "Natuurkunde",
         source_name: sourceName, source_url: url, source_page_url: baseUrl, kind: "existing_exam_task",
       });
+    }
     } else {
       const path = new URL(url).pathname.toLowerCase();
       const isThematic = /toets|test|thema|examen/.test((label + " " + path).toLowerCase());
@@ -167,10 +181,8 @@ function parseTopicAnchors(html: string, baseUrl: string, sourceName: string, su
 
   const deduped = new Map<string, any>();
   for (const item of items) {
-    const existing = deduped.get(item.source_url);
-    if (existing) {
-      if (existing.topic !== item.topic) existing.topics = [...new Set([...(existing.topics || [existing.topic]), item.topic])];
-    } else deduped.set(item.source_url, item);
+    const key = item.source_url + "|" + (item.section || "") + "|" + (item.topic || "");
+    if (!deduped.has(key)) deduped.set(key, item);
   }
   return [...deduped.values()].slice(0, mode === "physics" ? 1000 : 150);
 }
@@ -251,7 +263,7 @@ Deno.serve(async (req) => {
     const topicRows = [
       ...topicQuestions.flatMap((item) =>
         (item.topics?.length ? item.topics : [item.topic || item.title]).map((topic) => ({
-          level, subject, topic, section: topic, source_name: item.source_name,
+          level, subject, topic, section: item.section || null, source_name: item.source_name,
           source_url: item.source_url, source_page_url: item.source_page_url, kind: item.kind,
         }))
       ),
