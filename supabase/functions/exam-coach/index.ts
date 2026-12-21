@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
         "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
         "Lees de officiële examenduur van het voorblad als die zichtbaar is en geef duur in minuten terug; als niet zichtbaar, gebruik null.",
         "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
-        "Neem het totaal aantal te behalen scorepunten alleen op als dit letterlijk in de bron staat.",
+         "Bereken total_max_points door de officiële maximumscores van alle gevonden vraagonderdelen op te tellen en controleer dit met het officiële correctievoorschrift. Als niet alle onderdelen of maximumscores betrouwbaar zijn vast te stellen, geef null.",
         "Antwoord JSON met extra velden duration_minutes:number|null en total_max_points:number|null.",
       ].join("\n");
     } else if (mode === "explain") {
