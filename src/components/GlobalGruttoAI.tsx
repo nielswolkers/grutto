@@ -302,6 +302,10 @@ export default function GlobalGruttoAI() {
   }, [user, loadStarred]);
 
   useEffect(() => {
+    // While sending, keep the optimistic user message on screen. A just-created
+    // thread can briefly be empty in the database; loading it here would erase
+    // the message before its insert finishes.
+    if (sending) return;
     if (!activeId || !user) {
       setMessages([]);
       return;
@@ -329,7 +333,7 @@ export default function GlobalGruttoAI() {
     };
     void loadMessages();
     return () => { cancelled = true; };
-  }, [activeId, user]);
+  }, [activeId, user, sending]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
