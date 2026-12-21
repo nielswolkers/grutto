@@ -626,10 +626,7 @@ export default function GlobalGruttoAI() {
               <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
                 {messages.length === 0 ? (
                   <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
-                    <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
-                      <span className="absolute -inset-1 rounded-full opacity-35 blur-[10px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
-                      <img src={gruttoIcon} alt="" className="relative h-11 w-11 object-contain" />
-                    </div>
+                    <div className="mb-5 h-16 w-16 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                     <h3 className="text-xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Onderzoek, bronnen, schoolwerk, planning, cijfers, bestanden, studiesets en alles wat je in Grutto doet.
@@ -756,7 +753,7 @@ function AssistantMessage({
   return (
     <div className="space-y-4">
       {(payload.intro || message.content) && (
-        <p className="whitespace-pre-wrap text-sm leading-6">{stripUiMarkup(payload.intro || message.content)}</p>
+        <p className="whitespace-pre-wrap text-base leading-relaxed text-[#1f1f1f]">{stripUiMarkup(payload.intro || message.content)}</p>
       )}
       <div className="space-y-3">
         {results.map((result, index) => (
@@ -784,7 +781,7 @@ function AssistantMessage({
           ))}
         </div>
       ) : null}
-      {payload.comparison && <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{stripUiMarkup(payload.comparison)}</p>}
+      {payload.comparison && <p className="whitespace-pre-wrap text-base leading-relaxed text-[#555555]">{stripUiMarkup(payload.comparison)}</p>}
       {payload.followUps?.length ? (
         <div className="pt-1">
           <p className="mb-2 text-sm font-medium">Verder onderzoeken</p>
