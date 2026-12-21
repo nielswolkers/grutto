@@ -316,7 +316,7 @@ export default function Examentraining() {
       setProgressRows(progressResult.data || []);
       setDomainRows(domainResult.data || []);
       setSessions((sessionResult.data || []) as SessionRow[]);
-      setActivitySessions(activityResult.data || []);
+      setActivitySessions((activityResult.data || []).filter((row: any) => !initialLevel || row.level === initialLevel));
       setExamGoals(goalsResult.error ? [] : (goalsResult.data || []));
       setProfileReady(true);
     };
@@ -1077,14 +1077,16 @@ export default function Examentraining() {
                 {selectedTopic ? " Geselecteerd: " + selectedTopic + "." : ""}
               </p>
             </div>
-            <Button
-              className="shrink-0 rounded-full"
-              disabled={!canStartPractice}
-              onClick={() => activeSessionCandidate ? void resumeSession(activeSessionCandidate) : void startSession()}
-            >
-              {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
-              {activeSessionCandidate ? "Sessie hervatten" : selectedTopic ? "Oefen geselecteerd thema" : "Oefeningen starten"}
-            </Button>
+            {trainingMode === "practice" && (
+              <Button
+                className="shrink-0 rounded-full"
+                disabled={!canStartPractice}
+                onClick={() => activeSessionCandidate ? void resumeSession(activeSessionCandidate) : void startSession()}
+              >
+                {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+                {activeSessionCandidate ? "Sessie hervatten" : selectedTopic ? "Oefen geselecteerd thema" : "Oefeningen starten"}
+              </Button>
+            )}
           </div>
 
           {selectedSubjectId === null && (
