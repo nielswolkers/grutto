@@ -507,6 +507,7 @@ export default function Examentraining() {
         ? "Het volledige examen is gestart. De timer loopt; feedback volgt pas na inleveren."
         : items.length + " bestaande oefenopgaven klaargezet.");
     } catch (error: any) {
+      if (targetPaper && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
       toast.error(error?.message || "De oefensessie kon niet worden gestart.");
     } finally {
       setStarting(false);
@@ -630,7 +631,9 @@ export default function Examentraining() {
         setActiveSession(next);
         setSessions((rows) => rows.map((row) => row.id === next.id ? next : row));
         void db.from("exam_sessions").update({ answers: next.answers }).eq("id", next.id);
-        void db.from("exam_progress").select("*").eq("user_id", user?.id).then(({ data }) => setProgressRows(data || []));
+        if (next.mode !== "full") {
+          void db.from("exam_progress").select("*").eq("user_id", user?.id).then(({ data }) => setProgressRows(data || []));
+        }
       }}
     />;
   }
@@ -727,7 +730,7 @@ export default function Examentraining() {
           </div>
           {!catalogLoading && !catalog && level && subject && (
             <div className="mt-3 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={() => void loadCatalog()}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Examenbank opnieuw laden</Button>
+              <Button variant="ghost" size="sm" onClick={() => void loadCatalog()}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Materiaal opnieuw laden</Button>
             </div>
           )}
         </CardContent>
@@ -1067,6 +1070,7 @@ function ExamSessionRunner({
           question_url: firstItem.questionUrl,
           marking_url: firstItem.markingUrl,
           norming_url: finalAnswers.__meta?.normingUrl || null,
+          use_standard_n_term: true,
           items: payloadItems,
         },
       });
