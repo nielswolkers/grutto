@@ -35,7 +35,6 @@ type Attachment = {
   text?: string;
 };
 
-type Thread = { id: string; title: string; updated_at: string };
 type ResultItem = {
   title: string;
   authors: string[];
@@ -246,8 +245,6 @@ export default function GlobalGruttoAI() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [threads, setThreads] = useState<Thread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -284,21 +281,6 @@ export default function GlobalGruttoAI() {
     return () => window.removeEventListener("grutto-ai-context", handleContext);
   }, [location.pathname]);
 
-  const loadThreads = useCallback(async () => {
-    if (!user) return;
-    const { data, error } = await supabase
-      .from("scholar_threads")
-      .select("id, title, updated_at")
-      .eq("user_id", user.id)
-      .order("updated_at", { ascending: false })
-      .limit(40);
-    if (error) {
-      console.warn("Grutto AI-gesprekken konden niet worden geladen:", error.message);
-      return;
-    }
-    setThreads((data || []) as Thread[]);
-  }, [user]);
-
   const loadStarred = useCallback(async () => {
     if (!user) return;
     const { data, error } = await supabase
@@ -315,9 +297,8 @@ export default function GlobalGruttoAI() {
 
   useEffect(() => {
     if (!user) return;
-    void loadThreads();
     void loadStarred();
-  }, [user, loadThreads, loadStarred]);
+  }, [user, loadStarred]);
 
   useEffect(() => {
     if (!activeId || !user) {
@@ -376,7 +357,6 @@ export default function GlobalGruttoAI() {
     setMessages([]);
     setDraft("");
     setAttachments([]);
-    setHistoryOpen(false);
   };
 
   const createThread = async () => {
@@ -390,20 +370,8 @@ export default function GlobalGruttoAI() {
       toast.error("Kon geen nieuw Grutto AI-gesprek aanmaken.");
       return null;
     }
-    setThreads((current) => [data as Thread, ...current]);
     setActiveId(data.id);
     return data.id as string;
-  };
-
-  const deleteThread = async (threadId: string) => {
-    if (!user) return;
-    const { error } = await supabase.from("scholar_threads").delete().eq("id", threadId).eq("user_id", user.id);
-    if (error) {
-      toast.error("Gesprek verwijderen is mislukt.");
-      return;
-    }
-    setThreads((current) => current.filter((thread) => thread.id !== threadId));
-    if (activeId === threadId) newConversation();
   };
 
   const send = async (text: string, baseMessages?: Message[]) => {
@@ -460,7 +428,6 @@ export default function GlobalGruttoAI() {
       if (previous.length === 0) {
         const title = (prompt || names[0] || "Nieuw gesprek").slice(0, 60);
         const { error } = await supabase.from("scholar_threads").update({ title }).eq("id", threadId).eq("user_id", user.id);
-        if (!error) setThreads((current) => current.map((thread) => thread.id === threadId ? { ...thread, title } : thread));
       }
 
       const { data, error } = await supabase.functions.invoke("scholar-chat", {
@@ -508,7 +475,6 @@ export default function GlobalGruttoAI() {
         navigate("/examentraining", { state: { gruttoAiAction: payload.app_action } });
       }
       await supabase.from("scholar_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId).eq("user_id", user.id);
-      void loadThreads();
       void loadStarred();
     } catch (error: any) {
       const message = error?.message || "Er ging iets mis. Probeer het opnieuw.";
@@ -608,23 +574,20 @@ export default function GlobalGruttoAI() {
               exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 340, damping: 34 }}
             >
-              <header className="flex h-[72px] shrink-0 items-center justify-between border-b px-5">
+              <header className="flex h-[64px] shrink-0 items-center justify-between px-5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
-                    <span className="absolute -inset-0.5 rounded-full opacity-35 blur-[4px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
+                  <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-border">
+                    <span className="absolute -inset-1 rounded-full opacity-35 blur-[5px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
                     <img src={gruttoIcon} alt="" className="relative h-7 w-7 object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-semibold">Grutto AI</h2>
-                    <p className="truncate text-xs text-muted-foreground">{pageContext.page} · OpenAlex · jouw Grutto-assistent</p>
+                    <h2 className="text-base font-semibold">Grutto AI</h2>
+                    <p className="truncate text-[11px] text-muted-foreground">{pageContext.page} · jouw Grutto-assistent</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button variant="ghost" size="icon" className="rounded-full" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
                     <Plus className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setHistoryOpen(true)} aria-label="Gesprekken en bronnen" title="Gesprekken en bronnen">
-                    <PanelLeft className="h-4 w-4" />
                   </Button>
                   <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)} aria-label="Sluiten">
                     <X className="h-5 w-5" />
@@ -632,24 +595,24 @@ export default function GlobalGruttoAI() {
                 </div>
               </header>
 
-              <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
                 {messages.length === 0 ? (
-                  <div className="mx-auto mt-5 max-w-sm text-center">
-                    <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-                      <span className="absolute -inset-1 rounded-2xl opacity-35 blur-[9px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
-                      <img src={gruttoIcon} alt="" className="relative h-10 w-10 object-contain" />
+                  <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
+                    <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
+                      <span className="absolute -inset-1 rounded-full opacity-35 blur-[10px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
+                      <img src={gruttoIcon} alt="" className="relative h-11 w-11 object-contain" />
                     </div>
-                    <h3 className="text-lg font-semibold">Waar kan ik je mee helpen?</h3>
+                    <h3 className="text-xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Onderzoek, bronnen, schoolwerk, planning, cijfers, bestanden, studiesets en alles wat je in Grutto doet.
                     </p>
-                    <div className="mt-5 grid gap-2 text-left">
+                    <div className="mt-6 grid gap-2 text-left">
                       {suggestions.map((suggestion) => (
                         <button
                           key={suggestion}
                           type="button"
                           onClick={() => void send(suggestion)}
-                          className="rounded-2xl border px-4 py-3 text-sm transition hover:bg-muted/60"
+                          className="rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm transition hover:bg-muted/60"
                         >
                           {suggestion}
                         </button>
@@ -659,7 +622,7 @@ export default function GlobalGruttoAI() {
                 ) : (
                   messages.map((message) => message.role === "user" ? (
                     <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-muted px-4 py-3 text-sm leading-6">
+                      <div className="max-w-[86%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-muted px-4 py-3 text-sm leading-6">
                         {message.content}
                       </div>
                     </div>
@@ -680,7 +643,7 @@ export default function GlobalGruttoAI() {
                 )}
               </div>
 
-              <footer className="shrink-0 border-t p-4">
+              <footer className="shrink-0 px-4 pb-5 pt-3">
                 {attachments.length > 0 && (
                   <div className="mb-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-2xl border bg-background/80 p-2">
                     {attachments.map((attachment) => (
@@ -694,7 +657,7 @@ export default function GlobalGruttoAI() {
                     ))}
                   </div>
                 )}
-                <div className="rounded-3xl border bg-background p-2 shadow-sm focus-within:ring-2 focus-within:ring-primary/15">
+                <div className="rounded-full border border-border bg-background px-2 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary/15">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -704,7 +667,7 @@ export default function GlobalGruttoAI() {
                     onChange={onFileChange}
                   />
                   <div className="flex items-end gap-2">
-                    <Button type="button" size="icon" variant="ghost" className="mb-1 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
+                    <Button type="button" size="icon" variant="ghost" className="mb-0 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
                       <Paperclip className="h-4 w-4" />
                     </Button>
                     <Textarea
@@ -717,79 +680,22 @@ export default function GlobalGruttoAI() {
                           void send(draft);
                         }
                       }}
-                      placeholder="Vraag Grutto AI iets over je werkruimte…"
-                      rows={2}
-                      className="max-h-36 min-h-[54px] resize-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:ring-0"
+                      placeholder="Vraag Grutto AI iets…"
+                      rows={1}
+                      className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:ring-0"
                       disabled={sending}
                     />
-                    <Button size="icon" className="mb-1 h-9 w-9 shrink-0 rounded-full" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
+                    <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
                       {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                     </Button>
                   </div>
-                  <div className="flex items-center justify-between px-3 pb-1 pt-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Search className="h-3 w-3" /> OpenAlex · nieuws · jouw Grutto-gegevens
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">Enter om te versturen</span>
+                  <div className="px-3 pb-0 pt-1">
+                    <span className="text-[10px] text-muted-foreground">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
                   </div>
                 </div>
-                <p className="mt-2 text-center text-[10px] text-muted-foreground">Je eigen gegevens blijven afgeschermd van andere Grutto-accounts.</p>
+                <p className="mt-2 text-center text-[10px] text-muted-foreground">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
               </footer>
 
-              <AnimatePresence>
-                {historyOpen && (
-                  <motion.div
-                    className="absolute inset-0 z-[3] flex flex-col bg-background"
-                    initial={{ x: "100%" }}
-                    animate={{ x: 0 }}
-                    exit={{ x: "100%" }}
-                    transition={{ type: "tween", duration: 0.22 }}
-                  >
-                    <div className="flex h-[72px] items-center justify-between border-b px-5">
-                      <h3 className="font-semibold">Gesprekken en opgeslagen bronnen</h3>
-                      <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setHistoryOpen(false)} aria-label="Terug">
-                        <X className="h-5 w-5" />
-                      </Button>
-                    </div>
-                    <div className="p-3">
-                      <Button onClick={newConversation} className="w-full gap-2 rounded-full" size="sm">
-                        <Plus className="h-4 w-4" /> Nieuw gesprek
-                      </Button>
-                    </div>
-                    <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-                      <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Gesprekken</p>
-                      {threads.map((thread) => (
-                        <div key={thread.id} className={"group flex items-center gap-2 rounded-xl px-3 py-2 " + (activeId === thread.id ? "bg-muted" : "hover:bg-muted/60")}>
-                          <button
-                            type="button"
-                            onClick={() => { setActiveId(thread.id); setHistoryOpen(false); }}
-                            className="min-w-0 flex-1 truncate text-left text-sm"
-                          >
-                            {thread.title}
-                          </button>
-                          <button type="button" onClick={() => void deleteThread(thread.id)} className="shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-destructive" aria-label="Gesprek verwijderen">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ))}
-                      {threads.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">Nog geen gesprekken.</p>}
-                      <div className="mt-5 border-t pt-4">
-                        <p className="mb-2 flex items-center gap-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          <Star className="h-3.5 w-3.5 text-amber-500" /> Starred Sources
-                        </p>
-                        {starred.map((source) => (
-                          <a key={source.id} href={source.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl px-2 py-2 hover:bg-muted/60">
-                            {source.favicon ? <img src={source.favicon} alt="" className="h-5 w-5 shrink-0 rounded-full border bg-white object-contain" /> : <div className="h-5 w-5 shrink-0 rounded-full bg-muted" />}
-                            <span className="min-w-0 flex-1 truncate text-sm">{source.title}</span>
-                            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          </a>
-                        ))}
-                        {starred.length === 0 && <p className="px-2 py-2 text-sm text-muted-foreground">Bewaar bronnen met de ster bij een resultaat.</p>}
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </motion.aside>
           </>
         )}
