@@ -854,6 +854,7 @@ export default function Examentraining() {
             <h2 className="mb-1 font-semibold">Examenstof 2027</h2>
             <p className="mb-4 text-sm text-muted-foreground">De domeinen zijn gebaseerd op de officiële syllabus. SE-only onderdelen zijn niet opgenomen als CE-oefenstof.</p>
             {domains.length ? (
+              <>
               <div className="grid gap-2 sm:grid-cols-2">
                 {domains.map((domain) => {
                   const row = activeProgress.find((item) => item.domain_code === domain.code);
@@ -894,6 +895,7 @@ export default function Examentraining() {
                   })}
                 </div>
               </div>}
+              </>
             ) : activeProgress.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {activeProgress.map((row) => <button key={row.domain_code} type="button" onClick={() => { setSelectedTopic(row.domain_title || row.domain_code); setSelectedTopicSection(""); setActiveTab("today"); }} className="rounded-xl border p-3 text-left hover:bg-muted/50">
