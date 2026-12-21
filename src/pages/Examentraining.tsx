@@ -874,7 +874,7 @@ export default function Examentraining() {
                       <span className="text-xs text-muted-foreground">{topics.length} subthema's · {expandedTopicGroup === group ? "−" : "+"}</span>
                     </button>
                     {expandedTopicGroup === group && <div className="flex flex-wrap gap-2 border-t p-3">
-                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic ? "default" : "outline"} className="rounded-full" onClick={() => { setSelectedTopic(topic.topic); setSelectedTopicSection(topic.section); }}>{topic.topic}</Button>)}
+                      {topics.map((topic) => <Button key={topic.section + topic.topic} type="button" size="sm" variant={selectedTopic === topic.topic && selectedTopicSection === topic.section ? "default" : "outline"} className="rounded-full" onClick={() => { setSelectedTopic(topic.topic); setSelectedTopicSection(topic.section); }}>{topic.topic}</Button>)}
                     </div>}
                   </div>
                 ))}
