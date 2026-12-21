@@ -45,7 +45,7 @@ async function loadPdfDocument(url: string) {
 
 function parseOfficialDuration(text: string): number | null {
   const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
-  const number = "(\d{1,2}(?:\.\d+)?)";
+  const number = "(\\d{1,2}(?:\\.\\d+)?)";
   const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
   const toMinutes = (raw: string, unit: string) => {
     const words: Record<string, number> = {
