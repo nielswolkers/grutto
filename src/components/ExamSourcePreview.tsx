@@ -60,9 +60,8 @@ function parseOfficialDuration(text: string): number | null {
     if (duration >= 45 && duration <= 300) return duration;
   }
   const number = "(\\d{1,3}(?:\\.\\d+)?)";
-  const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
   const durationToken = "(\\d{1,3}(?:\\.\\d+)?|een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
-  const composite = clean.match(/(?:examenduur|(?:dit|het) examen\\s+(?:duurt|neemt)|(?:je hebt|u hebt))\\s*(\\d{1,2})\\s*uur\\s*(?:en\\s*)?(\\d{1,2})\\s*minuten/);
+  const composite = clean.match(/(?:examenduur|(?:dit|het) examen\s+(?:duurt|neemt)|(?:je hebt|u hebt))\s*(\d{1,2})\s*uur\s*(?:en\s*)?(\d{1,2})\s*minuten/);
   if (composite) {
     const duration = Number(composite[1]) * 60 + Number(composite[2]);
     if (duration >= 45 && duration <= 300) return duration;
