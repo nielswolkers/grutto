@@ -917,13 +917,13 @@ function ExamSessionRunner({
 
   useEffect(() => {
     answersRef.current = session.answers || {};
-  }, [session.id]);
+  }, [session.id, session.answers]);
 
   useEffect(() => {
     setAnswer(saved?.answer || "");
     setStudentQuestion(saved?.question || "");
     setReview(saved?.review || null);
-  }, [item?.id]);
+  }, [item?.id, saved?.answer, saved?.question, saved?.review]);
 
   const persistCurrent = async (
     nextAnswer: string,
@@ -954,12 +954,14 @@ function ExamSessionRunner({
     if (notify) onUpdated({ ...session, answers });
     return true;
   };
+  const persistCurrentRef = useRef(persistCurrent);
+  useEffect(() => { persistCurrentRef.current = persistCurrent; });
 
   // In an exam, saving is automatic and never triggers feedback.
   useEffect(() => {
     if (!isFullExam || !item || examResult || session.status === "completed") return;
     const timeout = window.setTimeout(() => {
-      void persistCurrent(answer, "", null, index, true);
+      void persistCurrentRef.current(answer, "", null, index, true);
     }, 650);
     return () => window.clearTimeout(timeout);
   }, [answer, index, isFullExam, examResult, item?.id]);
@@ -1110,6 +1112,8 @@ function ExamSessionRunner({
       setSubmitting(false);
     }
   };
+  const finishFullExamRef = useRef(finishFullExam);
+  useEffect(() => { finishFullExamRef.current = finishFullExam; });
 
   useEffect(() => {
     if (!isFullExam || examResult || session.status === "completed") return;
@@ -1120,7 +1124,7 @@ function ExamSessionRunner({
       setRemainingSeconds(seconds);
       if (seconds === 0 && !expiryTriggeredRef.current && !autoSubmitRef.current) {
         expiryTriggeredRef.current = true;
-        void finishFullExam(true);
+        void finishFullExamRef.current(true);
       }
     };
     tick();
