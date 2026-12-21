@@ -488,7 +488,7 @@ export default function Examentraining() {
       }
 
       if (targetPaper) {
-        const unknownScores = items.filter((item) => item.maxPoints === null || item.maxPoints === undefined);
+        const unknownScores = items.filter((item) => item.maxPoints === null || item.maxPoints === undefined || !Number.isFinite(Number(item.maxPoints)) || Number(item.maxPoints) <= 0);
         if (unknownScores.length) {
           throw new Error("Het officiële correctievoorschrift kon niet voor alle vraagonderdelen worden gekoppeld. Dit examen is nog niet geschikt voor een volledige cijferberekening.");
         }
