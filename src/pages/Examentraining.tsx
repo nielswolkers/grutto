@@ -916,28 +916,6 @@ export default function Examentraining() {
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
-        </div>
-        <button
-          type="button"
-          aria-label="Open Grutto AI"
-          title="Grutto AI"
-          onClick={() => setAiOpen(true)}
-          className="group relative mr-1 flex h-[55px] w-[55px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <span
-            aria-hidden="true"
-            className="absolute -inset-0.5 rounded-full opacity-45 blur-[4px] animate-[spin_5s_linear_infinite]"
-            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.72), rgba(239,68,68,0.72), rgba(249,115,22,0.72), rgba(59,130,246,0.72), rgba(34,197,94,0.72))" }}
-          />
-          <span className="relative flex h-[55px] w-[55px] items-center justify-center rounded-full bg-white">
-            <img src={gruttoIcon} alt="" className="h-8 w-8 object-contain" />
-          </span>
-        </button>
-      </div>
-
       {/* Independent exam-mode selector, styled to match Discover without sharing its component. */}
       <div className="mb-8 flex items-center justify-center">
         <div className="relative inline-flex min-w-[400px] max-w-[400px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
@@ -965,6 +943,28 @@ export default function Examentraining() {
             Oefenexamen
           </button>
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
+        </div>
+        <button
+          type="button"
+          aria-label="Open Grutto AI"
+          title="Grutto AI"
+          onClick={() => setAiOpen(true)}
+          className="group relative mr-1 flex h-[55px] w-[55px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -inset-0.5 rounded-full opacity-45 blur-[4px] animate-[spin_5s_linear_infinite]"
+            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.72), rgba(239,68,68,0.72), rgba(249,115,22,0.72), rgba(59,130,246,0.72), rgba(34,197,94,0.72))" }}
+          />
+          <span className="relative flex h-[55px] w-[55px] items-center justify-center rounded-full bg-white">
+            <img src={gruttoIcon} alt="" className="h-8 w-8 object-contain" />
+          </span>
+        </button>
       </div>
 
       <div className="mb-5 flex min-w-0 items-center">
