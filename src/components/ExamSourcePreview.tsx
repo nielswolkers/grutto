@@ -40,6 +40,8 @@ async function loadPdfDocument(url: string) {
       return getDocument({
         data: base64ToBytes(source.data_url),
         disableWorkerRendering: true,
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
       }).promise;
     })();
     pdfCache.set(url, pending);
@@ -54,10 +56,11 @@ export function ExamSourcePreview({ url, page, crop, number }: {
   number: string;
   crop?: { x: number; y: number; width: number; height: number } | null;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [textSource, setTextSource] = useState("");
+  const [imageSource, setImageSource] = useState("");
   const [pageCount, setPageCount] = useState(0);
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
     setLoading(true);
     setError("");
     setTextSource("");
+    setImageSource("");
     setPageCount(0);
 
     const render = async () => {
@@ -81,10 +85,9 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         setPageCount(total);
         const pageNumber = Math.max(1, Math.min(total, Number(page || 1)));
         const pdfPage = await pdf.getPage(pageNumber);
-        if (cancelled || !canvasRef.current) return;
-        const canvas = canvasRef.current;
+        if (cancelled) return;
         const base = pdfPage.getViewport({ scale: 1 });
-        const availableWidth = Math.max(320, canvas.parentElement?.clientWidth || 900);
+        const availableWidth = Math.max(320, previewRef.current?.clientWidth || 900);
         const cssScale = Math.min(1.55, (availableWidth - 28) / base.width);
         const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
         const viewport = pdfPage.getViewport({ scale: cssScale * pixelRatio });
@@ -158,16 +161,25 @@ export function ExamSourcePreview({ url, page, crop, number }: {
           throw new Error("De herkende opgave-afbeelding is leeg. Probeer de bron opnieuw te laden.");
         }
 
-        canvas.width = cropWidth;
-        canvas.height = cropHeight;
-        canvas.style.width = (cropWidth / pixelRatio) + "px";
-        canvas.style.height = (cropHeight / pixelRatio) + "px";
-        const outputContext = canvas.getContext("2d", { alpha: false });
-        if (!outputContext) throw new Error("De examenpagina kan niet worden weergegeven.");
+        // Rasterize the selected page region into a standalone PNG. The UI
+        // displays an <img>, not a live canvas, so React/layout cannot reset it.
+        const outputCanvas = window.document.createElement("canvas");
+        outputCanvas.width = cropWidth;
+        outputCanvas.height = cropHeight;
+        const outputContext = outputCanvas.getContext("2d", { alpha: false });
+        if (!outputContext) throw new Error("De examenafbeelding kan niet worden opgebouwd.");
         outputContext.fillStyle = "#ffffff";
         outputContext.fillRect(0, 0, cropWidth, cropHeight);
         outputContext.drawImage(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-        if (!cancelled) setLoading(false);
+
+        const png = outputCanvas.toDataURL("image/png");
+        if (!png.startsWith("data:image/png;base64,") || png.length < 500) {
+          throw new Error("De examenpagina kon niet als afbeelding worden opgeslagen.");
+        }
+        if (!cancelled) {
+          setImageSource(png);
+          setLoading(false);
+        }
       } catch (reason: any) {
         if (!cancelled) {
           setError(reason?.message || "De originele examenvraag kon niet worden weergegeven.");
@@ -188,8 +200,8 @@ export function ExamSourcePreview({ url, page, crop, number }: {
       {loading && <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Opgave als afbeelding laden…</div>}
       {error && <div className="p-4"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert><Button className="mt-3" size="sm" variant="outline" onClick={() => { pdfCache.delete(url); setLoading(true); setError(""); setPageCount(0); }}><RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden</Button></div>}
       {textSource && !loading && <div className="max-h-[720px] overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground"><p className="mb-3 text-xs font-sans text-muted-foreground">Bronpagina weergegeven als leesbare opgave.</p><div className="whitespace-pre-wrap">{textSource}</div></div>}
-      <div className={loading || error || textSource ? "hidden" : "flex flex-1 justify-center overflow-auto bg-muted/30 p-3"}>
-        <canvas ref={canvasRef} className="h-auto max-w-full rounded-sm bg-white shadow-sm" aria-label="Afbeelding van de originele examenpagina" />
+      <div ref={previewRef} className={loading || error || textSource || !imageSource ? "hidden" : "flex flex-1 justify-center overflow-auto bg-muted/30 p-3"}>
+        {imageSource && <img src={imageSource} alt={"Afbeelding van de originele examenpagina, vraag " + number} className="h-auto max-w-full rounded-sm bg-white shadow-sm" />}
       </div>
     </div>
   );
