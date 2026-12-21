@@ -83,7 +83,7 @@ type ExamReview = {
   source_note: string;
   score_basis?: "official" | "worked_solution" | "none";
 };
-type SessionAnswer = { answer?: string; question?: string; review?: ExamReview; currentIndex?: number };
+type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; currentIndex?: number };
 type SessionAnswers = Record<string, SessionAnswer> & {
   __meta?: {
     currentIndex?: number;
@@ -126,6 +126,39 @@ function matchesTopic(item: SourceQuestion, topicTitle: string, keywords: string
   const haystack = normalized([item.topic, item.title, ...(item.topics || [])].join(" "));
   const terms = [topicTitle, ...keywords].map(normalized).filter((term) => term.length >= 3);
   return terms.some((term) => haystack.includes(term) || term.split(" ").some((word) => word.length > 4 && haystack.includes(word)));
+}
+function findOfficialDomain(value: string, domains: any[]) {
+  const label = normalized(value || "");
+  if (!label) return null;
+  const available = domains || [];
+  const exact = available.find((domain) =>
+    normalized(String(domain.code || "")) === label || normalized(String(domain.title || "")) === label
+  );
+  if (exact) return exact;
+
+  const titleMatches = available.filter((domain) => {
+    const title = normalized(String(domain.title || ""));
+    return title.length >= 5 && label.length >= 5 && (label.includes(title) || title.includes(label));
+  });
+  if (titleMatches.length === 1) return titleMatches[0];
+
+  // General science skills have their own official syllabus domain (A) in
+  // physics. Do not store these as free-text pseudo-domains such as "vaardigheden".
+  const skillsDomain = available.find((domain) =>
+    String(domain.code || "").toUpperCase() === "A" && normalized(String(domain.title || "")) === "vaardigheden"
+  );
+  if (skillsDomain && ["vaardigheden", "analyseren", "onderzoeken", "redeneren", "modelleren", "grafieken"].some((term) => label.includes(term))) {
+    return skillsDomain;
+  }
+
+  const scored = available.map((domain) => {
+    const hits = (Array.isArray(domain.keywords) ? domain.keywords : [])
+      .map((keyword: string) => normalized(String(keyword)))
+      .filter((keyword: string) => keyword.length >= 5 && (label.includes(keyword) || keyword.includes(label)));
+    return { domain, score: hits.length };
+  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+  if (scored.length && scored[0].score >= 2 && scored[0].score > (scored[1]?.score || 0)) return scored[0].domain;
+  return null;
 }
 function sourceTitle(paper: ExamPaper) {
   return [paper.subject, paper.exam_year || "", paper.period].filter(Boolean).join(" · ");
@@ -373,13 +406,8 @@ export default function Examentraining() {
     setStarting(true);
     try {
       if (fullscreenRequest) await fullscreenRequest;
-      const selectedDomain = selectedTopic && !selectedTopicSection
-        ? domains.find((candidate: any) => {
-            const topicText = normalized(selectedTopic);
-            const titleText = normalized(candidate.title);
-            return titleText.includes(topicText) || topicText.includes(titleText) ||
-              candidate.keywords?.some((keyword: string) => topicText.includes(normalized(keyword)) || normalized(keyword).includes(topicText));
-          })
+      const selectedDomain = selectedTopic
+        ? findOfficialDomain([selectedTopicSection, selectedTopic].filter(Boolean).join(" "), domains)
         : null;
       const domain = targetPaper ? null : selectedDomain || (selectedTopic ? null : chosenDomain || weakestDomain);
       const topic = targetPaper ? "" : selectedTopic || domain?.title || weakestObservedTopic?.domain_title || "";
@@ -435,14 +463,15 @@ export default function Examentraining() {
           if (error || data?.error) continue;
           for (const question of (data?.questions || [])) {
             const questionDomain = question.domain || sourceItem.topic || topic || "Natuurkunde";
+            const officialDomain = findOfficialDomain(questionDomain, domains);
             items.push({
               id: sourceItem.id + "-" + question.number,
               title: question.title,
               number: question.number,
-              domain: selectedTopicSection && selectedTopic
+              domain: officialDomain?.title || (selectedTopicSection && selectedTopic
                 ? selectedTopicSection + " · " + selectedTopic
-                : questionDomain,
-              domainCode: domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode,
+                : questionDomain),
+              domainCode: officialDomain?.code || (domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode),
               maxPoints: question.max_points,
               page: question.page,
               crop: question.crop || null,
@@ -468,14 +497,17 @@ export default function Examentraining() {
             });
             if (error || data?.error) continue;
             for (const question of (data?.questions || [])) {
+              const questionDomain = question.domain || selectedTopic;
+              const officialDomain = findOfficialDomain(questionDomain, domains)
+                || findOfficialDomain(selectedTopic, domains);
               items.push({
                 id: resource.id + "-" + question.number,
                 title: question.title,
                 number: question.number,
-                domain: selectedTopicSection
+                domain: officialDomain?.title || (selectedTopicSection
                   ? selectedTopicSection + " · " + selectedTopic
-                  : question.domain || selectedTopic,
-                domainCode,
+                  : questionDomain),
+                domainCode: officialDomain?.code || domainCode,
                 maxPoints: question.max_points,
                 page: question.page,
                 crop: question.crop || null,
@@ -515,12 +547,14 @@ export default function Examentraining() {
           if (targetPaper && !coverDurationVerified && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
           if (targetPaper && data?.total_max_points) officialTotalMaxPoints = data.total_max_points;
           for (const question of (data?.questions || [])) {
+            const questionDomain = question.domain || topic || subject;
+            const officialDomain = findOfficialDomain(questionDomain, domains);
             items.push({
               id: paper.id + "-" + question.number,
               title: question.title,
               number: question.number,
-              domain: question.domain || topic,
-              domainCode: domainCode === "MIX" ? normalized(question.domain || topic || subject).replace(/\s+/g, "-") : domainCode,
+              domain: officialDomain?.title || questionDomain,
+              domainCode: officialDomain?.code || (domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode),
               maxPoints: question.max_points,
               page: question.page,
               crop: question.crop || null,
@@ -980,8 +1014,10 @@ function ExamSessionRunner({
   const [index, setIndex] = useState(() => Math.max(0, Math.min(Math.max(0, items.length - 1), Number.isFinite(initialIndex) ? initialIndex : 0)));
   const [answer, setAnswer] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.answer || "");
   const [studentQuestion, setStudentQuestion] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.question || "");
+  const [questionResponse, setQuestionResponse] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.questionResponse || "");
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
   const [checking, setChecking] = useState(false);
+  const [askingQuestion, setAskingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [examResult, setExamResult] = useState<any>(session.answers?.__meta?.examResult || null);
   const [remainingSeconds, setRemainingSeconds] = useState(() => {
@@ -1005,8 +1041,9 @@ function ExamSessionRunner({
   useEffect(() => {
     setAnswer(saved?.answer || "");
     setStudentQuestion(saved?.question || "");
+    setQuestionResponse(saved?.questionResponse || "");
     setReview(saved?.review || null);
-  }, [item?.id, saved?.answer, saved?.question, saved?.review]);
+  }, [item?.id, saved?.answer, saved?.question, saved?.questionResponse, saved?.review]);
 
   const persistCurrent = async (
     nextAnswer: string,
@@ -1014,6 +1051,7 @@ function ExamSessionRunner({
     nextReview: ExamReview | null,
     nextIndex = index,
     notify = true,
+    nextQuestionResponse = questionResponse,
   ) => {
     if (!item) return false;
     const answers: SessionAnswers = {
@@ -1021,6 +1059,7 @@ function ExamSessionRunner({
       [item.id]: {
         answer: nextAnswer,
         question: nextQuestion || undefined,
+        questionResponse: nextQuestionResponse || undefined,
         review: nextReview || undefined,
       },
       __meta: {
@@ -1051,11 +1090,11 @@ function ExamSessionRunner({
 
   const checkAnswer = async () => {
     if (!item || checking || isFullExam) return;
-    if (!answer.trim() && !studentQuestion.trim()) {
-      toast.error("Schrijf je antwoord of stel een vraag over deze opgave.");
+    if (!answer.trim()) {
+      toast.error("Schrijf eerst je antwoord voordat je het laat nakijken.");
       return;
     }
-    if (saved?.review && (saved.answer || "") === answer && (saved.question || "") === studentQuestion) {
+    if (saved?.review && (saved.answer || "") === answer) {
       toast.info("Deze versie van je antwoord is al nagekeken.");
       return;
     }
@@ -1063,7 +1102,81 @@ function ExamSessionRunner({
     try {
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
-          mode: studentQuestion.trim() && !answer.trim() ? "explain" : "review",
+          mode: "review",
+          question_url: item.questionUrl,
+          marking_url: item.markingUrl,
+          question_number: item.number,
+          question_title: item.title,
+          topic: item.domain,
+          student_answer: answer,
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
+      const nextReview = data as ExamReview;
+      setReview(nextReview);
+      setStudentQuestion("");
+      setQuestionResponse("");
+      const savedOk = await persistCurrent(answer, "", nextReview, index, false, "");
+      if (!savedOk) return;
+
+      if (item.domainCode) {
+        const existing = await db.from("exam_progress").select("*")
+          .eq("user_id", session.user_id).eq("level", session.level)
+          .eq("subject", session.subject).eq("domain_code", item.domainCode).maybeSingle();
+        if (existing.error) throw existing.error;
+        const previous = existing.data || {};
+        const hasNewScore = nextReview.score != null && nextReview.max_points != null;
+        const earned = Number(previous.earned_points || 0)
+          + (hasNewScore ? Number(nextReview.score) : 0);
+        const total = Number(previous.total_points || 0)
+          + (hasNewScore ? Number(nextReview.max_points) : 0);
+        const scoredAttempts = Number(previous.scored_attempts || 0) + (hasNewScore ? 1 : 0);
+        const { error: progressError } = await db.from("exam_progress").upsert({
+          user_id: session.user_id,
+          level: session.level,
+          subject: session.subject,
+          domain_code: item.domainCode,
+          domain_title: item.domain || item.domainCode,
+          attempts: Number(previous.attempts || 0) + 1,
+          scored_attempts: scoredAttempts,
+          earned_points: earned,
+          total_points: total,
+          last_practiced_at: new Date().toISOString(),
+        }, { onConflict: "user_id,level,subject,domain_code" });
+        if (progressError) {
+          console.error("Examenvoortgang bijwerken mislukt:", progressError);
+          toast.error("Je antwoord is opgeslagen, maar je vaardigheidsvoortgang kon niet worden bijgewerkt.");
+        }
+      }
+      onUpdated({
+        ...session,
+        answers: answersRef.current || {
+          ...(session.answers || {}),
+          [item.id]: { answer, review: nextReview },
+        },
+      });
+      toast.success("Je antwoord is nagekeken aan de hand van het beschikbare modelantwoord.");
+    } catch (error: any) {
+      toast.error(error?.message || "Nakijken is niet gelukt.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const askAboutQuestion = async () => {
+    if (!item || isFullExam || askingQuestion || !review || !answer.trim()) {
+      toast.error("Dien eerst je antwoord in en laat het nakijken.");
+      return;
+    }
+    if (!studentQuestion.trim()) {
+      toast.error("Typ eerst je vraag over de opgave.");
+      return;
+    }
+    setAskingQuestion(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("exam-coach", {
+        body: {
+          mode: "explain",
           question_url: item.questionUrl,
           marking_url: item.markingUrl,
           question_number: item.number,
@@ -1073,68 +1186,18 @@ function ExamSessionRunner({
           student_question: studentQuestion,
         },
       });
-      if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
-      const nextReview = data as ExamReview;
-      setReview(nextReview);
-      const savedOk = await persistCurrent(answer, studentQuestion, nextReview, index, false);
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Je vraag kon niet worden beantwoord.");
+      const responseText = String(data?.explanation || data?.verdict || "").trim();
+      if (!responseText) throw new Error("Grutto kon geen uitleg uit de beschikbare bron samenstellen.");
+      const savedOk = await persistCurrent(answer, studentQuestion, review, index, false, responseText);
       if (!savedOk) return;
-
-      if (answer.trim() && item.domainCode) {
-        const existing = await db.from("exam_progress").select("*")
-          .eq("user_id", session.user_id).eq("level", session.level)
-          .eq("subject", session.subject).eq("domain_code", item.domainCode).maybeSingle();
-        if (existing.error) throw existing.error;
-        const previous = existing.data || {};
-        const previousScore = saved?.review?.score;
-        const previousMax = saved?.review?.max_points;
-        const hasPreviousScore = previousScore != null && previousMax != null;
-        const hasNewScore = nextReview.score != null && nextReview.max_points != null;
-        const earned = Math.max(0,
-          Number(previous.earned_points || 0)
-          - (hasPreviousScore ? Number(previousScore) : 0)
-          + (hasNewScore ? Number(nextReview.score) : 0)
-        );
-        const total = Math.max(0,
-          Number(previous.total_points || 0)
-          - (hasPreviousScore ? Number(previousMax) : 0)
-          + (hasNewScore ? Number(nextReview.max_points) : 0)
-        );
-        const scoredAttempts = Math.max(0,
-          Number(previous.scored_attempts || 0)
-          - (hasPreviousScore ? 1 : 0)
-          + (hasNewScore ? 1 : 0)
-        );
-        const { error: progressError } = await db.from("exam_progress").upsert({
-          user_id: session.user_id,
-          level: session.level,
-          subject: session.subject,
-          domain_code: item.domainCode,
-          domain_title: item.domain || item.domainCode,
-          attempts: Number(previous.attempts || 0) + (saved?.review ? 0 : 1),
-          scored_attempts: scoredAttempts,
-          earned_points: earned,
-          total_points: total,
-          last_practiced_at: new Date().toISOString(),
-        }, { onConflict: "user_id,level,subject,domain_code" });
-        if (progressError) {
-          console.error("Examenvoortgang bijwerken mislukt:", progressError);
-          toast.error("Je antwoord is opgeslagen, maar je voortgang kon niet worden bijgewerkt.");
-        }
-      }
-      onUpdated({
-        ...session,
-        answers: {
-          ...(answersRef.current || {}),
-          [item.id]: { answer, question: studentQuestion || undefined, review: nextReview },
-        },
-      });
-      toast.success(studentQuestion.trim() && !answer.trim()
-        ? "Grutto heeft je vraag over de originele opgave beantwoord."
-        : "Je antwoord is nagekeken aan de hand van het beschikbare modelantwoord.");
+      setQuestionResponse(responseText);
+      onUpdated({ ...session, answers: answersRef.current || session.answers });
+      toast.success("Grutto heeft je vraag over de opgave beantwoord.");
     } catch (error: any) {
-      toast.error(error?.message || "Nakijken is niet gelukt.");
+      toast.error(error?.message || "Je vraag kon niet worden beantwoord.");
     } finally {
-      setChecking(false);
+      setAskingQuestion(false);
     }
   };
 
@@ -1369,11 +1432,7 @@ function ExamSessionRunner({
       <div className={isFullExam ? "grid min-h-0 flex-1 gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:p-5" : "grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]"}>
         <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col p-0">
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b p-3 md:p-4">
-              <div className="min-w-0"><Badge variant="secondary">{item.domain || session.subject}</Badge><p className="mt-1 truncate text-xs text-muted-foreground">{item.paperTitle}</p></div>
-            </div>
-            {item.reason && !isFullExam && <p className="shrink-0 border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">{item.reason}</p>}
-            <div className="min-h-0 flex-1 p-2 md:p-3">
+            <div className="min-h-0 flex-1">
               <ExamSourcePreview url={item.questionUrl} page={item.page} crop={item.crop} number={item.number} />
             </div>
           </CardContent>
@@ -1381,45 +1440,140 @@ function ExamSessionRunner({
 
         <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col gap-4 p-4 md:p-5">
-            <div className="shrink-0"><h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2><p className="mt-1 text-sm text-muted-foreground">{isFullExam ? "Vul je uitwerking in. Grutto geeft tijdens het examen geen hints, score of feedback." : "Grutto vergelijkt je antwoord zo nauwkeurig mogelijk met het officiële correctievoorschrift of beschikbare uitwerkingenmodel."}</p></div>
-            <Textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (!isFullExam) setReview(null); }} placeholder="Schrijf hier je antwoord of volledige uitwerking…" rows={isFullExam ? 14 : 7} className="min-h-[180px] flex-1 resize-y rounded-xl" />
+            <div className="shrink-0">
+              <h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2>
+              {isFullExam && <p className="mt-1 text-sm text-muted-foreground">Vul je uitwerking in. Grutto geeft tijdens het examen geen hints, score of feedback.</p>}
+            </div>
+            <Textarea
+              value={answer}
+              onChange={(event) => {
+                setAnswer(event.target.value);
+                if (!isFullExam) {
+                  setReview(null);
+                  setStudentQuestion("");
+                  setQuestionResponse("");
+                }
+              }}
+              placeholder="Schrijf hier je antwoord of volledige uitwerking…"
+              rows={isFullExam ? 14 : 7}
+              className="min-h-[180px] flex-1 resize-y rounded-xl"
+            />
             {!isFullExam && (
               <>
-                <Textarea value={studentQuestion} onChange={(event) => { setStudentQuestion(event.target.value); setReview(null); }} placeholder="Of stel een vraag over deze opgave (optioneel)…" rows={3} className="resize-y rounded-xl" />
-                <Button className="h-11 w-full rounded-xl" onClick={() => void checkAnswer()} disabled={checking || (!answer.trim() && !studentQuestion.trim())}>
+                <Button
+                  className="h-11 w-full rounded-xl"
+                  onClick={() => void checkAnswer()}
+                  disabled={checking || !answer.trim()}
+                >
                   {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                  {studentQuestion.trim() && !answer.trim() ? "Vraag om uitleg" : "Nakijken"}
+                  Nakijken
                 </Button>
-                {review && <div className="max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border bg-muted/30 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">Beoordeling</span>
-                    {review.score !== null && review.max_points !== null
-                      ? <Badge variant="outline">{review.score_basis === "official" ? "Correctievoorschrift" : "Uitwerkingenmodel"} · {review.score} / {review.max_points} punten</Badge>
-                      : <Badge variant="secondary">Geen betrouwbare puntenscore</Badge>}
+                {review && (
+                  <div className="max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border bg-muted/30 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">Beoordeling</span>
+                      {review.score !== null && review.max_points !== null
+                        ? <Badge variant="outline">{review.score_basis === "official" ? "Correctievoorschrift" : "Uitwerkingenmodel"} · {review.score} / {review.max_points} punten</Badge>
+                        : <Badge variant="secondary">Geen betrouwbare puntenscore</Badge>}
+                    </div>
+                    {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
+                    {review.explanation && (
+                      <div>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p>
+                        <p className="whitespace-pre-wrap text-sm">{review.explanation}</p>
+                      </div>
+                    )}
+                    {review.criteria?.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Beoordelingspunten</p>
+                        <ul className="list-disc space-y-3 pl-5">
+                          {review.criteria.map((criterion, i) => {
+                            const available = criterion.available !== null && criterion.available !== undefined && Number.isFinite(Number(criterion.available))
+                              ? Number(criterion.available)
+                              : null;
+                            const earned = criterion.earned !== null && criterion.earned !== undefined && Number.isFinite(Number(criterion.earned))
+                              ? Number(criterion.earned)
+                              : null;
+                            return (
+                              <li key={i} className="pl-1 text-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    {available !== null && <span className="mr-1.5 whitespace-nowrap font-medium text-muted-foreground">({available} pt)</span>}
+                                    <span className="font-medium">{criterion.criterion}</span>
+                                  </div>
+                                  {available !== null && (
+                                    <Badge variant="outline" className="shrink-0 rounded-full tabular-nums">
+                                      ({earned === null ? "—" : earned}/{available})
+                                    </Badge>
+                                  )}
+                                </div>
+                                {criterion.feedback && <p className="mt-1 text-sm text-muted-foreground">{criterion.feedback}</p>}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </div>
-                  {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
-                  {review.explanation && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p><p className="whitespace-pre-wrap text-sm">{review.explanation}</p></div>}
-                  {review.criteria?.length > 0 && <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Beoordelingspunten</p>
-                    {review.criteria.map((criterion, i) => <div key={i} className="border-t pt-2 text-sm"><p className="font-medium">{criterion.criterion}</p>{criterion.feedback && <p className="text-muted-foreground">{criterion.feedback}</p>}</div>)}
-                  </div>}
-                  {review.next_step && <div className="rounded-lg bg-background p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Volgende stap</p><p className="mt-1 text-sm">{review.next_step}</p></div>}
-                  {review.source_note && <p className="text-xs text-muted-foreground">{review.source_note}</p>}
-                  <p className="text-xs text-muted-foreground">Betrouwbaarheid: {review.confidence}. Een AI-beoordeling blijft een inschatting.</p>
-                </div>}
+                )}
+                {review && answer.trim() && (
+                  <div className="space-y-3 border-t pt-4">
+                    <h3 className="text-sm font-semibold">Stel een vraag over deze opgave</h3>
+                    <Textarea
+                      value={studentQuestion}
+                      onChange={(event) => {
+                        setStudentQuestion(event.target.value);
+                        setQuestionResponse("");
+                      }}
+                      placeholder="Waar wil je meer uitleg over?"
+                      rows={3}
+                      className="resize-y rounded-xl"
+                    />
+                    <Button
+                      className="w-full rounded-xl"
+                      variant="outline"
+                      onClick={() => void askAboutQuestion()}
+                      disabled={askingQuestion || !studentQuestion.trim()}
+                    >
+                      {askingQuestion ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                      Vraag stellen
+                    </Button>
+                    {questionResponse && (
+                      <div className="rounded-xl border bg-muted/30 p-4">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg van Grutto</p>
+                        <p className="whitespace-pre-wrap text-sm">{questionResponse}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
             <div className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t pt-3">
-              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0 || submitting} onClick={() => void changeItem(index - 1)}><ArrowLeft className="mr-1 h-3.5 w-3.5" /> Vorige</Button>
+              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0 || submitting} onClick={() => void changeItem(index - 1)}>
+                <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Vorige
+              </Button>
               {index < items.length - 1
-                ? <Button size="sm" className="rounded-full" disabled={submitting} onClick={() => void changeItem(index + 1)}>Volgende <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button>
+                ? <Button size="sm" className="rounded-full" disabled={submitting} onClick={() => void changeItem(index + 1)}>
+                    Volgende <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </Button>
                 : isFullExam
-                  ? <Button size="sm" variant="destructive" className="rounded-full" disabled={submitting} onClick={() => void finishFullExam(false)}>{submitting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Trophy className="mr-1 h-3.5 w-3.5" />} Inleveren en nakijken</Button>
-                  : <Button size="sm" className="rounded-full" onClick={() => void finishPractice()}><Trophy className="mr-1 h-3.5 w-3.5" /> Afronden</Button>}
+                  ? <Button size="sm" variant="destructive" className="rounded-full" disabled={submitting} onClick={() => void finishFullExam(false)}>
+                      {submitting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Trophy className="mr-1 h-3.5 w-3.5" />} Inleveren en nakijken
+                    </Button>
+                  : <Button size="sm" className="rounded-full" onClick={() => void finishPractice()}>
+                      <Trophy className="mr-1 h-3.5 w-3.5" /> Afronden
+                    </Button>}
             </div>
           </CardContent>
         </Card>
+
       </div>
+
+      {!isFullExam && (
+        <p className="pb-2 text-center text-xs text-muted-foreground">
+          Grutto vergelijkt je antwoord zo nauwkeurig mogelijk met het officiële correctievoorschrift of beschikbare uitwerkingenmodel.
+        </p>
+      )}
 
       {isFullExam && fullscreenLost && !examResult && (
         <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-background/95 p-6 text-center backdrop-blur-md">
