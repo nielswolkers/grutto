@@ -353,7 +353,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         <div className="ml-6">
           {/* Vakken selector bar + Voeg toe button */}
           <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
-            <div className="inline-flex h-10 w-fit min-w-0 max-w-[min(70%,calc(100%_-_176px))] items-center gap-1 rounded-full bg-muted p-1">
+            <div className="inline-flex h-10 w-fit min-w-0 max-w-[min(70%,calc(100%_-_272px))] items-center gap-1 rounded-full bg-muted p-1">
               <button
                 type="button"
                 aria-pressed={selectedSubjectId === null}
@@ -395,7 +395,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               </HorizontalScrollFade>
             </div>
 
-            <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
+            <div className="absolute right-24 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
               <Button
                 variant="outline"
                 size="icon"
