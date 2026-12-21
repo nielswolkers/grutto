@@ -1,0 +1,31 @@
+name: Build Grutto Web
+
+on:
+  push:
+    branches:
+      - app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grutto-web-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build web app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build frontend
+        run: bun run build
