@@ -1153,6 +1153,33 @@ export default function Examentraining() {
             </div>
           )}
 
+          {observedProgress.length > 0 && (
+            <div className="mt-5 space-y-3 border-t pt-4">
+              <h3 className="text-sm font-semibold">Eerder geoefende onderwerpen</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {observedProgress.map((row) => {
+                  const total = Number(row.total_points || 0);
+                  const percent = total > 0 ? Math.max(0, Math.min(100, Math.round(Number(row.earned_points || 0) / total * 100))) : null;
+                  const parts = String(row.domain_title || row.domain_code).split(" · ");
+                  return (
+                    <button
+                      key={row.subject + "|" + row.domain_code}
+                      type="button"
+                      onClick={() => selectExamTopic(row.subject, parts[parts.length - 1], parts.length > 1 ? parts.slice(0, -1).join(" · ") : "")}
+                      className="rounded-xl border p-3 text-left transition-colors hover:bg-muted/50"
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-medium">{row.subject} · {row.domain_title || row.domain_code}</span>
+                        {percent !== null && <Badge variant="outline">{percent}%</Badge>}
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{row.attempts} nakijkmomenten · {total > 0 ? Number(row.earned_points).toFixed(1) + " / " + total.toFixed(1) + " punten" : "nog geen puntenscore"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {topicGroups.length > 0 && (
             <div className="mt-5 space-y-2">
               <h3 className="mb-2 text-sm font-semibold">Thema's en subthema's</h3>
