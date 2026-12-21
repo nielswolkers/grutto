@@ -1296,6 +1296,8 @@ export default function Examentraining() {
         onClose={() => setAiOpen(false)}
         level={level}
         selectedSubject={subject}
+        selectedTopic={selectedTopic}
+        selectedTopicSection={selectedTopicSection}
         subjects={schoolSubjects}
         progress={activeProgress}
         goals={examGoals}
