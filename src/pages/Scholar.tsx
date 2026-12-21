@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -156,6 +156,7 @@ function formatDateNl(iso?: string | null) {
 
 export default function Scholar() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const navigate = useNavigate();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -409,6 +410,76 @@ export default function Scholar() {
         )}
       </AnimatePresence>
 
+      <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-border bg-muted/20">
+        <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-border">
+            <img src={gruttoIcon} alt="" className="h-7 w-7 object-contain" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold">Grutto AI</h1>
+            <p className="truncate text-[11px] text-muted-foreground">Persoonlijke studieassistent</p>
+          </div>
+        </div>
+
+        <div className="p-3">
+          <Button onClick={() => void newThread()} className="w-full justify-start gap-3 rounded-xl" variant="outline">
+            <Plus className="h-4 w-4" /> Nieuw gesprek
+          </Button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <p className="px-3 pb-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recente gesprekken</p>
+          <div className="space-y-1">
+            {threads.map((thread) => (
+              <div
+                key={thread.id}
+                className={cn(
+                  "group flex items-center gap-1 rounded-xl px-3 py-2 text-sm transition",
+                  activeId === thread.id ? "bg-muted" : "hover:bg-muted/70",
+                )}
+              >
+                <button type="button" onClick={() => setActiveId(thread.id)} className="min-w-0 flex-1 truncate text-left">
+                  {thread.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void deleteThread(thread.id)}
+                  className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-background hover:text-destructive group-hover:opacity-100"
+                  aria-label="Gesprek verwijderen"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            {threads.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Nog geen gesprekken.</p>}
+          </div>
+        </div>
+
+        <div className="max-h-[34%] shrink-0 overflow-y-auto border-t border-border px-2 pb-3">
+          <p className="mb-2 flex items-center gap-2 px-3 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" /> Opgeslagen bronnen
+          </p>
+          {starred.map((source) => (
+            <a key={source.id} href={source.link} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-muted/70">
+              {source.favicon ? <img src={source.favicon} alt="" className="h-5 w-5 shrink-0 rounded-full border bg-white object-contain" /> : <div className="h-5 w-5 shrink-0 rounded-full bg-muted" />}
+              <span className="min-w-0 flex-1 truncate text-sm">{source.title}</span>
+              <button
+                type="button"
+                onClick={async (event) => {
+                  event.preventDefault();
+                  await supabase.from("starred_sources").delete().eq("id", source.id);
+                  setStarred((current) => current.filter((row) => row.id !== source.id));
+                }}
+                className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
+                aria-label="Verwijder opgeslagen bron"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </a>
+          ))}
+          {starred.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Bewaar bronnen met de ster bij een resultaat.</p>}
+        </div>
+      </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col bg-background">
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
