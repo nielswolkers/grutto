@@ -34,20 +34,66 @@ async function loadPdfDocument(url: string) {
     pending = (async () => {
       const source = await loadSource(url);
       if (source.kind !== "pdf") return source;
-      // Keep PDF rasterization on the main thread. PDF.js 6 has a separate
-      // renderer-worker path; this app only configures the PDF parsing worker.
-      // The legacy canvasContext path is deterministic across browsers.
-      return getDocument({
-        data: base64ToBytes(source.data_url),
-        disableWorkerRendering: true,
-        isOffscreenCanvasSupported: false,
-        isImageDecoderSupported: false,
-      }).promise;
+      return getDocument({ data: base64ToBytes(source.data_url) }).promise;
     })();
     pdfCache.set(url, pending);
     pending.catch(() => pdfCache.delete(url));
   }
   return pending;
+}
+
+
+function parseOfficialDuration(text: string): number | null {
+  const clean = text.toLocaleLowerCase("nl-NL").replace(/\\s+/g, " ").replace(/,/g, ".");
+  const number = "(\\d{1,2}(?:\\.\\d+)?)";
+  const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
+  const toMinutes = (raw: string, unit: string) => {
+    const words: Record<string, number> = {
+      een: 1, anderhalf: 1.5, twee: 2, tweeënhalf: 2.5,
+      "twee en een half": 2.5, drie: 3, vier: 4,
+    };
+    const value = words[raw] ?? Number(raw);
+    if (!Number.isFinite(value)) return null;
+    const minutes = /uur|uren|\\bu\\b|\\bh\\b/.test(unit) ? value * 60 : value;
+    return minutes >= 45 && minutes <= 300 ? Math.round(minutes) : null;
+  };
+  const patterns: Array<{ regex: RegExp; unitGroup: number; valueGroup: number }> = [
+    { regex: new RegExp("examenduur\\\\s*[:\\\\-]?\\\\s*" + number + "\\\\s*(uur|uren|u|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:dit|het) examen\\\\s+(?:duurt|neemt)\\\\s+" + number + "\\\\s*(uur|uren|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:je hebt|u hebt)\\\\s+(?:voor dit examen\\\\s+)?" + word + "\\\\s+uur\\\\s+(?:de\\\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 0 },
+    { regex: new RegExp("voor dit examen.{0,90}?" + number + "\\\\s*(uur|uren|minuten|min)\\\\s+(?:de\\\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 2 },
+    { regex: new RegExp("(?:tijdsduur|duur)\\\\s*[:\\\\-]\\\\s*" + number + "\\\\s*(uur|uren|minuten|min)\\\\b", "i"), valueGroup: 1, unitGroup: 2 },
+  ];
+  for (const pattern of patterns) {
+    const match = clean.match(pattern.regex);
+    if (match) {
+      const unit = pattern.unitGroup === 0 ? "uur" : match[pattern.unitGroup];
+      const result = toMinutes(match[pattern.valueGroup], unit);
+      if (result) return result;
+    }
+  }
+  return null;
+}
+
+export async function readOfficialExamDuration(url: string): Promise<number | null> {
+  try {
+    const source = await loadPdfDocument(url);
+    if (!(source as any).getPage) {
+      return parseOfficialDuration((source as SourcePayload).text || "");
+    }
+    const pdf = source as any;
+    if (!pdf.numPages) return null;
+    const page = await pdf.getPage(1);
+    const content = await page.getTextContent();
+    const text = (content.items || [])
+      .map((item: any) => typeof item.str === "string" ? item.str : "")
+      .filter(Boolean)
+      .join(" ");
+    return parseOfficialDuration(text);
+  } catch (error) {
+    console.warn("Kon de officiële examenduur niet uit het voorblad lezen:", error);
+    return null;
+  }
 }
 
 export function ExamSourcePreview({ url, page, crop, number }: {
@@ -150,7 +196,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         }
         if (usedCrop) {
           const cropInk = countInk(cropLeft, cropTop, cropWidth, cropHeight);
-          if (cropInk < Math.max(12, Math.floor(pageInk * 0.02)) && pageInk >= 6) {
+          if (cropInk < Math.max(24, Math.floor(pageInk * 0.12)) && pageInk >= 6) {
             cropLeft = 0;
             cropTop = 0;
             cropWidth = pageCanvas.width;
