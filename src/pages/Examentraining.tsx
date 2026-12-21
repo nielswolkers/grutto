@@ -802,17 +802,49 @@ function ExamSessionRunner({
           .eq("user_id", session.user_id).eq("level", session.level)
           .eq("subject", session.subject).eq("domain_code", item.domainCode).maybeSingle();
         const previous = existing.data || {};
-        const hasOfficialScore = nextReview.score !== null && nextReview.max_points !== null;
-        const earned = Number(previous.earned_points || 0) + (hasOfficialScore ? Number(nextReview.score || 0) : 0);
-        const total = Number(previous.total_points || 0) + (hasOfficialScore ? Number(nextReview.max_points || 0) : 0);
-        await db.from("exam_progress").upsert({
+        // exam_progress represents the latest checked result per question.
+        // Rechecking an edited answer replaces that question's previous
+        // contribution instead of incorrectly adding the same question twice.
+        const hasPreviousOfficialScore = saved?.review?.score !== null
+          && saved?.review?.score !== undefined
+          && saved?.review?.max_points !== null
+          && saved?.review?.max_points !== undefined
+          && Number.isFinite(Number(saved.review.score))
+          && Number.isFinite(Number(saved.review.max_points));
+        const hasOfficialScore = nextReview.score !== null
+          && nextReview.score !== undefined
+          && nextReview.max_points !== null
+          && nextReview.max_points !== undefined
+          && Number.isFinite(Number(nextReview.score))
+          && Number.isFinite(Number(nextReview.max_points));
+        const earned = Math.max(0,
+          Number(previous.earned_points || 0)
+          - (hasPreviousOfficialScore ? Number(saved?.review?.score || 0) : 0)
+          + (hasOfficialScore ? Number(nextReview.score || 0) : 0)
+        );
+        const total = Math.max(0,
+          Number(previous.total_points || 0)
+          - (hasPreviousOfficialScore ? Number(saved?.review?.max_points || 0) : 0)
+          + (hasOfficialScore ? Number(nextReview.max_points || 0) : 0)
+        );
+        const scoredAttempts = Math.max(0,
+          Number(previous.scored_attempts || 0)
+          - (hasPreviousOfficialScore ? 1 : 0)
+          + (hasOfficialScore ? 1 : 0)
+        );
+        const { error: progressError } = await db.from("exam_progress").upsert({
           user_id: session.user_id, level: session.level, subject: session.subject,
           domain_code: item.domainCode, domain_title: item.domain || item.domainCode,
-          attempts: Number(previous.attempts || 0) + 1,
-          scored_attempts: Number(previous.scored_attempts || 0) + (hasOfficialScore ? 1 : 0),
+          // Attempts counts unique question parts, not repeat submissions.
+          attempts: Number(previous.attempts || 0) + (saved?.review ? 0 : 1),
+          scored_attempts: scoredAttempts,
           earned_points: earned, total_points: total,
           last_practiced_at: new Date().toISOString(),
         }, { onConflict: "user_id,level,subject,domain_code" });
+        if (progressError) {
+          console.error("Examenvoortgang bijwerken mislukt:", progressError);
+          toast.error("Je antwoord is opgeslagen, maar je voortgang kon niet worden bijgewerkt.");
+        }
       }
       onUpdated({
         ...session,
