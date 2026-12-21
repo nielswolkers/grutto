@@ -17,6 +17,7 @@ import {
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
 import { inferExamLevelFromMagisterYears } from "@/lib/magister";
+import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 
 type ExamPaper = {
   id: string;
@@ -31,6 +32,8 @@ type ExamPaper = {
   appendix_url: string | null;
   norming_url: string | null;
   bundle_url?: string | null;
+  norming_url?: string | null;
+  duration_minutes?: number | null;
 };
 type SourceQuestion = {
   id: string;
@@ -64,6 +67,7 @@ type ExamItem = {
   sourceName: string;
   paperTitle: string;
   reason?: string;
+  scoreBasis?: "official" | "worked_solution" | "none";
 };
 type ExamReview = {
   score: number | null;
@@ -74,15 +78,30 @@ type ExamReview = {
   next_step: string;
   confidence: string;
   source_note: string;
+  score_basis?: "official" | "worked_solution" | "none";
 };
 type SessionAnswer = { answer?: string; question?: string; review?: ExamReview; currentIndex?: number };
 type SessionAnswers = Record<string, SessionAnswer> & {
-  __meta?: { currentIndex?: number };
+  __meta?: {
+    currentIndex?: number;
+    durationMinutes?: number;
+    normingUrl?: string | null;
+    examResult?: {
+      earned_points: number;
+      total_points: number;
+      grade: number | null;
+      n_term: number | null;
+      norming_note: string;
+      results: Array<{ id: string; score: number | null; max_points: number | null; feedback: string; confidence: string }>;
+    };
+    fullscreenExits?: number;
+  };
 };
 type SessionRow = {
   id: string;
   user_id: string;
   title: string;
+  mode: "practice" | "mixed" | "full";
   level: ExamLevel;
   subject: string;
   topic_code: string | null;
@@ -128,9 +147,10 @@ export default function Examentraining() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [topicCode, setTopicCode] = useState("");
   const [selectedTopic, setSelectedTopic] = useState("");
+  const [expandedTopicGroup, setExpandedTopicGroup] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<SessionRow | null>(null);
   const [starting, setStarting] = useState(false);
-  const [activeTab, setActiveTab] = useState<"today" | "topics" | "exams">("today");
+  const [activeTab, setActiveTab] = useState<"today" | "topics">("today");
 
   useEffect(() => {
     if (!user) return;
@@ -194,19 +214,28 @@ export default function Examentraining() {
   const biologyTopics = useMemo(() => BIOLOGY_THEME_SEEDS.filter((item) => item.level === level), [level]);
   const sourceTopics = useMemo(() => {
     const dynamic = [
-      ...(catalog?.topic_questions || []).flatMap((item) =>
-        (item.topics?.length ? item.topics : [item.topic]).map((topic) => ({
-          topic, section: topic, sourceUrl: item.source_page_url, sourceName: item.source_name,
-        }))
-      ),
+      ...(catalog?.topic_questions || []).map((item) => ({
+        topic: item.title || item.topic,
+        section: item.topic || item.title,
+        sourceUrl: item.source_url,
+        sourceName: item.source_name,
+      })),
       ...(catalog?.theme_resources || []).map((item) => ({ topic: item.title, section: item.topic, sourceUrl: item.source_url, sourceName: item.source_name })),
     ];
     const unique = new Map<string, { topic: string; section: string; sourceUrl: string; sourceName: string }>();
     [...biologyTopics.map((item) => ({ topic: item.topic, section: item.section, sourceUrl: item.sourceUrl, sourceName: item.sourceName })), ...storedTopics, ...dynamic].forEach((item) => {
-      if (item.topic?.trim()) unique.set(normalized(item.topic), item as any);
+      if (item.topic?.trim()) unique.set(normalized(item.section) + "|" + normalized(item.topic), item as any);
     });
     return [...unique.values()];
   }, [biologyTopics, catalog, storedTopics]);
+  const topicGroups = useMemo(() => {
+    const groups = new Map<string, typeof sourceTopics>();
+    sourceTopics.forEach((topic) => {
+      const key = topic.section || "Overige onderwerpen";
+      groups.set(key, [...(groups.get(key) || []), topic]);
+    });
+    return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "nl"));
+  }, [sourceTopics]);
   const chosenDomain = useMemo(() => domains.find((item) => item.code === topicCode) || null, [domains, topicCode]);
   const activeProgress = useMemo(() => progressRows.filter((row) =>
     row.level === level && row.subject === subject
@@ -587,10 +616,7 @@ export default function Examentraining() {
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-sm font-medium"><Sparkles className="h-4 w-4 text-primary" /> Aanbevolen voor jou</div>
               <p className="text-sm text-muted-foreground">{recommendation}</p>
-              {catalog && <p className="text-xs text-muted-foreground">
-                {catalog.papers.length} examens · {catalog.topic_questions.length + catalog.theme_resources.length} gevonden thema-/opgaveverwijzingen
-              </p>}
-              {catalogLoading && <p className="text-xs text-muted-foreground">Gratis examenbronnen worden opgehaald…</p>}
+              {catalogLoading && <p className="text-xs text-muted-foreground">Examenmateriaal wordt op de achtergrond klaargezet…</p>}
               {catalogError && <p className="text-xs text-amber-600">{catalogError}</p>}
             </div>
             <Button
