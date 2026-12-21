@@ -848,7 +848,7 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   return null;
 }
 
-async function runTool(name: string, args: any, userId: string, whiteboard: any, examContext: any) {
+async function runTool(name: string, args: any, userId: string, whiteboard: any, examContext: any): Promise<any> {
   if (name === "search_scholar") return await openAlexSearch(args);
   if (name === "search_news") return await firecrawlNewsSearch(args);
   if (userId === "anon") return { error: "Niet ingelogd" };
