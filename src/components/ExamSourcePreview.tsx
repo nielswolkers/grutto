@@ -61,6 +61,12 @@ function parseOfficialDuration(text: string): number | null {
   }
   const number = "(\\d{1,3}(?:\\.\\d+)?)";
   const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
+  const durationToken = "(\\d{1,3}(?:\\.\\d+)?|een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
+  const composite = clean.match(/(?:examenduur|(?:dit|het) examen\\s+(?:duurt|neemt)|(?:je hebt|u hebt))\\s*(\\d{1,2})\\s*uur\\s*(?:en\\s*)?(\\d{1,2})\\s*minuten/);
+  if (composite) {
+    const duration = Number(composite[1]) * 60 + Number(composite[2]);
+    if (duration >= 45 && duration <= 300) return duration;
+  }
   const toMinutes = (raw: string, unit: string) => {
     const words: Record<string, number> = {
       een: 1, anderhalf: 1.5, twee: 2, tweeënhalf: 2.5,
@@ -74,7 +80,7 @@ function parseOfficialDuration(text: string): number | null {
   const patterns: Array<{ regex: RegExp; unitGroup: number; valueGroup: number }> = [
     { regex: new RegExp("examenduur\\s*[:\\-]?\\s*" + number + "\\s*(uur|uren|u|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
     { regex: new RegExp("(?:dit|het) examen\\s+(?:duurt|neemt)\\s+" + number + "\\s*(uur|uren|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
-    { regex: new RegExp("(?:je hebt|u hebt)\\s+(?:voor dit examen\\s+)?" + word + "\\s+uur\\s+(?:de\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 0 },
+    { regex: new RegExp("(?:je hebt|u hebt)\\s+(?:voor dit examen\\s+)?" + durationToken + "\\s+uur\\s+(?:de\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 0 },
     { regex: new RegExp("voor dit examen.{0,90}?" + number + "\\s*(uur|uren|minuten|min)\\s+(?:de\\s+)?tijd", "i"), valueGroup: 1, unitGroup: 2 },
     { regex: new RegExp("(?:tijdsduur|duur)\\s*[:\\-]\\s*" + number + "\\s*(uur|uren|minuten|min)\\b", "i"), valueGroup: 1, unitGroup: 2 },
   ];
