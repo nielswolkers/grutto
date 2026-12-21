@@ -921,55 +921,57 @@ export default function Examentraining() {
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
-      {/* Independent exam-mode selector, styled to match Discover without sharing its component. */}
-      <div className="mb-8 flex items-center justify-center">
-        <div className="relative inline-flex min-w-[400px] max-w-[400px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
-          <div
-            className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-            style={{
-              width: "calc(50% - 4px)",
-              left: trainingMode === "practice" ? "4px" : "calc(50% + 0px)",
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setTrainingMode("practice")}
-            aria-pressed={trainingMode === "practice"}
-            className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "practice" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-          >
-            Oefenen
-          </button>
-          <button
-            type="button"
-            onClick={() => setTrainingMode("exam")}
-            aria-pressed={trainingMode === "exam"}
-            className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-          >
-            Oefenexamen
-          </button>
-        </div>
-      </div>
+      {/* Top bar: page title, independent exam selector, and Grutto AI action. */}
+      <div className="mb-8 grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_400px_minmax(0,1fr)]">
+        <h1 className="text-center text-3xl font-semibold tracking-tight sm:text-left">Examentraining</h1>
 
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
+        {/* Independent selector styled like Discover; it remains a separate component/page. */}
+        <div className="flex justify-center">
+          <div className="relative inline-flex w-full max-w-[400px] min-w-[min(100%,400px)] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
+            <div
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              style={{
+                width: "calc(50% - 4px)",
+                left: trainingMode === "practice" ? "4px" : "calc(50% + 0px)",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setTrainingMode("practice")}
+              aria-pressed={trainingMode === "practice"}
+              className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "practice" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              Oefenen
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrainingMode("exam")}
+              aria-pressed={trainingMode === "exam"}
+              className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              Oefenexamen
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          aria-label="Open Grutto AI"
-          title="Grutto AI"
-          onClick={() => setAiOpen(true)}
-          className="group relative mr-1 flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <span
-            aria-hidden="true"
-            className="absolute -inset-0.5 rounded-full opacity-40 blur-[4px] animate-[spin_5s_linear_infinite]"
-            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
-          />
-          <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
-            <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
-          </span>
-        </button>
+
+        <div className="flex justify-center sm:justify-end">
+          <button
+            type="button"
+            aria-label="Open Grutto AI"
+            title="Grutto AI"
+            onClick={() => setAiOpen(true)}
+            className="group relative mr-1 flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute -inset-1 rounded-full opacity-40 blur-[5px] animate-[spin_5s_linear_infinite]"
+              style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
+            />
+            <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
+              <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="mb-5 flex min-w-0 items-center">
