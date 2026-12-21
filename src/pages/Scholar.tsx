@@ -457,7 +457,7 @@ export default function Scholar() {
                 key={thread.id}
                 className={cn(
                   "group flex items-center gap-1 rounded-xl px-3 py-2 text-sm transition",
-                  activeId === thread.id ? "bg-muted" : "hover:bg-muted/70",
+                  activeId === thread.id ? "bg-[#e9e9e9]" : "hover:bg-[#efefef]",
                 )}
               >
                 <button type="button" onClick={() => setActiveId(thread.id)} className="min-w-0 flex-1 truncate text-left">
@@ -508,7 +508,7 @@ export default function Scholar() {
           <div className="mx-auto w-full max-w-[780px] space-y-8 px-6 py-10 pb-8">
             {messages.length === 0 ? (
               <div className="flex min-h-[58vh] flex-col items-center justify-center py-12 text-center">
-                <div className="mb-5 h-16 w-16 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
+                <div className="mb-5 h-[88px] w-[88px] rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                 <h2 className="text-2xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h2>
                 <p className="mt-2 mb-6 max-w-lg text-sm leading-6 text-muted-foreground">Onderzoek, bronnen, schoolwerk, planning en alles wat je in Grutto doet.</p>
                 <div className="flex w-full max-w-lg flex-col gap-2">
@@ -590,7 +590,7 @@ export default function Scholar() {
                 ))}
               </div>
             )}
-            <div className="mx-auto mb-3 h-11 w-11 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
+            <div className="mx-auto mb-8 h-[88px] w-[88px] rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
             <div className="flex items-end gap-2 rounded-full border border-[#dedede] bg-white p-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
               <input
                 ref={fileInputRef}
