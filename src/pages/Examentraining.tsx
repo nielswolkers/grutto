@@ -249,7 +249,28 @@ export default function Examentraining() {
     return () => { cancelled = true; };
   }, [user]);
 
-  const domainCatalogue = domainRows.length ? domainRows.map((row: any) => ({ level: row.level, subject: row.subject, code: row.code, title: row.title, parentCode: row.parent_code, ce: row.ce, syllabusYear: row.syllabus_year, sourceName: row.source_name, sourceUrl: row.source_url, keywords: row.keywords || [] })) : examDomainSeeds;
+  const domainCatalogue = useMemo(() => {
+    const merged = new Map<string, any>();
+    examDomainSeeds.forEach((domain) => {
+      merged.set([domain.level, domain.subject, domain.code].join("|"), domain);
+    });
+    domainRows.forEach((row: any) => {
+      const domain = {
+        level: row.level,
+        subject: row.subject,
+        code: row.code,
+        title: row.title,
+        parentCode: row.parent_code,
+        ce: row.ce,
+        syllabusYear: row.syllabus_year,
+        sourceName: row.source_name,
+        sourceUrl: row.source_url,
+        keywords: row.keywords || [],
+      };
+      merged.set([domain.level, domain.subject, domain.code].join("|"), domain);
+    });
+    return [...merged.values()];
+  }, [domainRows]);
   const domains = useMemo(() => domainCatalogue.filter((item: any) =>
     item.level === level && item.subject === subject && !["M", "O", "P", "B", "C", "D"].includes(item.code)
   ), [domainCatalogue, level, subject]);
