@@ -9,11 +9,11 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2,
-  Clock3, ExternalLink, GraduationCap, Loader2, Play, RotateCcw,
+  Clock3, GraduationCap, Loader2, Play, RotateCcw,
   Sparkles, Target, Trophy,
 } from "lucide-react";
 import {
-  examDomainSeeds, EXAM_DOMAINS_SOURCES, EXAM_SUBJECT_OPTIONS, BIOLOGY_THEME_SEEDS,
+  examDomainSeeds, EXAM_SUBJECT_OPTIONS, BIOLOGY_THEME_SEEDS,
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
 import { inferExamLevelFromMagisterYears } from "@/lib/magister";
