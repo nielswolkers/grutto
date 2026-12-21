@@ -63,14 +63,14 @@ export function ExamSourcePreview({ url, page, crop, number }: {
 
     const render = async () => {
       try {
-        const document = await loadPdfDocument(url);
+        const loadedSource = await loadPdfDocument(url);
         if (cancelled) return;
-        if (!(document as any).getPage) {
-          setTextSource((document as SourcePayload).text || "");
+        if (!(loadedSource as any).getPage) {
+          setTextSource((loadedSource as SourcePayload).text || "");
           setLoading(false);
           return;
         }
-        const pdf = document as any;
+        const pdf = loadedSource as any;
         const total = Number(pdf.numPages || 1);
         setPageCount(total);
         const pageNumber = Math.max(1, Math.min(total, Number(page || 1)));
@@ -96,6 +96,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         let cropTop = 0;
         let cropWidth = pageCanvas.width;
         let cropHeight = pageCanvas.height;
+        let usedCrop = false;
         if (crop && [crop.x, crop.y, crop.width, crop.height].every(Number.isFinite)
           && crop.width > 0 && crop.height > 0) {
           const left = Math.max(0, Math.min(1000, crop.x)) / 1000;
@@ -110,6 +111,40 @@ export function ExamSourcePreview({ url, page, crop, number }: {
           const cropBottom = Math.min(pageCanvas.height, Math.ceil(bottom * pageCanvas.height) + paddingY);
           cropWidth = Math.max(1, cropRight - cropLeft);
           cropHeight = Math.max(1, cropBottom - cropTop);
+          usedCrop = true;
+        }
+
+        // AI-provided crop boxes can occasionally point at blank margins.
+        // Sample both the selected area and the full page before committing the crop.
+        const countInk = (sourceCanvas: HTMLCanvasElement, left: number, top: number, width: number, height: number) => {
+          const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+          if (!sourceContext) return 0;
+          const samples = 28;
+          let ink = 0;
+          for (let y = 0; y < samples; y++) {
+            for (let x = 0; x < samples; x++) {
+              const px = Math.min(sourceCanvas.width - 1, Math.max(0, Math.floor(left + ((x + 0.5) / samples) * width)));
+              const py = Math.min(sourceCanvas.height - 1, Math.max(0, Math.floor(top + ((y + 0.5) / samples) * height)));
+              const pixel = sourceContext.getImageData(px, py, 1, 1).data;
+              if (pixel[0] < 238 || pixel[1] < 238 || pixel[2] < 238) ink++;
+            }
+          }
+          return ink;
+        };
+        if (usedCrop) {
+          const cropInk = countInk(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight);
+          const pageInk = countInk(pageCanvas, 0, 0, pageCanvas.width, pageCanvas.height);
+          if (cropInk < 3 && pageInk >= 6) {
+            cropLeft = 0;
+            cropTop = 0;
+            cropWidth = pageCanvas.width;
+            cropHeight = pageCanvas.height;
+            usedCrop = false;
+          }
+        }
+
+        if (cropWidth < 8 || cropHeight < 8) {
+          throw new Error("De herkende opgave-afbeelding is leeg. Probeer de bron opnieuw te laden.");
         }
 
         canvas.width = cropWidth;
