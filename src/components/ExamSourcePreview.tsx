@@ -34,7 +34,14 @@ async function loadPdfDocument(url: string) {
     pending = (async () => {
       const source = await loadSource(url);
       if (source.kind !== "pdf") return source;
-      return getDocument({ data: base64ToBytes(source.data_url) }).promise;
+      return getDocument({
+        data: base64ToBytes(source.data_url),
+        // Force PDF.js to use its standard canvas/image decode pipeline.
+        // This avoids browser ImageDecoder/OffscreenCanvas paths that can render
+        // some embedded exam-page images as blank surfaces.
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
+      }).promise;
     })();
     pdfCache.set(url, pending);
     pending.catch(() => pdfCache.delete(url));
