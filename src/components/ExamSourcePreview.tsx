@@ -136,127 +136,92 @@ export function ExamSourcePreview({ url, page, number }: {
   url: string;
   page: number | null;
   number: string;
-  // Retained for compatibility with saved question records. The PDF itself
-  // is now displayed, so no unreliable AI-generated image crop is applied.
   crop?: { x: number; y: number; width: number; height: number } | null;
 }) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [textSource, setTextSource] = useState("");
-  const [pdfObjectUrl, setPdfObjectUrl] = useState("");
-  const [sourceName, setSourceName] = useState("examenopgave.pdf");
+  const [frameFailed, setFrameFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
+  // The source URL already comes from the exam catalogue's HTTPS allowlist.
+  // Load it directly in the browser: navigating an iframe does not require
+  // CORS, unlike downloading the PDF bytes through JavaScript.
+  let directSourceUrl = "";
+  let isPdf = false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const allowed = ["alleexamens.nl", "examenblad.nl", "natuurkundeuitgelegd.nl", "biologiepagina.nl"]
+      .some((domain) => host === domain || host.endsWith("." + domain));
+    if (parsed.protocol === "https:" && allowed) {
+      isPdf = /\\.pdf$/i.test(parsed.pathname);
+      if (isPdf) parsed.hash = "page=" + Math.max(1, Number(page || 1)) + "&zoom=page-width";
+      directSourceUrl = parsed.toString();
+    }
+  } catch {
+    directSourceUrl = "";
+  }
+
   useEffect(() => {
-    let cancelled = false;
-    let createdObjectUrl = "";
-    setLoading(true);
-    setError("");
-    setTextSource("");
-    setPdfObjectUrl("");
-    setSourceName("examenopgave.pdf");
-
-    const load = async () => {
-      try {
-        const source = await loadSource(url);
-        if (cancelled) return;
-        if (source.kind === "text") {
-          setTextSource(source.text || "");
-          setLoading(false);
-          return;
-        }
-
-        // Do not rasterize PDFs. Give the original bytes to the browser's
-        // native PDF viewer, which supports selectable text, diagrams,
-        // equations and multi-page navigation without canvas rendering.
-        const bytes = base64ToBytes(source.data_url);
-        const exactBuffer = bytes.buffer.slice(
-          bytes.byteOffset,
-          bytes.byteOffset + bytes.byteLength,
-        ) as ArrayBuffer;
-        const pdfBlob = new Blob([exactBuffer], { type: "application/pdf" });
-        createdObjectUrl = window.URL.createObjectURL(pdfBlob);
-        setSourceName(source.name || "examenopgave.pdf");
-        setPdfObjectUrl(createdObjectUrl);
-        setLoading(false);
-      } catch (reason: any) {
-        if (!cancelled) {
-          setError(reason?.message || "De originele examen-PDF kon niet worden geladen.");
-          setLoading(false);
-        }
-      }
-    };
-    void load();
-
-    return () => {
-      cancelled = true;
-      if (createdObjectUrl) window.URL.revokeObjectURL(createdObjectUrl);
-    };
-  }, [url, reloadKey]);
-
-  const selectedPage = Math.max(1, Number(page || 1));
-  const embeddedPdfUrl = pdfObjectUrl
-    ? pdfObjectUrl + "#page=" + selectedPage + "&zoom=page-width"
-    : "";
+    setLoading(Boolean(directSourceUrl));
+    setFrameFailed(!directSourceUrl);
+  }, [directSourceUrl, reloadKey]);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-background/80 px-3 py-2 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">Originele examen-PDF · vraag {number}</span>
-        {pdfObjectUrl && (
+        <span className="min-w-0 truncate">
+          {isPdf ? "Originele examen-PDF" : "Oorspronkelijke examenbron"} · vraag {number}
+        </span>
+        {directSourceUrl && (
           <a
-            href={pdfObjectUrl}
+            href={directSourceUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1.5 font-medium text-foreground hover:underline"
           >
-            PDF apart openen <ExternalLink className="h-3 w-3" />
+            Bron apart openen <ExternalLink className="h-3 w-3" />
           </a>
         )}
       </div>
 
-      {loading && (
-        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Officiële PDF laden…
-        </div>
-      )}
-
-      {error && (
+      {!directSourceUrl && (
         <div className="p-4">
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>Deze bronlink is ongeldig of komt niet van een toegestane examensite.</AlertDescription>
           </Alert>
-          <Button
-            className="mt-3"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setLoading(true);
-              setError("");
-              setReloadKey((value) => value + 1);
+        </div>
+      )}
+
+      {directSourceUrl && (
+        <>
+          {loading && (
+            <div className="flex shrink-0 items-center justify-center gap-2 border-b bg-background/70 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Originele bron openen…
+            </div>
+          )}
+          {frameFailed && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-background p-3 text-sm">
+              <span className="text-muted-foreground">
+                De website staat weergave in dit venster niet toe. Open de originele bron rechtstreeks.
+              </span>
+              <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
+                <RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw proberen
+              </Button>
+            </div>
+          )}
+          <iframe
+            key={reloadKey + ":" + directSourceUrl}
+            src={directSourceUrl}
+            title={"Originele examenbron vraag " + number}
+            className="min-h-[420px] w-full flex-1 bg-white"
+            onLoad={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setFrameFailed(true);
             }}
-          >
-            <RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden
-          </Button>
-        </div>
-      )}
-
-      {textSource && !loading && !error && (
-        <div className="max-h-[720px] flex-1 overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground">
-          <p className="mb-3 text-xs font-sans text-muted-foreground">
-            Bron bevat geen PDF; de originele tekst wordt weergegeven.
-          </p>
-          <div className="whitespace-pre-wrap">{textSource}</div>
-        </div>
-      )}
-
-      {pdfObjectUrl && !loading && !error && (
-        <iframe
-          key={pdfObjectUrl}
-          src={embeddedPdfUrl}
-          title={"Originele examenopgave " + number + " — " + sourceName}
-          className="min-h-[420px] w-full flex-1 bg-white"
-        />
+            referrerPolicy="no-referrer"
+          />
+        </>
       )}
     </div>
   );
