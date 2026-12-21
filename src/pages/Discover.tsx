@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
+import { PageTitle } from "@/components/PageTitle";
 
 type DiscoverTab = "apps" | "materials";
 
@@ -164,7 +165,7 @@ export default function Discover() {
 
   return (
     <div className="w-full">
-      <h1 className="sr-only">Ontdekken</h1>
+      <PageTitle className="mb-8">Ontdekken</PageTitle>
 
       {/* Same centered, animated segmented toggle as the Communities page. */}
       <div className="mb-8 flex items-center justify-center">
