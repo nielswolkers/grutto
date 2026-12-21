@@ -296,6 +296,11 @@ async function getStudySet(userId: string, setId: string) {
   const db = makeDb(userId);
   const { data: set } = await db.from("study_sets").select("*").eq("id", setId).maybeSingle();
   if (!set) return { error: "Niet gevonden" };
+  if (set.owner_id !== userId) {
+    const { data: libraryEntry } = await db.from("study_set_library")
+      .select("set_id").eq("user_id", userId).eq("set_id", setId).maybeSingle();
+    if (!libraryEntry) return { error: "Geen toegang tot deze studieset" };
+  }
   const { data: cards } = await db.from("study_cards").select("id, term, definition, position").eq("set_id", setId).order("position");
   return { id: set.id, title: set.title, description: set.description, emoji: set.emoji, subject_id: set.subject_id, cards: cards ?? [] };
 }
@@ -391,6 +396,13 @@ TOOLS:
 - list_calendar_events / create_calendar_event: agenda. Gebruik tijdzone Europe/Amsterdam.
 - list_notes / create_note: notities.
 - get_whiteboard: whiteboard-kaarten lezen.
+- get_app_overview: het overzicht van de volledige eigen Grutto-werkruimte.
+- list_grades: alle eigen Magister-schooljaren, cijfers en vakgemiddelden.
+- list_study_sessions: eigen studietijd, actieve timers en Pomodoro-sessies.
+- list_files: eigen bestanden en bestanden die expliciet met de gebruiker gedeeld zijn.
+- list_study_groups / list_group_posts: groepen en berichten waar de gebruiker lid van is.
+- list_exam_progress / list_exam_sessions: echte examenresultaten, voortgang, doelen en oefensessies.
+- list_notifications: eigen meldingen.
 
 ROUTING:
 - Studies/onderzoek/papers → search_scholar.
@@ -399,17 +411,29 @@ ROUTING:
 - Vragen over planning, huiswerk, deadlines, "wat moet ik doen" → list_tasks en/of list_calendar_events.
 - "Zet in mijn agenda / plan in" → create_calendar_event. "Voeg taak toe" → create_task.
 - Vragen over notities of whiteboard → list_notes / get_whiteboard.
+- Brede vragen over "mijn Grutto", "wat weet je over mijn planning/studie" of "hoe sta ik ervoor" → get_app_overview.
+- Cijfers, gemiddelden, vakken en Magister → list_grades en/of list_subjects.
+- Studietijd, Pomodoro en timerhistorie → list_study_sessions.
+- Bestanden, gedeelde documenten en mappen → list_files.
+- Studiegroepen of groepsberichten → eerst list_study_groups; daarna list_group_posts voor een groep waarvan de gebruiker lid is.
+- Examenresultaten en echte beheersing → list_exam_progress; open of afgeronde oefenexamens → list_exam_sessions.
+- Meldingen → list_notifications.
 - Wanneer de leerling in Examentraining aangeeft welke thema's op het examen komen, welke stof zeker geleerd moet worden of welk beheersingsdoel gewenst is → save_exam_goals. Sla uitsluitend expliciet genoemde thema's op; verzin geen examendelen.
 - In Examentraining kan je originele, zelf opgestelde oefenvragen maken. Noem deze altijd AI-oefenvragen en presenteer ze nooit als officiële examenopgaven. Stel bij oefenen één vraag tegelijk en wacht op het antwoord voordat je de uitwerking geeft.
 - Verwar doelstellingen nooit met behaalde voortgang. Wijzig of verzin geen nakijkscores; de voortgangsgrafiek komt uit echte nagekeken antwoorden.
 - Vraag over eigen studiesets → list_study_sets, evt. get_study_set.
 - "Maak een studieset over..." → create_study_set.
 - "Voeg kaart toe / pas studieset aan" → eerst list_study_sets als id onbekend, dan update_study_set.
+- De meegestuurde app_context vertelt op welke Grutto-pagina de gebruiker zich bevindt. Gebruik die context om de vraag te begrijpen, maar haal feitelijke privégegevens altijd via de bijbehorende tools op.
+- Alle persoonlijke gegevens zijn uitsluitend gegevens van de geverifieerde ingelogde gebruiker. Gebruik of onthul nooit data van andere Grutto-accounts; bij groepen uitsluitend inhoud uit groepen waar de gebruiker eigenaar of geaccepteerd lid is.
 - Bij vragen over eigen gegevens: zet het volledige antwoord (lijstjes met regeleinden, datums in het Nederlands) in "intro" en laat results leeg.
 
 INTELLIGENTIE:
 - Verzin synoniemen en vertalingen (EN↔NL) voor brede dekking.
-- Doe meerdere zoekrondes als de eerste dun is.
+- Voor breed of wetenschappelijk onderzoek: zoek gericht in OpenAlex, vertaal en verbreed de query waar nodig, stel expliciete periode-/taalfilters in en doe meerdere zoekrondes als de eerste dun is.
+- Beoordeel wetenschappelijke bronnen op relevantie, publicatiejaar, venue, citaties en Open Access-status; citaties zijn context en geen zelfstandig kwaliteitsbewijs.
+- Scheid peer-reviewed onderzoek, preprints, nieuws, persberichten en blogs duidelijk. Verzin geen auteurs, jaartallen, DOI's, abstracts of citaties.
+- Maak Harvard-bronvermeldingen uitsluitend op basis van opgehaalde metadata. Noem beperkingen of ontbrekende metadata expliciet.
 - Respecteer expliciete jaar/auteur/bron filters letterlijk.
 - Als gebruiker bijlagen heeft meegestuurd (afbeeldingen of bestanden), analyseer ze en gebruik ze in je antwoord.
 
@@ -451,13 +475,172 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "list_notes", description: "Haal notities op, optioneel met zoekterm of map.", parameters: { type: "object", properties: { search: { type: "string" }, folder_name: { type: "string" } } } } },
   { type: "function", function: { name: "create_note", description: "Maak een notitie.", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" }, folder_name: { type: "string" }, is_pinned: { type: "boolean" } }, required: ["title"] } } },
   { type: "function", function: { name: "get_whiteboard", description: "Lees de whiteboards van de gebruiker (kaarten: notities, todo's, links).", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "get_app_overview", description: "Lees een compact overzicht van de volledige eigen Grutto-werkruimte: profiel, vakken, Magister, cijfers, taken, agenda, studietijd, examenvoortgang, studiesets, notities en bestanden.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "list_grades", description: "Lees geïmporteerde Magister-cijfers, vakgemiddelden en schooljaarvakken van de gebruiker.", parameters: { type: "object", properties: { subject: { type: "string" }, school_year: { type: "string" } } } } },
+  { type: "function", function: { name: "list_study_sessions", description: "Lees eigen studie- en Pomodoro-sessies, inclusief actieve timer, vak, duur en periode.", parameters: { type: "object", properties: { from: { type: "string", description: "ISO datum/tijd" }, to: { type: "string", description: "ISO datum/tijd" }, subject: { type: "string" }, pomodoro_only: { type: "boolean" } } } } },
+  { type: "function", function: { name: "list_files", description: "Doorzoek bestandsnamen en mappen van de gebruiker, inclusief bestanden die met hem/haar gedeeld zijn. Geeft metadata en links, geen toegang tot bestanden van willekeurige andere accounts.", parameters: { type: "object", properties: { search: { type: "string" }, favorites_only: { type: "boolean" } } } } },
+  { type: "function", function: { name: "list_study_groups", description: "Lees de studiegroepen waarvan de gebruiker eigenaar of geaccepteerd lid is.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "list_group_posts", description: "Lees recente berichten in een studiegroep waarvan de gebruiker lid is of eigenaar is.", parameters: { type: "object", properties: { group_id: { type: "string" }, limit: { type: "number" } }, required: ["group_id"] } } },
+  { type: "function", function: { name: "list_exam_progress", description: "Lees echte nagekeken examenvoortgang, scores en opgeslagen examendoelen. Verzin of wijzig nooit behaalde cijfers.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
+  { type: "function", function: { name: "list_exam_sessions", description: "Lees de eigen oefensessies en volledige oefenexamens, inclusief status en resultaten.", parameters: { type: "object", properties: { subject: { type: "string" }, status: { type: "string", enum: ["active","completed"] } } } } },
+  { type: "function", function: { name: "list_notifications", description: "Lees de eigen Grutto-meldingen.", parameters: { type: "object", properties: { unread_only: { type: "boolean" } } } } },
 ];
 TOOLS.push(...(PERSONAL_TOOLS as any));
 
-let currentWhiteboard: any = null;
-
-async function runPersonalTool(name: string, args: any, userId: string) {
+async function runPersonalTool(name: string, args: any, userId: string, whiteboard: any) {
   const db = makeDb(userId);
+  if (name === "get_app_overview") {
+    const now = new Date();
+    const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const to = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const [
+      profileResult, subjectsResult, yearsResult, tasksResult, calendarResult,
+      studyResult, examProfileResult, progressResult, goalsResult, examSessionsResult,
+      filesResult, notesResult, groupsResult,
+    ] = await Promise.all([
+      db.from("profiles").select("username, full_name, display_name").eq("user_id", userId).maybeSingle(),
+      db.from("subjects").select("id, name, emoji").eq("user_id", userId).order("sort_order"),
+      db.from("magister_years").select("label, begin_date, end_date, courses, grades, course_averages, attendance").eq("user_id", userId).order("begin_date", { ascending: false }).limit(8),
+      db.from("tasks").select("id, title, description, due_date, due_time, priority, completed").eq("user_id", userId).order("due_date").limit(80),
+      db.from("calendar_events").select("id, title, start_time, end_time, all_day, location, event_type").eq("user_id", userId).gte("start_time", from).lte("start_time", to).order("start_time").limit(100),
+      db.from("study_sessions").select("id, subject_name, started_at, ended_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at, is_pomodoro").eq("user_id", userId).gte("started_at", from).order("started_at", { ascending: false }).limit(100),
+      db.from("exam_profiles").select("level, exam_year, selected_subjects").eq("user_id", userId).maybeSingle(),
+      db.from("exam_progress").select("level, subject, domain_code, domain_title, attempts, scored_attempts, earned_points, total_points, last_practiced_at").eq("user_id", userId).limit(160),
+      db.from("exam_goals").select("level, subject, topic, section, target_percentage, target_date, notes, is_exam_topic").eq("user_id", userId).limit(120),
+      db.from("exam_sessions").select("id, title, subject, level, mode, status, started_at, updated_at, earned_points, total_points").eq("user_id", userId).order("updated_at", { ascending: false }).limit(25),
+      db.from("files").select("id, filename, file_type, file_size, folder_id, is_favorite, upload_date").eq("owner_id", userId).is("deleted_at", null).order("upload_date", { ascending: false }).limit(60),
+      db.from("notes").select("id, title, folder_name, is_pinned, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(40),
+      db.from("study_groups").select("id, name, bio, is_public, owner_id, created_at").eq("owner_id", userId).limit(40),
+    ]);
+    const studySets = await listStudySets(userId);
+    return {
+      profile: profileResult.data || null,
+      subjects: subjectsResult.data || [],
+      magister_school_years: yearsResult.data || [],
+      tasks: tasksResult.data || [],
+      calendar_events: calendarResult.data || [],
+      study_sessions: studyResult.data || [],
+      exam_profile: examProfileResult.data || null,
+      exam_progress: progressResult.data || [],
+      exam_goals: goalsResult.data || [],
+      exam_sessions: examSessionsResult.data || [],
+      files: filesResult.data || [],
+      notes: notesResult.data || [],
+      owned_study_groups: groupsResult.data || [],
+      study_sets: studySets,
+      window: { from, to, timezone: "Europe/Amsterdam" },
+    };
+  }
+  if (name === "list_grades") {
+    const { data, error } = await db.from("magister_years")
+      .select("label, begin_date, end_date, courses, grades, course_averages, attendance")
+      .eq("user_id", userId).order("begin_date", { ascending: false }).limit(12);
+    if (error) return { error: error.message };
+    const filtered = (data || []).map((year: any) => {
+      const matchCourse = (course: any) => !args.subject || String(course || "").toLocaleLowerCase("nl-NL").includes(String(args.subject).toLocaleLowerCase("nl-NL"));
+      const grades = (Array.isArray(year.grades) ? year.grades : []).filter((row: any) => matchCourse(row.course));
+      const averages = (Array.isArray(year.course_averages) ? year.course_averages : []).filter((row: any) => matchCourse(row.course));
+      return { label: year.label, begin_date: year.begin_date, end_date: year.end_date, courses: (year.courses || []).filter(matchCourse), grades, course_averages: averages, attendance: year.attendance };
+    }).filter((year: any) => !args.school_year || String(year.label || "").toLowerCase().includes(String(args.school_year).toLowerCase()));
+    return { data: filtered };
+  }
+  if (name === "list_study_sessions") {
+    let q = db.from("study_sessions").select("id, subject_name, started_at, ended_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at, is_pomodoro")
+      .eq("user_id", userId).order("started_at", { ascending: false }).limit(250);
+    if (args.from) q = q.gte("started_at", args.from);
+    if (args.to) q = q.lte("started_at", args.to);
+    if (args.subject) q = q.ilike("subject_name", "%" + String(args.subject).slice(0, 80) + "%");
+    if (args.pomodoro_only === true) q = q.eq("is_pomodoro", true);
+    const { data, error } = await q;
+    return error ? { error: error.message } : { data: data || [] };
+  }
+  if (name === "list_files") {
+    let q = db.from("files").select("id, filename, file_type, file_size, storage_url, folder_id, is_favorite, upload_date, updated_at")
+      .eq("owner_id", userId).is("deleted_at", null).order("upload_date", { ascending: false }).limit(100);
+    if (args.favorites_only === true) q = q.eq("is_favorite", true);
+    if (args.search) q = q.ilike("filename", "%" + String(args.search).replace(/[,%()]/g, "").slice(0, 80) + "%");
+    const { data: ownFiles, error } = await q;
+    if (error) return { error: error.message };
+    const { data: shares } = await db.from("file_shares").select("file_id").eq("shared_with_user_id", userId).limit(100);
+    const sharedIds = (shares || []).map((row: any) => row.file_id).filter(Boolean);
+    let sharedFiles: any[] = [];
+    if (sharedIds.length) {
+      let sharedQuery = db.from("files").select("id, filename, file_type, file_size, storage_url, folder_id, is_favorite, upload_date, updated_at")
+        .in("id", sharedIds).is("deleted_at", null).limit(100);
+      if (args.search) sharedQuery = sharedQuery.ilike("filename", "%" + String(args.search).replace(/[,%()]/g, "").slice(0, 80) + "%");
+      const { data } = await sharedQuery;
+      sharedFiles = data || [];
+    }
+    const merged = [...(ownFiles || []), ...sharedFiles];
+    return { data: [...new Map(merged.map((row: any) => [row.id, row])).values()] };
+  }
+  if (name === "list_study_groups") {
+    const { data: owned, error: ownedError } = await db.from("study_groups")
+      .select("id, name, bio, owner_id, is_public, created_at").eq("owner_id", userId).limit(60);
+    if (ownedError) return { error: ownedError.message };
+    const { data: memberships, error: memberError } = await db.from("group_members")
+      .select("group_id, status").eq("user_id", userId).eq("status", "accepted").limit(100);
+    if (memberError) return { error: memberError.message };
+    const groupIds = (memberships || []).map((row: any) => row.group_id).filter(Boolean);
+    let memberGroups: any[] = [];
+    if (groupIds.length) {
+      const { data } = await db.from("study_groups")
+        .select("id, name, bio, owner_id, is_public, created_at").in("id", groupIds).limit(100);
+      memberGroups = data || [];
+    }
+    return { data: [...new Map([...(owned || []), ...memberGroups].map((row: any) => [row.id, row])).values()] };
+  }
+  if (name === "list_group_posts") {
+    const groupId = String(args.group_id || "");
+    if (!groupId) return { error: "group_id ontbreekt" };
+    const { data: group } = await db.from("study_groups").select("id, owner_id, name").eq("id", groupId).maybeSingle();
+    if (!group) return { error: "Studiegroep niet gevonden" };
+    if (group.owner_id !== userId) {
+      const { data: membership } = await db.from("group_members").select("id")
+        .eq("group_id", groupId).eq("user_id", userId).eq("status", "accepted").maybeSingle();
+      if (!membership) return { error: "Je bent geen lid van deze studiegroep" };
+    }
+    const limit = Math.max(1, Math.min(50, Number(args.limit) || 25));
+    const { data, error } = await db.from("group_messages")
+      .select("id, group_id, sender_id, content, image_url, video_url, file_url, file_name, study_set_id, is_pinned, created_at")
+      .eq("group_id", groupId).order("created_at", { ascending: false }).limit(limit);
+    return error ? { error: error.message } : { group, data: data || [] };
+  }
+  if (name === "list_exam_progress") {
+    let progressQuery = db.from("exam_progress")
+      .select("level, subject, domain_code, domain_title, attempts, scored_attempts, earned_points, total_points, last_practiced_at")
+      .eq("user_id", userId).limit(200);
+    let goalsQuery = db.from("exam_goals")
+      .select("level, subject, topic, section, target_percentage, target_date, notes, is_exam_topic")
+      .eq("user_id", userId).limit(150);
+    if (args.subject) {
+      progressQuery = progressQuery.eq("subject", args.subject);
+      goalsQuery = goalsQuery.eq("subject", args.subject);
+    }
+    if (args.level === "HAVO" || args.level === "VWO") {
+      progressQuery = progressQuery.eq("level", args.level);
+      goalsQuery = goalsQuery.eq("level", args.level);
+    }
+    const [progress, goals] = await Promise.all([progressQuery, goalsQuery]);
+    return { progress: progress.data || [], goals: goals.data || [], errors: [progress.error?.message, goals.error?.message].filter(Boolean) };
+  }
+  if (name === "list_exam_sessions") {
+    let q = db.from("exam_sessions")
+      .select("id, title, subject, level, mode, status, started_at, updated_at, earned_points, total_points")
+      .eq("user_id", userId).order("updated_at", { ascending: false }).limit(100);
+    if (args.subject) q = q.eq("subject", args.subject);
+    if (args.status === "active" || args.status === "completed") q = q.eq("status", args.status);
+    const { data, error } = await q;
+    return error ? { error: error.message } : { data: data || [] };
+  }
+  if (name === "list_notifications") {
+    let q = db.from("notifications")
+      .select("id, type, message, read_status, created_at")
+      .eq("recipient_id", userId).order("created_at", { ascending: false }).limit(100);
+    if (args.unread_only === true) q = q.eq("read_status", false);
+    const { data, error } = await q;
+    return error ? { error: error.message } : { data: data || [] };
+  }
   if (name === "save_exam_goals") {
     const level = args.level === "HAVO" || args.level === "VWO" ? args.level : null;
     const subject = String(args.subject || "").trim().slice(0, 100);
@@ -528,12 +711,12 @@ async function runPersonalTool(name: string, args: any, userId: string) {
     return error ? { error: error.message } : { data };
   }
   if (name === "get_whiteboard") {
-    return currentWhiteboard ? { data: currentWhiteboard } : { error: "Geen whiteboard-gegevens beschikbaar op dit apparaat." };
+    return whiteboard ? { data: whiteboard } : { error: "Geen whiteboard-gegevens beschikbaar op dit apparaat." };
   }
   return null;
 }
 
-async function runTool(name: string, args: any, userId: string) {
+async function runTool(name: string, args: any, userId: string, whiteboard: any) {
   if (name === "search_scholar") return await openAlexSearch(args);
   if (name === "search_news") return await firecrawlNewsSearch(args);
   if (userId === "anon") return { error: "Niet ingelogd" };
@@ -541,20 +724,22 @@ async function runTool(name: string, args: any, userId: string) {
   if (name === "get_study_set") return await getStudySet(userId, args.set_id);
   if (name === "create_study_set") return await createStudySetTool(userId, args);
   if (name === "update_study_set") return await updateStudySetTool(userId, args);
-  const personal = await runPersonalTool(name, args, userId);
+  const personal = await runPersonalTool(name, args, userId, whiteboard);
   if (personal) return personal;
   return { error: `Onbekende tool: ${name}` };
 }
 
-function decodeJwtUserId(authHeader: string | null): string | null {
-  if (!authHeader) return null;
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  const parts = token.split(".");
-  if (parts.length < 2) return null;
+async function verifyAuthenticatedUser(authHeader: string | null): Promise<string | null> {
+  const token = authHeader?.replace(/^Bearer\s+/i, "").trim();
+  if (!token || !SUPABASE_URL || !SERVICE_ROLE) return null;
   try {
-    const payload = JSON.parse(atob(parts[1].replace(/-/g,"+").replace(/_/g,"/")));
-    return payload?.sub ?? null;
-  } catch { return null; }
+    const verifier = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await verifier.auth.getUser(token);
+    if (error || !data.user?.id) return null;
+    return data.user.id;
+  } catch {
+    return null;
+  }
 }
 
 // Convert frontend attachments into OpenAI-compatible multimodal content parts.
@@ -591,15 +776,22 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Prompt required" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
     }
 
-    const userId = decodeJwtUserId(req.headers.get("Authorization")) || "anon";
+    const userId = await verifyAuthenticatedUser(req.headers.get("Authorization"));
+    if (!userId) {
+      return new Response(JSON.stringify({ error: "Je sessie is verlopen. Log opnieuw in om Grutto AI te gebruiken." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json" } });
+    }
 
     // Build conversation
     const history = incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-10);
-    currentWhiteboard = body.whiteboard ?? null;
+    const whiteboard = body.whiteboard ?? null;
     const nowNl = new Date().toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
     const examContext = body.exam_context && typeof body.exam_context === "object" && body.exam_context.purpose === "examentraining" ? body.exam_context : null;
+    const appContext = body.app_context && typeof body.app_context === "object" ? body.app_context : null;
+    const contextSystem = appContext
+      ? `\n\nGRUTTO-PAGINACONTEXT (actuele pagina en eventuele geselecteerde inhoud):\n${JSON.stringify(appContext).slice(0, 14000)}\nGebruik dit om verwijzingen als "dit", "hier" en "deze pagina" te begrijpen. Raadpleeg de relevante tools voor actuele gegevens; de paginacontext is geen volledige databasekopie.`
+      : "";
     const examSystem = examContext ? `\n\nEXAMENTRAINER-CONTEXT (gebruik dit als actuele persoonlijke context):\n${JSON.stringify(examContext).slice(0, 12000)}\n\nIn deze chat ben je specifiek de examencoach. Gebruik het automatische HAVO/VWO-niveau en de vakken uit deze context. Bij verzoeken om doelen of examenstof vast te leggen, sla de concreet genoemde thema's op met save_exam_goals voor het geselecteerde vak (of een expliciet genoemd ander vak). Als het vak of thema onduidelijk is, vraag één gerichte verduidelijking in plaats van iets te verzinnen. Genereer waar gevraagd zelf nieuwe, originele AI-oefenvragen op het juiste niveau; geef niet direct de uitwerking, maar laat de leerling eerst antwoorden. Noem oefenvragen niet officieel. Gebruik de meegegeven echte voortgang om zwakke thema's aan te wijzen, maar wijzig geen nakijkscores.` : "";
-    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}${examSystem}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
+    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}${contextSystem}${examSystem}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
     for (let i = 0; i < history.length; i++) {
       const m = history[i];
       const isLast = i === history.length - 1;
@@ -643,7 +835,7 @@ Deno.serve(async (req) => {
         for (const call of toolCalls) {
           let args: any = {};
           try { args = JSON.parse(call.function?.arguments ?? "{}"); } catch { /* noop */ }
-          const result = await runTool(call.function?.name, args, userId);
+          const result = await runTool(call.function?.name, args, userId, whiteboard);
           const items = (result?.results ?? []) as any[];
           for (const r of items) {
             const key = (r.link || r.title || "").toString().toLowerCase();
