@@ -18,6 +18,7 @@ import {
 } from "@/data/examDomains";
 import { inferExamLevelFromMagisterYears } from "@/lib/magister";
 import { ExamSourcePreview, readOfficialExamDuration } from "@/components/ExamSourcePreview";
+import { FormulaText } from "@/components/FormulaText";
 
 type ExamPaper = {
   id: string;
@@ -1431,7 +1432,7 @@ function ExamSessionRunner({
                   const examItem = items.find((entry) => entry.id === row.id);
                   return <div key={row.id} className="border-t pt-3">
                     <div className="flex items-center justify-between gap-3 text-sm"><span className="font-medium">{examItem?.number || row.id} · {examItem?.title || "Vraagonderdeel"}</span><strong className="tabular-nums">{row.score == null ? "—" : row.score + " / " + row.max_points}</strong></div>
-                    {row.feedback && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{row.feedback}</p>}
+                    {row.feedback && <div className="mt-1 text-sm text-muted-foreground"><FormulaText text={row.feedback} /></div>}
                   </div>;
                 })}
               </div>
@@ -1519,11 +1520,11 @@ function ExamSessionRunner({
                         ? <Badge variant="outline">{review.score_basis === "official" ? "Correctievoorschrift" : "Uitwerkingenmodel"} · {review.score} / {review.max_points} punten</Badge>
                         : <Badge variant="secondary">Geen betrouwbare puntenscore</Badge>}
                     </div>
-                    {review.verdict && <p className="text-sm font-medium">{review.verdict}</p>}
+                    {review.verdict && <div className="text-sm font-medium"><FormulaText text={review.verdict} /></div>}
                     {review.explanation && (
                       <div>
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg</p>
-                        <p className="whitespace-pre-wrap text-sm">{review.explanation}</p>
+                        <div className="text-sm"><FormulaText text={review.explanation} /></div>
                       </div>
                     )}
                     {review.criteria?.length > 0 && (
@@ -1542,7 +1543,7 @@ function ExamSessionRunner({
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0">
                                     {available !== null && <span className="mr-1.5 whitespace-nowrap font-medium text-muted-foreground">({available} pt)</span>}
-                                    <span className="font-medium">{criterion.criterion}</span>
+                                    <span className="font-medium"><FormulaText text={criterion.criterion} /></span>
                                   </div>
                                   {available !== null && (
                                     <Badge variant="outline" className="shrink-0 rounded-full tabular-nums">
@@ -1550,7 +1551,7 @@ function ExamSessionRunner({
                                     </Badge>
                                   )}
                                 </div>
-                                {criterion.feedback && <p className="mt-1 text-sm text-muted-foreground">{criterion.feedback}</p>}
+                                {criterion.feedback && <div className="mt-1 text-sm text-muted-foreground"><FormulaText text={criterion.feedback} /></div>}
                               </li>
                             );
                           })}
@@ -1584,7 +1585,7 @@ function ExamSessionRunner({
                     {questionResponse && (
                       <div className="rounded-xl border bg-muted/30 p-4">
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg van Grutto</p>
-                        <p className="whitespace-pre-wrap text-sm">{questionResponse}</p>
+                        <div className="text-sm"><FormulaText text={questionResponse} /></div>
                       </div>
                     )}
                   </div>
