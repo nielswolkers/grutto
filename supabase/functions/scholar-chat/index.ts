@@ -463,10 +463,6 @@ async function runPersonalTool(name: string, args: any, userId: string) {
     const subject = String(args.subject || "").trim().slice(0, 100);
     const topics = Array.isArray(args.topics) ? args.topics.slice(0, 60) : [];
     if (!level || !subject || !topics.length) return { error: "Geef een geldig niveau, vak en ten minste één expliciet genoemd thema op." };
-    if (args.replace_existing === true) {
-      const { error: deleteError } = await db.from("exam_goals").delete().eq("level", level).eq("subject", subject).eq("user_id", userId);
-      if (deleteError) return { error: "Bestaande examendoelen konden niet worden vervangen: " + deleteError.message };
-    }
     const rows = topics.map((item: any) => ({
       user_id: userId,
       level,
@@ -480,7 +476,12 @@ async function runPersonalTool(name: string, args: any, userId: string) {
       updated_at: new Date().toISOString(),
     })).filter((item: any) => item.topic);
     if (!rows.length) return { error: "Er zijn geen geldige thema's om op te slaan." };
-    const { data, error } = await db.from("exam_goals").upsert(rows, { onConflict: "user_id,level,subject,topic" }).select("id,level,subject,topic,section,target_percentage,target_date,notes");
+    const uniqueRows = [...new Map(rows.map((row: any) => [row.topic.toLocaleLowerCase("nl-NL"), row])).values()];
+    if (args.replace_existing === true) {
+      const { error: deleteError } = await db.from("exam_goals").delete().eq("level", level).eq("subject", subject).eq("user_id", userId);
+      if (deleteError) return { error: "Bestaande examendoelen konden niet worden vervangen: " + deleteError.message };
+    }
+    const { data, error } = await db.from("exam_goals").upsert(uniqueRows, { onConflict: "user_id,level,subject,topic" }).select("id,level,subject,topic,section,target_percentage,target_date,notes");
     return error ? { error: "Examendoelen opslaan mislukt: " + error.message } : { data, saved_count: data?.length || rows.length, level, subject };
   }
   if (name === "list_subjects") {
