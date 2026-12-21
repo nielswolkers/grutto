@@ -36,7 +36,7 @@ jobs:
             src-tauri -> target
 
       - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
 
       - name: Generate native macOS app icon
         run: bash scripts/generate-macos-icon.sh
