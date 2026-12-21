@@ -939,7 +939,7 @@ export default function Examentraining() {
       </div>
 
       {/* Independent exam-mode selector, styled to match Discover without sharing its component. */}
-      <div className="mb-6 flex items-center justify-center">
+      <div className="mb-8 flex items-center justify-center">
         <div className="relative inline-flex min-w-[400px] max-w-[400px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
           <div
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
