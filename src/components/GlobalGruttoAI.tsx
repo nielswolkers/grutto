@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUp, BookOpen, Copy, ExternalLink, FileText, Image as ImageIcon,
   Loader2, PanelLeft, Paperclip, Plus, Search, Sparkles, Star, Trash2, X,
@@ -54,12 +54,14 @@ type ResultItem = {
   kind?: "press_release" | "blog" | null;
 };
 type StudySetRef = { id: string; title: string; emoji?: string; action: "created" | "updated" };
+type AppAction = { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string };
 type AssistantPayload = {
   intro?: string;
   results?: ResultItem[];
   comparison?: string;
   followUps?: string[];
   study_sets?: StudySetRef[];
+  app_action?: AppAction | null;
 };
 type Message = {
   id: string;
@@ -174,7 +176,7 @@ function stripUiMarkup(value: unknown): string {
 }
 
 function parsePayload(content: string, payload?: AssistantPayload): AssistantPayload {
-  if (payload && (payload.results?.length || payload.study_sets?.length || payload.intro || payload.comparison)) return payload;
+  if (payload && (payload.results?.length || payload.study_sets?.length || payload.app_action || payload.intro || payload.comparison)) return payload;
   const cleaned = content || "";
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
@@ -187,12 +189,13 @@ function parsePayload(content: string, payload?: AssistantPayload): AssistantPay
         comparison: stripUiMarkup(parsed.comparison),
         followUps: Array.isArray(parsed.followUps) ? parsed.followUps.map(stripUiMarkup).filter(Boolean) : [],
         study_sets: Array.isArray(parsed.study_sets) ? parsed.study_sets : [],
+        app_action: parsed.app_action?.type === "start_exam_practice" ? parsed.app_action : null,
       };
     } catch {
       // Render a plain-text answer instead.
     }
   }
-  return payload || { intro: stripUiMarkup(content), results: [], comparison: "", followUps: [], study_sets: [] };
+  return payload || { intro: stripUiMarkup(content), results: [], comparison: "", followUps: [], study_sets: [], app_action: null };
 }
 
 function ensureProtocol(value: string) {
@@ -241,6 +244,7 @@ function readWhiteboard() {
 export default function GlobalGruttoAI() {
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -476,6 +480,7 @@ export default function GlobalGruttoAI() {
         comparison: stripUiMarkup(data?.comparison || ""),
         followUps: Array.isArray(data?.followUps) ? data.followUps.map(stripUiMarkup).filter(Boolean) : [],
         study_sets: Array.isArray(data?.study_sets) ? data.study_sets : [],
+        app_action: data?.app_action?.type === "start_exam_practice" ? data.app_action : null,
       };
       if (data?.search?.log?.some((entry: any) => entry.tool === "save_exam_goals")) {
         window.dispatchEvent(new Event("grutto-ai-goals-updated"));
@@ -498,6 +503,10 @@ export default function GlobalGruttoAI() {
       if (saveAssistantError) throw saveAssistantError;
       assistant.id = savedAssistant.id;
       setMessages((current) => [...current, assistant]);
+      if (payload.app_action?.type === "start_exam_practice") {
+        setOpen(false);
+        navigate("/examentraining", { state: { gruttoAiAction: payload.app_action } });
+      }
       await supabase.from("scholar_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId).eq("user_id", user.id);
       void loadThreads();
       void loadStarred();
