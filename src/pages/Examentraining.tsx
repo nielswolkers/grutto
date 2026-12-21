@@ -19,7 +19,7 @@ import {
   examDomainSeeds, EXAM_SUBJECT_OPTIONS, BIOLOGY_THEME_SEEDS,
   type ExamLevel, normalizeExamSubject,
 } from "@/data/examDomains";
-import { filterVisibleStudySubjects, getCurrentMagisterCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
+import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
 import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamGruttoAiPanel } from "@/components/ExamGruttoAiPanel";
 import gruttoIcon from "@/assets/grutto-icon.png";
@@ -230,8 +230,7 @@ export default function Examentraining() {
   const [level, setLevel] = useState<ExamLevel | "">("");
   const [subject, setSubject] = useState("");
   const [profileReady, setProfileReady] = useState(false);
-  const [subjectRows, setSubjectRows] = useState<any[]>([]);
-  const [schoolSubjects, setSchoolSubjects] = useState<string[]>([]);
+  const [subjectRows, setSubjectRows] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<"practice" | "exam">("practice");
   const [aiOpen, setAiOpen] = useState(false);
@@ -268,12 +267,11 @@ export default function Examentraining() {
     const load = async () => {
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const [
-        profileResult, subjectResult, currentMagisterCourses, progressResult,
+        profileResult, magisterExamCourses, progressResult,
         sessionResult, activityResult, domainResult, magisterYearsResult, goalsResult,
       ] = await Promise.all([
         db.from("exam_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-        db.from("subjects").select("*").eq("user_id", user.id).order("sort_order"),
-        getCurrentMagisterCourses(user.id),
+        getCurrentMagisterExamCourses(user.id),
         db.from("exam_progress").select("*").eq("user_id", user.id),
         db.from("exam_sessions").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12),
         db.from("exam_sessions").select("id,subject,level,answers,updated_at,started_at,mode").eq("user_id", user.id).gte("updated_at", sevenDaysAgo).order("updated_at", { ascending: true }).limit(300),
@@ -290,14 +288,12 @@ export default function Examentraining() {
       const initialLevel = importedLevel || savedLevel || "";
       if (initialLevel) setLevel(initialLevel);
 
-      const visibleSubjects = filterVisibleStudySubjects(subjectResult.data || [], currentMagisterCourses)
-        .map((row: any) => ({ ...row, name: normalizeExamSubject(String(row.name || "")) }))
-        .filter((row: any) => EXAM_SUBJECT_OPTIONS.includes(row.name))
-        .filter((row: any) => initialLevel !== "HAVO" || !["Grieks", "Latijn", "Wiskunde C"].includes(row.name));
-      const uniqueSubjects = [...new Map(visibleSubjects.map((row: any) => [row.name, row])).values()];
-      setSubjectRows(uniqueSubjects);
-      const availableSubjects = uniqueSubjects.map((row: any) => row.name);
-      setSchoolSubjects(availableSubjects);
+      const availableSubjects = [...new Set((magisterExamCourses || [])
+        .map((course: string) => normalizeExamSubject(String(course || "")))
+        .filter((course: string) => EXAM_SUBJECT_OPTIONS.includes(course))
+        .filter((course: string) => initialLevel !== "HAVO" || !["Grieks", "Latijn", "Wiskunde C"].includes(course)))];
+      const examSubjectRows = availableSubjects.map((name) => ({ id: name, name }));
+      setSubjectRows(examSubjectRows);
 
       const savedSubject = normalizeExamSubject(String(profile?.selected_subjects?.[0] || ""));
       const initialSubject = availableSubjects.includes(savedSubject) ? savedSubject : (availableSubjects[0] || "");
@@ -923,28 +919,56 @@ export default function Examentraining() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Examenjaar 2027 · {level} · niveau automatisch via Magister</p>
         </div>
         <button
           type="button"
           aria-label="Open Grutto AI"
           title="Grutto AI"
           onClick={() => setAiOpen(true)}
-          className="group relative mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="group relative mr-1 flex h-[55px] w-[55px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span
             aria-hidden="true"
-            className="absolute -inset-1 rounded-full opacity-90 blur-[7px] animate-[spin_5s_linear_infinite]"
-            style={{ background: "conic-gradient(from 0deg, #22c55e, #ef4444, #f97316, #3b82f6, #22c55e)" }}
+            className="absolute -inset-0.5 rounded-full opacity-45 blur-[4px] animate-[spin_5s_linear_infinite]"
+            style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.72), rgba(239,68,68,0.72), rgba(249,115,22,0.72), rgba(59,130,246,0.72), rgba(34,197,94,0.72))" }}
           />
-          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white">
-            <img src={gruttoIcon} alt="" className="h-7 w-7 object-contain" />
+          <span className="relative flex h-[55px] w-[55px] items-center justify-center rounded-full bg-white">
+            <img src={gruttoIcon} alt="" className="h-8 w-8 object-contain" />
           </span>
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
+      {/* Independent exam-mode selector, styled to match Discover without sharing its component. */}
+      <div className="mb-6 flex items-center justify-center">
+        <div className="relative inline-flex min-w-[400px] max-w-[400px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
+          <div
+            className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+            style={{
+              width: "calc(50% - 4px)",
+              left: trainingMode === "practice" ? "4px" : "calc(50% + 0px)",
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setTrainingMode("practice")}
+            aria-pressed={trainingMode === "practice"}
+            className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "practice" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            Oefenen
+          </button>
+          <button
+            type="button"
+            onClick={() => setTrainingMode("exam")}
+            aria-pressed={trainingMode === "exam"}
+            className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            Oefenexamen
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-5 flex min-w-0 items-center">
+        <div className="inline-flex h-10 w-full min-w-0 items-center gap-1 rounded-full bg-muted p-1">
           <button
             type="button"
             aria-pressed={selectedSubjectId === null}
@@ -956,9 +980,9 @@ export default function Examentraining() {
             }}
             className={"relative z-10 flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition " + (selectedSubjectId === null ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
           >
-            Alle flashcards
+            Alle vakken
           </button>
-          <HorizontalScrollFade className="flex h-8 w-fit min-w-0 max-w-[min(70vw,680px)] shrink gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <HorizontalScrollFade className="flex h-8 min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {subjectRows.map((row) => (
               <button
                 key={row.id}
@@ -974,39 +998,13 @@ export default function Examentraining() {
                     selectSubject(row);
                   }
                 }}
-                className={"flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition " + (selectedSubjectId === row.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+                className={"flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition " + (selectedSubjectId === row.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
               >
-                <span>{row.emoji || "📚"}</span>
-                <span>{row.name}</span>
+                {row.name}
               </button>
             ))}
-            {subjectRows.length === 0 && <span className="px-3 py-1.5 text-sm text-muted-foreground">Geen vakken uit Magister beschikbaar.</span>}
+            {subjectRows.length === 0 && <span className="px-3 py-1.5 text-sm text-muted-foreground">Geen examenvakken in Magister gevonden.</span>}
           </HorizontalScrollFade>
-        </div>
-
-        <div className="flex justify-start sm:justify-end">
-          <div className="relative inline-flex h-11 w-full max-w-[400px] items-center rounded-full border bg-muted p-1 sm:w-[400px]">
-            <div
-              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-              style={{ width: "calc(50% - 4px)", left: trainingMode === "practice" ? "4px" : "calc(50% + 0px)" }}
-            />
-            <button
-              type="button"
-              aria-pressed={trainingMode === "practice"}
-              onClick={() => setTrainingMode("practice")}
-              className={"relative z-10 flex h-9 flex-1 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors " + (trainingMode === "practice" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-            >
-              Oefenen
-            </button>
-            <button
-              type="button"
-              aria-pressed={trainingMode === "exam"}
-              onClick={() => setTrainingMode("exam")}
-              className={"relative z-10 flex h-9 flex-1 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-            >
-              Oefenexamen
-            </button>
-          </div>
         </div>
       </div>
 
@@ -1027,7 +1025,7 @@ export default function Examentraining() {
                       <div className="flex items-center justify-between gap-3 text-sm">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorForSubject(row.name) }} />
-                          <span className="truncate">{row.emoji || "📚"} {row.name}</span>
+                          <span className="truncate">{row.name}</span>
                         </span>
                         <span className="shrink-0 tabular-nums text-muted-foreground">{row.percent === null ? "Nog geen score" : row.percent + "%"}</span>
                       </div>
@@ -1300,7 +1298,7 @@ export default function Examentraining() {
         selectedSubject={subject}
         selectedTopic={selectedTopic}
         selectedTopicSection={selectedTopicSection}
-        subjects={schoolSubjects}
+        subjects={subjectRows.map((row) => row.name)}
         progress={activeProgress}
         goals={examGoals}
         onGoalsChanged={() => void refreshExamGoals()}
