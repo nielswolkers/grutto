@@ -70,7 +70,7 @@
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.9",
     "zod": "^3.25.76",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "5.7.284"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
