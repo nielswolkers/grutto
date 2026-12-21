@@ -496,8 +496,11 @@ export default function Examentraining() {
         if (!examDurationMinutes) {
           throw new Error("De officiële examenduur kon niet betrouwbaar uit het voorblad worden vastgesteld. Dit examen start niet met een gegokte timer.");
         }
+        if (officialTotalMaxPoints === null || !Number.isFinite(Number(officialTotalMaxPoints)) || officialTotalMaxPoints <= 0) {
+          throw new Error("Het totaal aantal officiële scorepunten kon niet betrouwbaar worden vastgesteld. Dit examen start niet als de volledigheid van de vragenlijst onzeker is.");
+        }
         const calculatedMaximum = items.reduce((sum, item) => sum + Number(item.maxPoints || 0), 0);
-        if (officialTotalMaxPoints !== null && Math.abs(calculatedMaximum - officialTotalMaxPoints) > 0.01) {
+        if (Math.abs(calculatedMaximum - officialTotalMaxPoints) > 0.01) {
           throw new Error(`De herkende vragen tellen op tot ${calculatedMaximum} punten, terwijl het officiële examen ${officialTotalMaxPoints} punten vermeldt. Het examen wordt niet gestart met een onvolledige vragenlijst.`);
         }
       }
