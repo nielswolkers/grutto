@@ -128,7 +128,9 @@ Deno.serve(async (req) => {
     const questionSource = await fetchSource(questionUrl);
     const resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
     const markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
-    const normingSource = normingUrl ? await fetchSource(normingUrl) : null;
+    const normingHost = normingUrl ? new URL(normingUrl).hostname.toLowerCase() : "";
+    const normingIsOfficial = ["alleexamens.nl", "examenblad.nl"].some((domain) => normingHost === domain || normingHost.endsWith("." + domain));
+    const normingSource = normingUrl && normingIsOfficial ? await fetchSource(normingUrl) : null;
     const topic = String(body.topic || "").slice(0, 180);
     const questionNumber = String(body.question_number || "").slice(0, 80);
     const studentAnswer = String(body.student_answer || "").slice(0, 12000);
@@ -148,7 +150,7 @@ Deno.serve(async (req) => {
         title: String(item.title || "").slice(0, 180),
         domain: String(item.domain || "").slice(0, 180),
         answer: String(item.answer || "").slice(0, 12000),
-        known_max_points: Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
+        known_max_points: item.max_points !== null && item.max_points !== undefined && Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
       })).filter((item: any) => item.id && item.number);
       if (!examItems.length) return json({ error: "De antwoordenlijst bevat geen geldige vraagonderdelen." }, 400);
       const contentParts: any[] = [
@@ -194,9 +196,8 @@ Deno.serve(async (req) => {
       const returned = new Map<string, any>((Array.isArray(payload.results) ? payload.results : []).map((item: any) => [String(item.id), item]));
       const grades = examItems.map((item: any) => {
         const row = returned.get(item.id);
-        const max = item.known_max_points ?? (Number.isFinite(Number(row?.max_points)) ? Number(row.max_points) : null);
-        const score = row && Number.isFinite(Number(row.score)) ? Number(row.score) : null;
-        const valid = max !== null && max > 0 && score !== null && score >= 0 && score <= max;
+        const max = item.known_max_points ?? (row?.max_points !== null && row?.max_points !== undefined && Number.isFinite(Number(row.max_points)) ? Number(row.max_points) : null);
+        const score = row && row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score)) ? Number(row.score) : null;
         return {
           id: item.id,
           score: valid ? Number(score) : null,
@@ -240,7 +241,7 @@ Deno.serve(async (req) => {
         "Gebruik de exacte vraag- en deelvraagnummering zoals in de bron (bijv. 4, 4a, 4b).",
         "Geef per gevonden vraag een korte eigen label/titel, het relevante onderwerp, maximumscore als die letterlijk uit de bron of correctievoorschrift blijkt, en paginanummer als dat betrouwbaar zichtbaar is.",
         "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
-        "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"reason\":\"...\"}],\"note\":\"...\"}. Zonder expliciete puntenschaal in een vaksite-uitwerking is max_points exact 10.",
+        "Antwoord als JSON: {\\"questions\\":[{\\"number\\":\\"4a\\",\\"title\\":\\"...\\",\\"domain\\":\\"...\\",\\"max_points\\":2|null,\\"page\\":12|null,\\"reason\\":\\"...\\"}],\\"note\\":\\"...\\"}.",
         "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
         "Lees de officiële examenduur van het voorblad als die zichtbaar is en geef duur in minuten terug; als niet zichtbaar, gebruik null.",
         "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
