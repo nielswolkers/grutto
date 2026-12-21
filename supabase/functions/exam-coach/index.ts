@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
     if (studentAnswerImage) {
       if (mode !== "review") return json({ error: "Een antwoordfoto kan alleen bij gericht oefenen worden nagekeken." }, 400);
       if (studentAnswerImage.length > 3_200_000) return json({ error: "De antwoordfoto is te groot. Maak de foto opnieuw of kies een kleinere afbeelding." }, 413);
-      if (!/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(studentAnswerImage)) {
+      if (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(studentAnswerImage)) {
         return json({ error: "De antwoordfoto heeft een ongeldig afbeeldingsformaat." }, 400);
       }
     }
