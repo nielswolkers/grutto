@@ -901,16 +901,18 @@ function ExamSessionRunner({
   const [submitting, setSubmitting] = useState(false);
   const [examResult, setExamResult] = useState<any>(session.answers?.__meta?.examResult || null);
   const [remainingSeconds, setRemainingSeconds] = useState(() => {
-    const duration = Number(session.answers?.__meta?.durationMinutes || 180);
+    const duration = Number(session.answers?.__meta?.durationMinutes || 0);
+    if (!duration) return 0;
     const started = new Date(session.started_at).getTime();
     return Math.max(0, Math.ceil((started + duration * 60_000 - Date.now()) / 1000));
   });
   const [fullscreenLost, setFullscreenLost] = useState(() => isFullExam && !document.fullscreenElement);
   const answersRef = useRef<SessionAnswers>(session.answers || {});
   const autoSubmitRef = useRef(false);
+  const expiryTriggeredRef = useRef(false);
   const item = items[index];
   const saved = item ? answersRef.current?.[item.id] || session.answers?.[item.id] : undefined;
-  const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 180);
+  const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 0);
 
   useEffect(() => {
     answersRef.current = session.answers || {};
@@ -1115,7 +1117,10 @@ function ExamSessionRunner({
     const tick = () => {
       const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setRemainingSeconds(seconds);
-      if (seconds === 0 && !autoSubmitRef.current) void finishFullExam(true);
+      if (seconds === 0 && !expiryTriggeredRef.current && !autoSubmitRef.current) {
+        expiryTriggeredRef.current = true;
+        void finishFullExam(true);
+      }
     };
     tick();
     const timer = window.setInterval(tick, 1000);
@@ -1185,6 +1190,16 @@ function ExamSessionRunner({
 
   if (!item) return <div className="p-8">Deze sessie bevat geen opgaven.</div>;
 
+  if (isFullExam && !durationMinutes && !examResult) {
+    return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-background p-6 text-center">
+      <div className="max-w-md space-y-4 rounded-3xl border bg-card p-8">
+        <h1 className="text-xl font-semibold">Examentijd ontbreekt</h1>
+        <p className="text-sm text-muted-foreground">Deze oudere sessie heeft geen geverifieerde examenduur. Om geen verkeerd getimede toets af te nemen, moet je een nieuw volledig oefenexamen starten.</p>
+        <Button className="w-full rounded-xl" onClick={onClose}>Terug naar Examentraining</Button>
+      </div>
+    </div>;
+  }
+
   if (isFullExam && examResult) {
     return (
       <div className="fixed inset-0 z-[10000] overflow-y-auto bg-background p-4 md:p-8">
@@ -1239,8 +1254,15 @@ function ExamSessionRunner({
       {isFullExam ? (
         <div className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-3 md:px-8">
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{session.title}</p><p className="text-xs text-muted-foreground">{session.subject} · {session.level} · Volledig examen</p></div>
-          <div className={"rounded-xl px-4 py-2 text-lg font-semibold tabular-nums " + (remainingSeconds <= 300 ? "bg-destructive/10 text-destructive" : "bg-muted")}>
-            {formatTime(remainingSeconds)}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className={"rounded-xl px-4 py-2 text-lg font-semibold tabular-nums " + (remainingSeconds <= 300 ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+              {formatTime(remainingSeconds)}
+            </div>
+            <Button size="sm" variant="destructive" className="rounded-xl" disabled={submitting} onClick={() => {
+              if (window.confirm("Weet je zeker dat je het examen nu wilt inleveren? Je krijgt daarna direct je beoordeling.")) void finishFullExam(false);
+            }}>
+              Inleveren
+            </Button>
           </div>
         </div>
       ) : (
