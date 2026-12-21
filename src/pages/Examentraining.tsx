@@ -21,8 +21,6 @@ import {
 } from "@/data/examDomains";
 import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
 import { ExamProgressChart } from "@/components/ExamProgressChart";
-import { ExamGruttoAiPanel } from "@/components/ExamGruttoAiPanel";
-import gruttoIcon from "@/assets/grutto-icon.png";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
 
@@ -235,7 +233,6 @@ export default function Examentraining() {
   const [subjectRows, setSubjectRows] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<"practice" | "exam">("practice");
-  const [aiOpen, setAiOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
@@ -262,6 +259,11 @@ export default function Examentraining() {
     }
     setExamGoals(data || []);
   }, [user]);
+
+  useEffect(() => {
+    window.addEventListener("grutto-ai-goals-updated", refreshExamGoals);
+    return () => window.removeEventListener("grutto-ai-goals-updated", refreshExamGoals);
+  }, [refreshExamGoals]);
 
   useEffect(() => {
     if (!user) return;
@@ -452,6 +454,28 @@ export default function Examentraining() {
 
   const activeSessionCandidate = sessions.find((session) => session.status === "active"
     && session.level === level && session.subject === subject);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-context", {
+      detail: {
+        page: "Examentraining",
+        exam_context: {
+          purpose: "examentraining",
+          level,
+          subjects: subjectRows.map((row) => row.name),
+          selected_subject: subject,
+          selected_topic: selectedTopic,
+          selected_topic_section: selectedTopicSection,
+          progress: activeProgress.slice(0, 60),
+          exam_goals: examGoals.slice(0, 80),
+        },
+      },
+    }));
+  }, [level, subjectRows, subject, selectedTopic, selectedTopicSection, activeProgress, examGoals]);
+
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
+  }, []);
 
   useEffect(() => {
     if (!level) { setStoredTopics([]); return; }
@@ -908,7 +932,7 @@ export default function Examentraining() {
 
   return (
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
-      {/* Top bar: page title, independent exam selector, and Grutto AI action. */}
+      {/* The global Grutto AI launcher lives in DashboardLayout on every page. */}
       <div className="mb-8 flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
         <h1 className="whitespace-nowrap text-center text-3xl font-semibold tracking-tight lg:text-left">Examentraining</h1>
 
@@ -941,24 +965,6 @@ export default function Examentraining() {
           </div>
         </div>
 
-        <div className="flex justify-center lg:justify-end">
-          <button
-            type="button"
-            aria-label="Open Grutto AI"
-            title="Grutto AI"
-            onClick={() => setAiOpen(true)}
-            className="group relative mr-1 flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span
-              aria-hidden="true"
-              className="absolute -inset-1 rounded-full opacity-40 blur-[5px] animate-[spin_5s_linear_infinite]"
-              style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
-            />
-            <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
-              <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
-            </span>
-          </button>
-        </div>
       </div>
 
       <div className="mb-5 flex min-w-0 items-center">
@@ -1287,18 +1293,6 @@ export default function Examentraining() {
         </div>
       )}
 
-      <ExamGruttoAiPanel
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        level={level}
-        selectedSubject={subject}
-        selectedTopic={selectedTopic}
-        selectedTopicSection={selectedTopicSection}
-        subjects={subjectRows.map((row) => row.name)}
-        progress={activeProgress}
-        goals={examGoals}
-        onGoalsChanged={() => void refreshExamGoals()}
-      />
     </div>
   );
 }
