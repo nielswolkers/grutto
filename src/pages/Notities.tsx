@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 import { nl } from "date-fns/locale";
+import { PageTitle } from "@/components/PageTitle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -314,7 +315,7 @@ export default function Notities() {
         {/* Header */}
         <div className="p-4 border-b border-border">
           <div className="flex items-center justify-between mb-4">
-            <h1 className="text-xl font-semibold text-foreground">Notities</h1>
+            <PageTitle>Notities</PageTitle>
             <Button
               onClick={createNote}
               size="icon"
