@@ -31,6 +31,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { format, formatDistanceToNow } from "date-fns";
 import { nl } from "date-fns/locale";
+import { PageTitle } from "@/components/PageTitle";
 
 const MAIN_TABS = [
   { key: "recent" as const, label: "Studiesets" },
@@ -332,6 +333,11 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
   return (
     <div className="w-full">
+      {((section === "recent" && !selectedStudySetId && !showCreateStudySet) || section === "bestanden") && (
+        <PageTitle className={section === "recent" ? "mb-2 ml-6" : "mb-6"}>
+          {section === "recent" ? "Flashcards" : "Bestanden"}
+        </PageTitle>
+      )}
       {/* ===== RECENT TAB ===== */}
       {activeTab === "recent" && selectedStudySetId && (
         <StudySetDetail
