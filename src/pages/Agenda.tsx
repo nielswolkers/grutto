@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { UserInviteSearch } from "@/components/agenda/UserInviteSearch";
+import { PageTitle } from "@/components/PageTitle";
 
 type TimeFilter = 'dag' | 'week' | 'maand';
 type SidebarMode = 'events' | 'create' | 'meeting' | 'view' | 'search';
@@ -1145,7 +1146,7 @@ const Agenda = () => {
     <div className="w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between mb-6 flex-shrink-0">
-        <h1 className="text-4xl font-bold text-foreground">{filterTitles[timeFilter]}</h1>
+        <PageTitle>{filterTitles[timeFilter]}</PageTitle>
         
         <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
           {/* Sliding indicator */}
