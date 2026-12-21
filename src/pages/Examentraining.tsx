@@ -526,9 +526,11 @@ export default function Examentraining() {
     setStarting(true);
     try {
       if (fullscreenRequest) await fullscreenRequest;
-      const selectedDomain = selectedTopic
-        ? findOfficialDomain([selectedTopicSection, selectedTopic].filter(Boolean).join(" "), domains)
-        : null;
+      const selectedDomain = (topicCode
+        ? domains.find((domain) => domain.subject === subject && domain.code === topicCode) || null
+        : null) || (selectedTopic
+          ? findOfficialDomain([selectedTopicSection, selectedTopic].filter(Boolean).join(" "), domains)
+          : null);
       const domain = targetPaper ? null : selectedDomain || (selectedTopic ? null : chosenDomain || weakestDomain);
       const topic = targetPaper ? "" : selectedTopic || domain?.title || weakestObservedTopic?.domain_title || "";
       const domainCode = targetPaper ? "MIX" : domain?.code || (selectedTopic
@@ -909,7 +911,7 @@ export default function Examentraining() {
     }
     setSelectedTopic(topic);
     setSelectedTopicSection(section);
-    if (code) setTopicCode(code);
+    setTopicCode(code || "");
     setTrainingMode("practice");
   };
 
