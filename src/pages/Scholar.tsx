@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowRight, Copy, GraduationCap, Plus, Send, Trash2, Loader2, PanelLeft, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil } from "lucide-react";
+import { ArrowRight, Copy, Plus, Send, Trash2, Loader2, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import gruttoIcon from "@/assets/grutto-icon.png";
 
 // ============ Attachments (#15, #16) ============
 const IMAGE_MIMES = ["image/jpeg","image/jpg","image/png","image/webp","image/gif"];
@@ -88,12 +89,14 @@ interface ResultItem {
   kind?: "press_release" | "blog" | null;
 }
 interface StudySetRef { id: string; title: string; emoji?: string; action: "created" | "updated"; }
+interface AppAction { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string; }
 interface AssistantPayload {
   intro?: string;
   results?: ResultItem[];
   comparison?: string;
   followUps?: string[];
   study_sets?: StudySetRef[];
+  app_action?: AppAction | null;
 }
 interface Message {
   id: string;
@@ -122,7 +125,7 @@ function stripStars(text: string) {
 }
 
 function safePayloadFromContent(content: string, payload?: AssistantPayload): AssistantPayload | undefined {
-  if (payload?.results?.length || payload?.study_sets?.length) return payload;
+  if (payload?.results?.length || payload?.study_sets?.length || payload?.app_action) return payload;
   const cleaned = stripStars(content || "");
   if (!cleaned.includes('"results"') && !cleaned.includes('"study_sets"')) return payload;
   const start = cleaned.indexOf("{");
@@ -136,6 +139,7 @@ function safePayloadFromContent(content: string, payload?: AssistantPayload): As
       comparison: stripStars(parsed.comparison || ""),
       followUps: Array.isArray(parsed.followUps) ? parsed.followUps.map(stripStars) : [],
       study_sets: Array.isArray(parsed.study_sets) ? parsed.study_sets : [],
+      app_action: parsed.app_action?.type === "start_exam_practice" ? parsed.app_action : null,
     };
   } catch {
     return payload;
@@ -152,12 +156,12 @@ function formatDateNl(iso?: string | null) {
 
 export default function Scholar() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [starred, setStarred] = useState<StarredRow[]>([]);
   const starredLinks = useMemo(() => new Set(starred.map((s) => s.link)), [starred]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -321,7 +325,12 @@ export default function Scholar() {
         text: a.text,
       }));
       const { data, error } = await supabase.functions.invoke("scholar-chat", {
-        body: { messages: history, attachments: payloadAttachments, whiteboard: readWhiteboard() },
+        body: {
+          messages: history,
+          attachments: payloadAttachments,
+          whiteboard: readWhiteboard(),
+          app_context: { pathname: "/grutto-ai", page: "Grutto AI" },
+        },
       });
       if (error) throw error;
       const payload: AssistantPayload = {
@@ -330,6 +339,7 @@ export default function Scholar() {
         comparison: stripStars(data?.comparison || ""),
         followUps: (data?.followUps || []).map(stripStars),
         study_sets: Array.isArray(data?.study_sets) ? data.study_sets : [],
+        app_action: data?.app_action?.type === "start_exam_practice" ? data.app_action : null,
       };
       const assistant: Message = {
         id: crypto.randomUUID(),
@@ -344,6 +354,9 @@ export default function Scholar() {
       }).select("id").single();
       if (savedAsst?.id) assistant.id = savedAsst.id;
       setMessages((p) => [...p, assistant]);
+      if (payload.app_action?.type === "start_exam_practice") {
+        navigate("/examentraining", { state: { gruttoAiAction: payload.app_action } });
+      }
       await supabase.from("scholar_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId);
     } catch (e: any) {
       toast.error(e?.message || "Verzoek mislukt");
@@ -396,107 +409,20 @@ export default function Scholar() {
         )}
       </AnimatePresence>
 
-      {/* Floating sidebar toggle */}
-      <button
-        onClick={() => setSidebarOpen((s) => !s)}
-        className="absolute top-3 left-3 z-30 inline-flex items-center justify-center w-10 h-10 rounded-full bg-background border hover:bg-muted transition-colors"
-        aria-label="Toon geschiedenis"
-      >
-        <PanelLeft className="w-5 h-5" />
-      </button>
 
-      {/* Slide-over history sidebar — flush against main menu, no spring overshoot */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <>
-            <motion.div
-              className="absolute inset-0 bg-black/20 z-10"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setSidebarOpen(false)}
-            />
-            <motion.aside
-              className="absolute top-0 left-0 h-full w-80 bg-background border-r z-10 flex flex-col"
-              initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }}
-              transition={{ type: "tween", duration: 0.26, ease: [0.22, 0.61, 0.36, 1] }}
-            >
-              <div className="p-4 border-b flex items-center justify-between pl-16">
-                <span className="font-bold text-2xl">Geschiedenis</span>
-                <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-3">
-                <Button onClick={newThread} className="w-full gap-2 rounded-full" size="sm">
-                  <Plus className="w-4 h-4" /> Nieuw gesprek
-                </Button>
-              </div>
-              <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-1">
-                {threads.map((t) => (
-                  <div key={t.id} className={cn(
-                    "group flex items-center gap-1 rounded-lg px-3 py-2 cursor-pointer text-base",
-                    activeId === t.id ? "bg-muted" : "hover:bg-muted/50",
-                  )} onClick={() => { setActiveId(t.id); setSidebarOpen(false); }}>
-                    <span className="flex-1 truncate">{t.title}</span>
-                    <button onClick={(e) => { e.stopPropagation(); deleteThread(t.id); }} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-                {threads.length === 0 && <p className="text-sm text-muted-foreground px-2 py-3">Nog geen gesprekken.</p>}
-              </div>
-
-              {/* Starred Sources section */}
-              <div className="border-t">
-                <div className="px-4 pt-3 pb-2 flex items-center gap-2">
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-                  <span className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">Starred Sources</span>
-                </div>
-                <div className="max-h-64 overflow-y-auto px-2 pb-3 space-y-1">
-                  {starred.length === 0 && (
-                    <p className="text-sm text-muted-foreground px-2 py-2">Klik op de ster bij een bron om hem te bewaren.</p>
-                  )}
-                  {starred.map((s) => (
-                    <a key={s.id} href={s.link} target="_blank" rel="noopener noreferrer"
-                       className="group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/60">
-                      {s.favicon
-                        ? <img src={s.favicon} alt="" className="w-5 h-5 rounded-full border bg-white object-contain shrink-0" />
-                        : <div className="w-5 h-5 rounded-full bg-muted shrink-0" />}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm truncate">{s.title}</div>
-                        {s.venue && <div className="text-xs text-muted-foreground truncate">{s.venue}</div>}
-                      </div>
-                      <button
-                        onClick={async (e) => {
-                          e.preventDefault();
-                          await supabase.from("starred_sources").delete().eq("id", s.id);
-                          setStarred((p) => p.filter((x) => x.id !== s.id));
-                        }}
-                        className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive shrink-0"
-                        aria-label="Verwijder uit favorieten"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0 relative">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto">
-          <div className="max-w-5xl mx-auto px-6 py-8 pt-16 pb-32 space-y-8">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-background">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-3xl space-y-8 px-6 py-10 pb-8">
             {messages.length === 0 ? (
-              <div className="text-center py-12">
-                <GraduationCap className="w-14 h-14 mx-auto text-muted-foreground mb-4" />
-                <h2 className="font-semibold text-2xl">Wat onderzoek je?</h2>
-                <p className="text-base text-muted-foreground mb-6 mt-2">Vraag in gewone taal. Ik zoek in OpenAlex met precieze filters — jaar, auteur, venue, open access.</p>
-                <div className="flex flex-col gap-2 max-w-lg mx-auto">
+              <div className="flex min-h-[58vh] flex-col items-center justify-center py-12 text-center">
+                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
+                  <img src={gruttoIcon} alt="" className="h-11 w-11 object-contain" />
+                </div>
+                <h2 className="text-2xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h2>
+                <p className="mt-2 mb-6 max-w-lg text-sm leading-6 text-muted-foreground">Onderzoek, bronnen, schoolwerk, planning en alles wat je in Grutto doet.</p>
+                <div className="flex w-full max-w-lg flex-col gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} onClick={() => send(s)} className="rounded-lg border px-4 py-3 text-left text-base text-muted-foreground hover:text-foreground hover:border-foreground/20">
+                    <button key={s} onClick={() => send(s)} className="rounded-2xl border border-border/70 bg-background px-4 py-3 text-left text-sm text-muted-foreground transition hover:bg-muted/60 hover:text-foreground">
                       {s}
                     </button>
                   ))}
@@ -533,7 +459,7 @@ export default function Scholar() {
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      <div className="max-w-[85%] rounded-lg px-4 py-3 text-base bg-secondary">{m.content}</div>
+                      <div className="max-w-[82%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-muted px-4 py-3 text-base leading-7">{m.content}</div>
                     </>
                   )}
                 </div>
@@ -551,9 +477,8 @@ export default function Scholar() {
           </div>
         </div>
 
-        {/* Floating composer — no chin border, just a transparent floating bar */}
-        <div className="absolute bottom-4 left-0 right-0 px-4 pointer-events-none">
-          <div className="max-w-2xl mx-auto pointer-events-auto">
+        <footer className="shrink-0 px-4 pb-4 pt-3">
+          <div className="mx-auto max-w-3xl">
             {attachments.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2 rounded-2xl border bg-background/70 backdrop-blur-md p-2 shadow">
                 {attachments.map((a) => (
@@ -573,7 +498,7 @@ export default function Scholar() {
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-2xl border bg-background/70 backdrop-blur-md p-2 shadow-lg">
+            <div className="flex items-end gap-2 rounded-full border border-border bg-background p-2 shadow-sm focus-within:ring-2 focus-within:ring-primary/15">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -586,7 +511,7 @@ export default function Scholar() {
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="rounded-full shrink-0"
+                className="shrink-0 rounded-full"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Bestand toevoegen"
                 title="Afbeelding of bestand toevoegen"
@@ -597,15 +522,17 @@ export default function Scholar() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                placeholder="Vraag Grutto AI naar studies, nieuws of bronnen…"
-                className="resize-none border-0 focus-visible:ring-0 min-h-[44px] max-h-40 text-base bg-transparent"
+                placeholder="Vraag Grutto AI iets…"
+                rows={1}
+                className="min-h-[42px] max-h-32 resize-none border-0 bg-transparent text-base focus-visible:ring-0"
               />
-              <Button onClick={() => send(input)} disabled={(!input.trim() && attachments.length === 0) || sending} size="icon" className="rounded-full shrink-0">
-                <Send className="w-4 h-4" />
+              <Button onClick={() => send(input)} disabled={(!input.trim() && attachments.length === 0) || sending} size="icon" className="h-9 w-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </Button>
             </div>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
           </div>
-        </div>
+        </footer>
 
       </div>
     </div>
