@@ -994,11 +994,11 @@ export default function Examentraining() {
   return (
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
       {/* The global Grutto AI launcher lives in DashboardLayout on every page. */}
-      <div className="mb-8 flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
+      <div className="mb-8 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
         <h1 className="whitespace-nowrap text-center text-3xl font-semibold tracking-tight lg:text-left">Examentraining</h1>
 
         {/* Independent selector styled like Discover; it remains a separate component/page. */}
-        <div className="flex justify-center">
+        <div className="flex justify-center lg:col-start-2">
           <div className="relative inline-flex h-fit w-[400px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
             <div
               className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
