@@ -42,7 +42,12 @@ async function loadPdfDocument(url: string) {
   return pending;
 }
 
-export function ExamSourcePreview({ url, page, number }: { url: string; page: number | null; number: string }) {
+export function ExamSourcePreview({ url, page, crop, number }: {
+  url: string;
+  page: number | null;
+  number: string;
+  crop?: { x: number; y: number; width: number; height: number } | null;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -79,11 +84,39 @@ export function ExamSourcePreview({ url, page, number }: { url: string; page: nu
         const cssScale = Math.min(1.55, (availableWidth - 28) / base.width);
         const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
         const viewport = pdfPage.getViewport({ scale: cssScale * pixelRatio });
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        canvas.style.width = `${viewport.width / pixelRatio}px`;
-        canvas.style.height = `${viewport.height / pixelRatio}px`;
-        await pdfPage.render({ canvasContext: context, viewport }).promise;
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = Math.ceil(viewport.width);
+        pageCanvas.height = Math.ceil(viewport.height);
+        const pageContext = pageCanvas.getContext("2d", { alpha: false });
+        if (!pageContext) throw new Error("De examenpagina kan niet worden voorbereid.");
+        await pdfPage.render({ canvasContext: pageContext, viewport }).promise;
+        if (cancelled) return;
+
+        let cropLeft = 0;
+        let cropTop = 0;
+        let cropWidth = pageCanvas.width;
+        let cropHeight = pageCanvas.height;
+        if (crop && [crop.x, crop.y, crop.width, crop.height].every(Number.isFinite)
+          && crop.width > 0 && crop.height > 0) {
+          const left = Math.max(0, Math.min(1000, crop.x)) / 1000;
+          const top = Math.max(0, Math.min(1000, crop.y)) / 1000;
+          const right = Math.max(left, Math.min(1000, crop.x + crop.width) / 1000);
+          const bottom = Math.max(top, Math.min(1000, crop.y + crop.height) / 1000);
+          const paddingX = Math.round(pageCanvas.width * 0.018);
+          const paddingY = Math.round(pageCanvas.height * 0.018);
+          cropLeft = Math.max(0, Math.floor(left * pageCanvas.width) - paddingX);
+          cropTop = Math.max(0, Math.floor(top * pageCanvas.height) - paddingY);
+          const cropRight = Math.min(pageCanvas.width, Math.ceil(right * pageCanvas.width) + paddingX);
+          const cropBottom = Math.min(pageCanvas.height, Math.ceil(bottom * pageCanvas.height) + paddingY);
+          cropWidth = Math.max(1, cropRight - cropLeft);
+          cropHeight = Math.max(1, cropBottom - cropTop);
+        }
+
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
+        canvas.style.width = (cropWidth / pixelRatio) + "px";
+        canvas.style.height = (cropHeight / pixelRatio) + "px";
+        context.drawImage(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
         if (!cancelled) setLoading(false);
       } catch (reason: any) {
         if (!cancelled) {
