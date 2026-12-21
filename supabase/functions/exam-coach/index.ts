@@ -44,7 +44,7 @@ async function fetchSource(rawUrl: string) {
   }
   const html = new TextDecoder().decode(bytes);
   const links = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-  const answerAnchor = links.find((match) => /^(antw\\.?|antwoorden|antwoord|uitwerking|correctievoorschrift)$/i.test(match[2].replace(/<[^>]+>/g, " ").trim()));
+  const answerAnchor = links.find((match) => /antwoord|uitwerk|oplossing|correctievoorschrift/i.test(match[2].replace(/<[^>]+>/g, " ").trim()));
   let answerUrl: string | null = null;
   if (answerAnchor) {
     try { answerUrl = validateSourceUrl(new URL(answerAnchor[1].replace(/&amp;/gi, "&"), url).toString()).toString(); } catch { answerUrl = null; }
@@ -208,8 +208,10 @@ Deno.serve(async (req) => {
       const complete = grades.every((row: any) => row.score !== null && row.max_points !== null);
       const earned = grades.reduce((sum: number, row: any) => sum + (row.score ?? 0), 0);
       const maximum = grades.reduce((sum: number, row: any) => sum + (row.max_points ?? 0), 0);
-      const nTerm = normingSource && Number.isFinite(Number(payload.n_term))
+      const officialNTerm = normingSource && Number.isFinite(Number(payload.n_term))
         && Number(payload.n_term) >= 0 && Number(payload.n_term) <= 2 ? Number(payload.n_term) : null;
+      const usedStandardFallback = officialNTerm === null && body.use_standard_n_term === true;
+      const nTerm = officialNTerm ?? (usedStandardFallback ? 1 : null);
       const grade = complete && maximum > 0 && nTerm !== null ? calculateCeGrade(earned, maximum, nTerm) : null;
       return json({
         results: grades,
@@ -218,7 +220,12 @@ Deno.serve(async (req) => {
         total_points: maximum,
         n_term: nTerm,
         grade,
-        norming_note: String(payload.norming_note || (nTerm === null ? "De officiële N-term kon niet worden vastgesteld. Het puntentotaal is wel berekend; er wordt geen officieel genormeerd cijfer verzonnen." : "Cijfer berekend volgens de officiële CE-normeringsformule inclusief grensrelaties.")),
+        norming_note: String(payload.norming_note || (usedStandardFallback
+          ? "Geen officiële N-term gevonden. Er is voorlopig N=1,0 toegepast; dit cijfer is indicatief en niet de officiële normering van dit examen."
+          : nTerm === null
+            ? "De officiële N-term kon niet worden vastgesteld. Het puntentotaal is wel berekend; er wordt geen officieel genormeerd cijfer verzonnen."
+            : "Cijfer berekend volgens de officiële CE-normeringsformule inclusief grensrelaties.")),
+        grade_basis: usedStandardFallback ? "standard_fallback" : "official_norming",
         source_note: "AI-nakijking op basis van het officiële correctievoorschrift; controleer bij twijfel altijd het originele voorschrift.",
       });
     }
@@ -233,7 +240,7 @@ Deno.serve(async (req) => {
         "Gebruik de exacte vraag- en deelvraagnummering zoals in de bron (bijv. 4, 4a, 4b).",
         "Geef per gevonden vraag een korte eigen label/titel, het relevante onderwerp, maximumscore als die letterlijk uit de bron of correctievoorschrift blijkt, en paginanummer als dat betrouwbaar zichtbaar is.",
         "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
-        "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"reason\":\"...\"}],\"note\":\"...\"}.",
+        "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"reason\":\"...\"}],\"note\":\"...\"}. Zonder expliciete puntenschaal in een vaksite-uitwerking is max_points exact 10.",
         "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
         "Lees de officiële examenduur van het voorblad als die zichtbaar is en geef duur in minuten terug; als niet zichtbaar, gebruik null.",
         "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
@@ -252,11 +259,11 @@ Deno.serve(async (req) => {
     } else {
       task = [
         "Je bent Grutto's vakdocent en beoordelaar voor een BESTAANDE vraag uit een Nederlands centraal examen.",
-        "Gebruik uitsluitend de aangeleverde oorspronkelijke examenvraag en, indien aanwezig, het officiële correctievoorschrift. Alleen een officieel document van Examenblad of AlleExamens is een officiële scorebron; een website-eigen antwoord/uitwerking is uitsluitend een hulpbron voor uitleg.",
+        "Gebruik de oorspronkelijke examenvraag en het meegegeven uitwerkingenmodel/correctievoorschrift. Bij een officieel CE-correctievoorschrift volg je de officiële scorepunten exact. Bij een inhoudelijk uitwerkingenmodel van een vaksite vergelijk je de redenering stap voor stap met dat model en geef je een transparante AI-inschatting op een schaal van 0 tot 10 (max_points=10), tenzij het model zelf expliciete scorepunten bevat. Noem zo'n inschatting nooit een officiële CE-score.",
         "Dit is de echte vraag: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
         "Beoordeel het antwoord van de leerling: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
-        "Gebruik alleen scorepunten/criteria die daadwerkelijk in een officieel centraal correctievoorschrift staan. Als dit ontbreekt of onleesbaar is, geef GEEN verzonnen score of correctiecriteria: zet score op null en meld dit duidelijk. Een antwoordbron van NatuurkundeUitgelegd is nuttig voor uitleg, maar is niet automatisch het officiële CE-correctievoorschrift.",
-        "Leg de officiële oplossingsstappen uit in eigen woorden. Maak duidelijk waar de redenering goed gaat en waar punten verloren gaan.",
+        "Als een officieel correctievoorschrift aanwezig is: gebruik uitsluitend de daarin genoemde scorepunten en criteria. Als alleen een vakinhoudelijk uitwerkingenmodel aanwezig is: beoordeel inhoudelijke juistheid, volledigheid, redenering en relevante tussenstappen neutraal aan de hand van dat model; geef een AI-inschatting op 10 punten (max_points=10) wanneer geen expliciete puntenschaal bestaat. Als geen uitwerkingenmodel of correctievoorschrift beschikbaar is, zet score en max_points op null.",
+        "Leg de oplossingsstappen uit in eigen woorden. Maak precies duidelijk welke onderdelen overeenkomen met het model, welke ontbreken of onjuist zijn en waarom. Wees neutraal: accepteer inhoudelijk equivalente formuleringen en rekenfouten alleen volgens de beoordelingsregels.",
         "Beantwoord ook deze vraag van de leerling als die is ingevuld: " + String(body.student_question || "").slice(0, 4000) + ".",
         "Maak geen nieuwe examenvragen en geef geen alternatieve, verzonnen vraagstellingen.",
         "Gebruik Nederlandse vaktaal. Wees precies, constructief en niet te streng bij inhoudelijk equivalente formuleringen die het officiële voorschrift toestaat.",
