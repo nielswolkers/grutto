@@ -23,7 +23,7 @@ import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "
 import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamGruttoAiPanel } from "@/components/ExamGruttoAiPanel";
 import gruttoIcon from "@/assets/grutto-icon.png";
-import { ExamSourcePreview, readOfficialExamDuration } from "@/components/ExamSourcePreview";
+import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
 
 type ExamPaper = {
@@ -41,6 +41,7 @@ type ExamPaper = {
   bundle_url?: string | null;
 
   duration_minutes?: number | null;
+  duration_source_url?: string | null;
   total_max_points?: number | null;
 };
 type SourceQuestion = {
@@ -95,6 +96,7 @@ type SessionAnswers = Record<string, SessionAnswer> & {
   __meta?: {
     currentIndex?: number;
     durationMinutes?: number;
+    officialDurationSourceUrl?: string | null;
     normingUrl?: string | null;
     examResult?: {
       earned_points: number;
@@ -542,26 +544,12 @@ export default function Examentraining() {
         : selectedObservedTopic?.domain_code || weakestObservedTopic?.domain_code || "MIX");
       const keywords = domain?.keywords || [];
       let items: ExamItem[] = [];
-      let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
-      let coverDurationVerified = false;
+      // Exam duration comes only from Examenblad.nl's official timetable,
+      // resolved by year, school type, subject and timevak in exam-catalog.
+      // Neither PDF text extraction nor the AI response may set the timer.
+      const examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
+      const officialDurationSourceUrl = targetPaper?.duration_source_url || null;
       let officialTotalMaxPoints: number | null = targetPaper?.total_max_points ?? null;
-
-      // Read the cover from the exact selected exam PDF. The archive-level
-      // "Alles in één" link contains many years and starts with a contents
-      // section, so its first pages are not the cover of this selected paper.
-      if (targetPaper) {
-        const durationSources = [...new Set(
-          [targetPaper.question_url].filter((value): value is string => Boolean(value))
-        )];
-        for (const coverUrl of durationSources) {
-          const coverDuration = await readOfficialExamDuration(coverUrl);
-          if (coverDuration) {
-            examDurationMinutes = coverDuration;
-            coverDurationVerified = true;
-            break;
-          }
-        }
-      }
 
       if (targetPaper && !targetPaper.marking_url) {
         throw new Error("Dit examen heeft geen gevonden officieel correctievoorschrift en kan daarom niet betrouwbaar worden afgenomen.");
@@ -667,7 +655,8 @@ export default function Examentraining() {
             },
           });
           if (error || data?.error) continue;
-          if (targetPaper && !coverDurationVerified && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
+          // Ignore duration_minutes from AI: the official Examenblad timetable
+          // is the only permitted source for the full-exam timer.
           if (targetPaper && data?.total_max_points) officialTotalMaxPoints = data.total_max_points;
           for (const question of (data?.questions || [])) {
             const questionDomain = question.domain || topic || subject;
@@ -703,7 +692,7 @@ export default function Examentraining() {
           throw new Error("Het officiële correctievoorschrift kon niet voor alle vraagonderdelen worden gekoppeld. Dit examen is nog niet geschikt voor een volledige cijferberekening.");
         }
         if (!examDurationMinutes) {
-          throw new Error("De officiële examenduur kon niet betrouwbaar uit het voorblad worden vastgesteld. Dit examen start niet met een gegokte timer.");
+          throw new Error("De officiële examenduur kon niet worden opgehaald uit het Examenblad-rooster voor dit jaar, vak en tijdvak. Dit examen start niet met een gegokte timer.");
         }
         if (officialTotalMaxPoints === null || !Number.isFinite(Number(officialTotalMaxPoints)) || officialTotalMaxPoints <= 0) {
           throw new Error("Het totaal aantal officiële scorepunten kon niet betrouwbaar worden vastgesteld. Dit examen start niet als de volledigheid van de vragenlijst onzeker is.");
@@ -719,6 +708,7 @@ export default function Examentraining() {
       const initialAnswers: SessionAnswers = targetPaper ? {
         __meta: {
           durationMinutes: examDurationMinutes,
+          officialDurationSourceUrl,
           officialTotalMaxPoints,
           normingUrl: targetPaper.norming_url || null,
         },
