@@ -1831,6 +1831,7 @@ export default function Studie() {
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-4xl font-bold text-foreground">Studie</h1>
         
+        <div className="mr-24">
         <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button className="rounded-full gap-2">
@@ -1932,6 +1933,7 @@ export default function Studie() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="mb-8">
