@@ -546,14 +546,12 @@ export default function Examentraining() {
       let coverDurationVerified = false;
       let officialTotalMaxPoints: number | null = targetPaper?.total_max_points ?? null;
 
-      // Prefer the actual official cover page. AlleExamens also publishes an
-      // "alles in één" bundle; the separate questions PDF can omit its cover.
+      // Read the cover from the exact selected exam PDF. The archive-level
+      // "Alles in één" link contains many years and starts with a contents
+      // section, so its first pages are not the cover of this selected paper.
       if (targetPaper) {
-        // Try the matching combined official document first, then the
-        // standalone question PDF. Some archive bundles are unavailable or
-        // too large, while the separate paper may still contain the cover.
         const durationSources = [...new Set(
-          [targetPaper.bundle_url, targetPaper.question_url].filter((value): value is string => Boolean(value))
+          [targetPaper.question_url].filter((value): value is string => Boolean(value))
         )];
         for (const coverUrl of durationSources) {
           const coverDuration = await readOfficialExamDuration(coverUrl);
@@ -666,7 +664,6 @@ export default function Examentraining() {
               topic: topic,
               question_url: paper.question_url,
               marking_url: paper.marking_url,
-              duration_url: targetPaper?.bundle_url || "",
             },
           });
           if (error || data?.error) continue;
