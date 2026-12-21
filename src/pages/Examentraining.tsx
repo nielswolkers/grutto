@@ -472,7 +472,9 @@ export default function Examentraining() {
         }
         const papers = targetPaper
           ? [targetPaper]
-          : (catalog.papers || []).filter((paper) => paper.question_url);
+          : selectedTopicSection
+            ? []
+            : (catalog.papers || []).filter((paper) => paper.question_url);
         const selectedPapers = targetPaper ? papers : papers.slice(0, 2);
         for (const paper of selectedPapers) {
           const { data, error } = await supabase.functions.invoke("exam-coach", {
