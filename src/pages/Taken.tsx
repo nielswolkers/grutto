@@ -363,7 +363,7 @@ const Taken = () => {
         <h1 className="text-4xl font-bold text-foreground capitalize truncate">
           {formatDateHeader()}
         </h1>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="mr-24 flex items-center gap-2 flex-shrink-0">
           <Button
             variant="outline"
             size="icon"
