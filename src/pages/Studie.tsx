@@ -26,6 +26,7 @@ import PomodoroTimer from "@/components/studie/PomodoroTimer";
 import { AnimatePresence, motion } from "framer-motion";
 import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
 import { getCurrentMagisterCourses } from "@/lib/magister";
+import { PageTitle } from "@/components/PageTitle";
 
 interface StudyGroup {
   id: string;
@@ -1829,7 +1830,7 @@ export default function Studie() {
   return (
     <div className="w-full">
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-4xl font-bold text-foreground">Studie</h1>
+        <PageTitle>Studie</PageTitle>
         
         <div className="mr-24">
         <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
