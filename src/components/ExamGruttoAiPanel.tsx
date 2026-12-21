@@ -12,6 +12,8 @@ export function ExamGruttoAiPanel({
   onClose,
   level,
   selectedSubject,
+  selectedTopic,
+  selectedTopicSection,
   subjects,
   progress,
   goals,
@@ -21,6 +23,8 @@ export function ExamGruttoAiPanel({
   onClose: () => void;
   level: string;
   selectedSubject: string;
+  selectedTopic: string;
+  selectedTopicSection: string;
   subjects: string[];
   progress: Array<{ subject: string; domain_title?: string; earned_points: number; total_points: number; attempts: number }>;
   goals: Array<{ subject: string; topic: string; target_percentage?: number; target_date?: string | null; notes?: string | null }>;
@@ -56,6 +60,8 @@ export function ExamGruttoAiPanel({
             level,
             subjects,
             selected_subject: selectedSubject,
+            selected_topic: selectedTopic,
+            selected_topic_section: selectedTopicSection,
             progress: progress.slice(0, 60),
             exam_goals: goals.slice(0, 80),
           },
