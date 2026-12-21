@@ -155,9 +155,12 @@ function findOfficialDomain(value: string, domains: any[]) {
     const hits = (Array.isArray(domain.keywords) ? domain.keywords : [])
       .map((keyword: string) => normalized(String(keyword)))
       .filter((keyword: string) => keyword.length >= 5 && (label.includes(keyword) || keyword.includes(label)));
-    return { domain, score: hits.length };
+    return { domain, score: hits.length, hits };
   }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
   if (scored.length && scored[0].score >= 2 && scored[0].score > (scored[1]?.score || 0)) return scored[0].domain;
+  // A single distinctive syllabus keyword is enough only when it belongs to
+  // exactly one available domain (e.g. "bloedsomloop" -> Biologie O1).
+  if (scored.length === 1 && scored[0].score === 1 && scored[0].hits[0].length >= 6) return scored[0].domain;
   return null;
 }
 function sourceTitle(paper: ExamPaper) {
