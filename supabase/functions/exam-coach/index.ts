@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
       const parsedNTerm = payload.n_term !== null && payload.n_term !== undefined && payload.n_term !== ""
         ? Number(payload.n_term) : NaN;
       const evidence = String(payload.n_term_evidence || "").replace(/,/g, ".");
-      const evidenceMatch = evidence.match(/n[\s-]?term[^0-9]{0,30}([01](?:\.[0-9])?)/i);
+      const evidenceMatch = evidence.match(/n[\s-]?term[^0-9]{0,30}([0-2](?:\.[0-9])?)/i);
       const evidenceValue = evidenceMatch ? Number(evidenceMatch[1]) : NaN;
       const officialNTerm = normingSource && Number.isFinite(parsedNTerm)
         && parsedNTerm >= 0 && parsedNTerm <= 2
