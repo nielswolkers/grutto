@@ -47,8 +47,9 @@ export function parseGradeShareMessage(content?: string | null): GradeShareData 
           : undefined,
       };
     } catch (error) {
-      console.warn("Kon gedeeld cijfer niet uitlezen:", error);
-      return null;
+      // Continue below and recover the visible grade fields from the readable
+      // block instead of leaving the serialization marker in the post.
+      console.warn("Kon verborgen cijfergegevens niet uitlezen; val terug op de tekst:", error);
     }
   }
 
