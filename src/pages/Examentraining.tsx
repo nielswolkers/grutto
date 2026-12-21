@@ -32,8 +32,9 @@ type ExamPaper = {
   appendix_url: string | null;
   norming_url: string | null;
   bundle_url?: string | null;
-  norming_url?: string | null;
+
   duration_minutes?: number | null;
+  total_max_points?: number | null;
 };
 type SourceQuestion = {
   id: string;
@@ -369,6 +370,7 @@ export default function Examentraining() {
       const keywords = domain?.keywords || [];
       let items: ExamItem[] = [];
       let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
+      let officialTotalMaxPoints: number | null = targetPaper?.total_max_points ?? null;
 
       if (targetPaper && !targetPaper.marking_url) {
         throw new Error("Dit examen heeft geen gevonden officieel correctievoorschrift en kan daarom niet betrouwbaar worden afgenomen.");
@@ -454,6 +456,7 @@ export default function Examentraining() {
           });
           if (error || data?.error) continue;
           if (targetPaper && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
+          if (targetPaper && data?.total_max_points) officialTotalMaxPoints = data.total_max_points;
           for (const question of (data?.questions || [])) {
             items.push({
               id: paper.id + "-" + question.number,
@@ -484,7 +487,13 @@ export default function Examentraining() {
         if (unknownScores.length) {
           throw new Error("Het officiële correctievoorschrift kon niet voor alle vraagonderdelen worden gekoppeld. Dit examen is nog niet geschikt voor een volledige cijferberekening.");
         }
-        if (!examDurationMinutes) examDurationMinutes = 180;
+        if (!examDurationMinutes) {
+          throw new Error("De officiële examenduur kon niet betrouwbaar uit het voorblad worden vastgesteld. Dit examen start niet met een gegokte timer.");
+        }
+        const calculatedMaximum = items.reduce((sum, item) => sum + Number(item.maxPoints || 0), 0);
+        if (officialTotalMaxPoints !== null && Math.abs(calculatedMaximum - officialTotalMaxPoints) > 0.01) {
+          throw new Error(`De herkende vragen tellen op tot ${calculatedMaximum} punten, terwijl het officiële examen ${officialTotalMaxPoints} punten vermeldt. Het examen wordt niet gestart met een onvolledige vragenlijst.`);
+        }
       }
 
       const sessionMode = targetPaper ? "full" : "practice";
@@ -492,6 +501,7 @@ export default function Examentraining() {
       const initialAnswers: SessionAnswers = targetPaper ? {
         __meta: {
           durationMinutes: examDurationMinutes,
+          officialTotalMaxPoints,
           normingUrl: targetPaper.norming_url || null,
         },
       } : {};
@@ -660,7 +670,7 @@ export default function Examentraining() {
             <GraduationCap className="h-4 w-4" /> Ontdekken <span>/</span> Examentraining
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
-          <p className="mt-1 text-muted-foreground">Oefen met originele centrale examens en geselecteerd thematisch bronmateriaal. Alleen officiële correctievoorschriften leveren officiële punten op. Grutto kiest wat je nu het beste kunt doen.</p>
+          <p className="mt-1 text-muted-foreground">Oefen met originele examenopgaven en bestaande uitwerkingenmodellen. Bij volledige examens rekent Grutto je eindcijfer uit; bij gerichte oefening krijg je direct een beoordeling en uitleg.</p>
         </div>
         <Badge variant="outline" className="gap-1.5 rounded-full px-3 py-1.5">
           <CheckCircle2 className="h-3.5 w-3.5" /> Opgaven uit controleerbare bronnen
