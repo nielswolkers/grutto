@@ -158,7 +158,7 @@ export function ExamSourcePreview({ url, page, number }: {
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-background/80 px-3 py-2 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">Originele opgave · vraag {number}</span>
+        <span className="min-w-0 truncate">Oorspronkelijke examenbron · vraag {number}</span>
         {sourceUrl && (
           <a
             href={sourceUrl}
