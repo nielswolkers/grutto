@@ -75,6 +75,10 @@ type ExamReview = {
   confidence: string;
   source_note: string;
 };
+type SessionAnswer = { answer?: string; question?: string; review?: ExamReview };
+type SessionAnswers = Record<string, SessionAnswer> & {
+  __meta?: { currentIndex?: number };
+};
 type SessionRow = {
   id: string;
   user_id: string;
@@ -84,7 +88,7 @@ type SessionRow = {
   topic_code: string | null;
   topic_title: string | null;
   items: ExamItem[];
-  answers: Record<string, { answer?: string; question?: string; review?: ExamReview }>;
+  answers: SessionAnswers;
   status: string;
   updated_at: string;
 };
@@ -745,7 +749,11 @@ function ExamSessionRunner({
   onFinish: () => void;
   onUpdated: (session: SessionRow) => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => {
+    const savedIndex = Number(session.answers?.__meta?.currentIndex ?? 0);
+    const lastIndex = Math.max(0, (session.items?.length || 1) - 1);
+    return Math.max(0, Math.min(lastIndex, Number.isFinite(savedIndex) ? savedIndex : 0));
+  });
   const [answer, setAnswer] = useState(session.answers?.[session.items?.[0]?.id]?.answer || "");
   const [studentQuestion, setStudentQuestion] = useState(session.answers?.[session.items?.[0]?.id]?.question || "");
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[session.items?.[0]?.id]?.review || null);
@@ -760,11 +768,18 @@ function ExamSessionRunner({
     setReview(saved?.review || null);
   }, [item?.id, saved?.answer, saved?.question, saved?.review]);
 
-  const persistAnswer = async (nextAnswer: string, nextQuestion: string, nextReview: ExamReview | null, notify = true) => {
+  const persistAnswer = async (
+    nextAnswer: string,
+    nextQuestion: string,
+    nextReview: ExamReview | null,
+    notify = true,
+    nextIndex = index,
+  ) => {
     if (!item) return;
-    const answers = {
+    const answers: SessionAnswers = {
       ...(session.answers || {}),
       [item.id]: { answer: nextAnswer, question: nextQuestion || undefined, review: nextReview || undefined },
+      __meta: { ...(session.answers?.__meta || {}), currentIndex: nextIndex },
     };
     const next = { ...session, answers };
     const { error } = await db.from("exam_sessions").update({ answers }).eq("id", session.id);
@@ -872,8 +887,9 @@ function ExamSessionRunner({
   };
 
   const changeItem = async (nextIndex: number) => {
-    if (item) await persistAnswer(answer, studentQuestion, review);
-    setIndex(Math.max(0, Math.min(items.length - 1, nextIndex)));
+    const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
+    if (item) await persistAnswer(answer, studentQuestion, review, true, boundedIndex);
+    setIndex(boundedIndex);
   };
 
   if (!item) return <div className="p-8">Deze oefensessie bevat geen opgaven.</div>;
