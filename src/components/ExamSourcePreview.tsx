@@ -62,6 +62,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
   const [textSource, setTextSource] = useState("");
   const [imageSource, setImageSource] = useState("");
   const [pageCount, setPageCount] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,7 +150,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         }
         if (usedCrop) {
           const cropInk = countInk(cropLeft, cropTop, cropWidth, cropHeight);
-          if (cropInk < 3 && pageInk >= 6) {
+          if (cropInk < Math.max(12, Math.floor(pageInk * 0.02)) && pageInk >= 6) {
             cropLeft = 0;
             cropTop = 0;
             cropWidth = pageCanvas.width;
@@ -189,7 +190,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
     };
     void render();
     return () => { cancelled = true; };
-  }, [url, page, crop?.x, crop?.y, crop?.width, crop?.height]);
+  }, [url, page, crop?.x, crop?.y, crop?.width, crop?.height, reloadKey]);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
@@ -198,7 +199,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
         {pageCount > 0 && <span>Pagina {Math.max(1, Math.min(pageCount, Number(page || 1)))} / {pageCount}</span>}
       </div>
       {loading && <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Opgave als afbeelding laden…</div>}
-      {error && <div className="p-4"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert><Button className="mt-3" size="sm" variant="outline" onClick={() => { pdfCache.delete(url); setLoading(true); setError(""); setPageCount(0); }}><RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden</Button></div>}
+      {error && <div className="p-4"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert><Button className="mt-3" size="sm" variant="outline" onClick={() => { pdfCache.delete(url); setImageSource(""); setLoading(true); setError(""); setPageCount(0); setReloadKey((value) => value + 1); }}><RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden</Button></div>}
       {textSource && !loading && <div className="max-h-[720px] overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground"><p className="mb-3 text-xs font-sans text-muted-foreground">Bronpagina weergegeven als leesbare opgave.</p><div className="whitespace-pre-wrap">{textSource}</div></div>}
       <div ref={previewRef} className={loading || error || textSource || !imageSource ? "hidden" : "flex flex-1 justify-center overflow-auto bg-muted/30 p-3"}>
         {imageSource && <img src={imageSource} alt={"Afbeelding van de originele examenpagina, vraag " + number} className="h-auto max-w-full rounded-sm bg-white shadow-sm" />}
