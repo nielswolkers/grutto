@@ -57,7 +57,9 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
       updated_at: set.updated_at,
       last_studied: row.last_studied,
       card_count: includeCards ? cards.length : undefined,
-      cards: includeCards && matches ? cards : undefined,
+      cards_returned: includeCards && matches ? Math.min(cards.length, 100) : undefined,
+      cards_truncated: includeCards && matches ? cards.length > 100 : undefined,
+      cards: includeCards && matches ? cards.slice(0, 100) : undefined,
       matched_cards: includeCards ? cards.filter((card: any) =>
         !terms.length || terms.some((term) =>
           (String(card.term || "") + " " + String(card.definition || "")).toLocaleLowerCase("nl-NL").includes(term)
@@ -74,7 +76,7 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     matching_sets: matchingSets.length,
     total_cards: allCards.length,
     cards_included: includeCards,
-    cards_complete: allCards.length < 5000,
+    cards_complete: allCards.length < 5000 && sets.every((set: any) => !set.cards_truncated),
     search: searchTerm || null,
   };
 }
@@ -301,7 +303,7 @@ export async function getOwnedThreadHistory(db: any, userId: string, threadId: s
   if (threadError || !thread) return null;
   const { data, error } = await db.from("scholar_messages")
     .select("role, parts, created_at").eq("thread_id", threadId)
-    .order("created_at", { ascending: false }).limit(160);
+    .order("created_at", { ascending: false }).limit(250);
   if (error || !data) return null;
   return data.reverse().map((row: any) => {
     const parts = row.parts || {};
@@ -319,6 +321,6 @@ export async function getOwnedThreadHistory(db: any, userId: string, threadId: s
     const attachments = Array.isArray(parts.attachment_names) && parts.attachment_names.length
       ? "\n[Bijlagen: " + parts.attachment_names.join(", ") + "]"
       : "";
-    return { role: row.role === "assistant" ? "assistant" : "user", content: (content + attachments + sourceDetails).slice(0, 16000) };
+    return { role: row.role === "assistant" ? "assistant" : "user", content: (content + attachments + sourceDetails).slice(0, 9000) };
   });
 }
