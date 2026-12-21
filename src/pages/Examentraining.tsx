@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ type ExamReview = {
   confidence: string;
   source_note: string;
 };
-type SessionAnswer = { answer?: string; question?: string; review?: ExamReview };
+type SessionAnswer = { answer?: string; question?: string; review?: ExamReview; currentIndex?: number };
 type SessionAnswers = Record<string, SessionAnswer> & {
   __meta?: { currentIndex?: number };
 };
@@ -121,6 +121,7 @@ export default function Examentraining() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
+  const catalogRequestId = useRef(0);
   const [progressRows, setProgressRows] = useState<any[]>([]);
   const [domainRows, setDomainRows] = useState<any[]>([]);
   const [storedTopics, setStoredTopics] = useState<Array<{ topic: string; section: string; sourceUrl: string; sourceName: string }>>([]);
@@ -152,7 +153,7 @@ export default function Examentraining() {
       if (initialLevel) setLevel(initialLevel);
       setLevelFromMagister(Boolean(importedLevel));
 
-      const names = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
+      const names: string[] = (subjectResult.data || []).map((row: any) => normalizeExamSubject(String(row.name || "")));
       const matching = names.filter((name: string) => EXAM_SUBJECT_OPTIONS.includes(name));
       const availableSubjects = [...new Set(matching)];
       setSchoolSubjects(availableSubjects);
@@ -255,12 +256,14 @@ export default function Examentraining() {
 
   const loadCatalog = useCallback(async () => {
     if (!level || !subject) return;
+    const requestId = ++catalogRequestId.current;
     setCatalogLoading(true);
     setCatalogError("");
     setCatalog(null);
     const { data, error } = await supabase.functions.invoke("exam-catalog", {
       body: { level, subject },
     });
+    if (requestId !== catalogRequestId.current) return;
     if (error || data?.error) {
       const message = data?.error || error?.message || "De examenbank kon niet worden geladen.";
       setCatalogError(message);
@@ -274,6 +277,7 @@ export default function Examentraining() {
 
   useEffect(() => {
     if (profileReady && level && subject) void loadCatalog();
+    return () => { catalogRequestId.current += 1; };
   }, [profileReady, level, subject, loadCatalog]);
 
   useEffect(() => {
