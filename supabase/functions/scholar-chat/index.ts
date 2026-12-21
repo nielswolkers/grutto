@@ -515,8 +515,8 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   }
   if (name === "get_app_overview") {
     const now = new Date();
-    const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const to = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const from = new Date(now.getTime() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString();
+    const to = new Date(now.getTime() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString();
     const [
       profileResult, subjectsResult, yearsResult, tasksResult, studyResult,
       examProfileResult, progressResult, goalsResult, examSessionsResult,
@@ -859,7 +859,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   const add = (name: string, args: any = {}) => {
     if (!requests.some((request) => request.name === name)) requests.push({ name, args });
   };
-  const broad = /\b(mijn grutto|mijn volledige voortgang|volledige overzicht|hoe sta ik ervoor|hoe gaat het met mijn|mijn studievoortgang|wat weet je over mijn)\b/.test(text);
+  const broad = /\b(mijn grutto|mijn volledige voortgang|volledige overzicht|hoe sta ik ervoor|hoe gaat het met mijn|mijn studievoortgang|wat weet je over mijn|mijn voortgang|mijn geschiedenis)\b/.test(text);
   const oldChat = /\b(eerder besproken|vorige gesprek|vorige chat|vorig gesprek|wat hadden we|wat had ik gezegd|zoals afgesproken|chatgeschiedenis|gespreksgeschiedenis)\b/.test(text);
 
   if (broad || path === "/dashboard") add("get_app_overview");
@@ -876,15 +876,17 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("list_calendar_events");
     if (/\btaak|taken|huiswerk\b/.test(text)) add("list_tasks", {});
   }
-  if (path.startsWith("/examentraining") || /\b(examentrainer|examenvoortgang|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
+  if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
     add("list_exam_progress");
     add("list_exam_sessions");
   }
-  if (path.startsWith("/studie") || /\b(studietijd|pomodoro|timerhistorie|hoeveel heb ik gestudeerd)\b/.test(text)) add("list_study_sessions");
+  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|pomodoro|timerhistorie|hoeveel heb ik gestudeerd)\b/.test(text)) add("list_study_sessions");
   if (path.startsWith("/taken") || /\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
   if (path.startsWith("/notities") || /\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
   if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("list_files");
   if (path.startsWith("/communities") || /\b(mijn studiegroepen|studiegroepen|groepsberichten)\b/.test(text)) add("list_study_groups");
+  if (path.startsWith("/meldingen") || /\b(meldingen|notificaties)\b/.test(text)) add("list_notifications");
+  if (path.startsWith("/whiteboard")) add("get_whiteboard");
   if (oldChat) add("search_chat_history", { search: prompt, limit: 30 });
   return requests.slice(0, 6);
 }
