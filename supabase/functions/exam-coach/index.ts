@@ -310,6 +310,9 @@ Deno.serve(async (req) => {
           domain: String(item.domain || topic || "").slice(0, 160),
           max_points: hasVerifiedMarking && item.max_points !== null && item.max_points !== undefined && Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
           page: item.page !== null && item.page !== undefined && Number.isFinite(Number(item.page)) ? Number(item.page) : null,
+          crop: item.crop && [item.crop.x, item.crop.y, item.crop.width, item.crop.height].every((value: any) => Number.isFinite(Number(value))) && Number(item.crop.width) > 0 && Number(item.crop.height) > 0
+            ? { x: Number(item.crop.x), y: Number(item.crop.y), width: Number(item.crop.width), height: Number(item.crop.height) }
+            : null,
           reason: String(item.reason || "").slice(0, 500),
           score_basis: hasVerifiedMarking ? (["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) ? "official" : "worked_solution") : "none",
         })) : [];
