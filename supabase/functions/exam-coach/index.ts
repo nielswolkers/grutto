@@ -80,6 +80,17 @@ function sourceContentPart(source: any) {
   return { type: "text", text: "[Leesbare bron: " + source.url + "]\n" + source.text };
 }
 
+
+const FORMULA_OUTPUT_GUIDANCE = String.raw\`
+FORMULENOTATIE: gebruik volledige, correcte wiskundige en natuurwetenschappelijke notatie wanneer die inhoudelijk helpt. Forceer geen formules als gewone uitleg duidelijker is.
+Gebruik in tekstvelden van de JSON \\\\( ... \\\\) voor inline formules en \\\\[ ... \\\\] voor een formule op een eigen regel.
+Gebruik echte LaTeX-notatie voor breuken, machten, subscripts en superscripts, wortels, Griekse letters, vectoren, stelsels, vergelijkingen, integralen, sommaties, differentiaalnotatie en wetenschappelijke eenheden.
+Gebruik voor scheikundige formules en reactievergelijkingen mhchem-notatie, bijvoorbeeld \\\\( \\\\ce{2H2 + O2 -> 2H2O} \\\\).
+Voorbeelden: \\\\[ F = m \\\\cdot a \\\\] en \\\\( E_k = \\\\frac{1}{2}mv^2 \\\\).
+Zet een formule niet in code fences of backticks. Beschrijf symbolen en tussenstappen in gewone Nederlandse tekst.
+BELANGRIJK: je antwoord is JSON. Verdubbel iedere LaTeX-backslash in JSON-stringwaarden, bijvoorbeeld \\\\\\\\frac, \\\\\\\\( en \\\\\\\\[. Na JSON-parsing moet normale LaTeX overblijven.
+\`;
+
 function calculateCeGrade(score: number, maximum: number, nTerm: number): number {
   const s = Math.max(0, Math.min(maximum, score));
   const l = maximum;
@@ -173,6 +184,7 @@ Deno.serve(async (req) => {
           "Accepteer inhoudelijk gelijkwaardige formuleringen als het voorschrift dat toestaat. Volg doorwerkregels, eenheid-/significantie-eisen en maximale scores. Trek geen punten dubbel af.",
           "Verzin nooit beoordelingspunten of scorepunten. Gebruik known_max_points als bovengrens; als het voorschrift een andere maximumscore duidelijk aangeeft, meld dit in feedback maar wijk niet stilzwijgend af.",
           "Antwoorden tijdens het examen zijn niet voorzien van feedback; geef nu pas de eindbeoordeling.",
+          FORMULA_OUTPUT_GUIDANCE,
           "Vul ontbrekende antwoorden als 0 punten in. Geef voor ieder aangeleverd item een resultaat met hetzelfde id.",
            "Geef de exacte officiële N-term alleen terug wanneer je deze letterlijk in het meegegeven officiële normeringsdocument kunt aanwijzen. Kopieer in n_term_evidence het korte letterlijke tekstfragment waarin zowel 'N-term' als het bijbehorende getal zichtbaar zijn. Als dat fragment ontbreekt, onduidelijk is of niet uit de bron komt, zet zowel n_term als n_term_evidence op null. Raad of verzin de N-term niet.",
            "JSON-schema: {\"results\":[{\"id\":\"...\",\"score\":0,\"max_points\":2,\"feedback\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\"}],\"n_term\":number|null,\"n_term_evidence\":string|null,\"norming_note\":\"...\"}.",
@@ -298,6 +310,7 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
+    task = task + "\n\n" + FORMULA_OUTPUT_GUIDANCE;
     const contentParts: any[] = [{ type: "text", text: task }, sourceContentPart(questionSource)];
     if (durationSource) {
       contentParts.push({
