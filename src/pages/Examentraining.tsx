@@ -496,9 +496,11 @@ export default function Examentraining() {
   }, [profileReady, level, subject, loadCatalog]);
 
   useEffect(() => {
-    if (!topicCode && weakestDomain) setTopicCode(weakestDomain.code);
-    if (topicCode && !domains.some((item) => item.code === topicCode)) setTopicCode(weakestDomain?.code || "");
-  }, [weakestDomain, domains, topicCode]);
+    if (!selectedTopic && !topicCode && weakestDomain) setTopicCode(weakestDomain.code);
+    if (topicCode && !domains.some((item) => item.subject === subject && item.code === topicCode)) {
+      setTopicCode(weakestDomain?.code || "");
+    }
+  }, [weakestDomain, domains, topicCode, selectedTopic, subject]);
 
   const saveProfile = async (nextLevel: ExamLevel, nextSubject: string): Promise<boolean> => {
     if (!user) return false;
