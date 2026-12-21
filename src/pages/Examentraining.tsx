@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowRight, BookOpen, CheckCircle2,
+  ArrowLeft, ArrowRight, BookOpen, Camera, CheckCircle2,
   Clock3, GraduationCap, Loader2, Play, RotateCcw,
   Sparkles, Target, Trophy,
 } from "lucide-react";
@@ -84,7 +84,7 @@ type ExamReview = {
   source_note: string;
   score_basis?: "official" | "worked_solution" | "none";
 };
-type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; currentIndex?: number };
+type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; currentIndex?: number };
 type SessionAnswers = Record<string, SessionAnswer> & {
   __meta?: {
     currentIndex?: number;
@@ -170,6 +170,52 @@ function sourceTitle(paper: ExamPaper) {
 function makeSessionTitle(subject: string, topic: string, mode: string) {
   if (topic) return subject + " · " + topic + " · " + (mode === "mixed" ? "Oefenmix" : "Gericht oefenen");
   return subject + " · " + (mode === "full" ? "Examen oefenen" : "Oefenmix");
+}
+
+async function answerPhotoToDataUrl(file: File): Promise<string> {
+  const supportedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!supportedTypes.includes(file.type)) {
+    throw new Error("Gebruik een JPG-, PNG- of WebP-foto.");
+  }
+  if (typeof createImageBitmap !== "function") {
+    if (file.size > 2 * 1024 * 1024) {
+      throw new Error("Deze foto is te groot. Kies een kleinere foto (maximaal 2 MB).");
+    }
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("De foto kon niet worden gelezen."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxSide = 1800;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("De foto kon niet worden voorbereid.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    let blob: Blob | null = null;
+    for (const quality of [0.84, 0.74, 0.64]) {
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= 2 * 1024 * 1024) break;
+    }
+    if (!blob) throw new Error("De foto kon niet worden verwerkt.");
+    if (blob.size > 2 * 1024 * 1024) throw new Error("De foto blijft te groot. Maak een foto met minder detail of kies een kleinere afbeelding.");
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("De foto kon niet worden gelezen."));
+      reader.readAsDataURL(blob as Blob);
+    });
+  } finally {
+    bitmap.close();
+  }
 }
 
 export default function Examentraining() {
