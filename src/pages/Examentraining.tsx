@@ -92,6 +92,7 @@ type SessionAnswers = Record<string, SessionAnswer> & {
       earned_points: number;
       total_points: number;
       grade: number | null;
+      grade_basis?: "official_norming" | "standard_fallback";
       n_term: number | null;
       norming_note: string;
       results: Array<{ id: string; score: number | null; max_points: number | null; feedback: string; confidence: string }>;
@@ -1196,7 +1197,11 @@ function ExamSessionRunner({
             {examResult.grade != null ? (
               <>
                 <p className="mt-7 text-7xl font-semibold tabular-nums tracking-tight">{Number(examResult.grade).toFixed(1)}</p>
-                <p className="mt-2 text-sm text-muted-foreground">Eindcijfer · N-term {examResult.n_term}</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {examResult.grade_basis === "standard_fallback"
+                    ? "Indicatief eindcijfer · standaard N=1,0 (officiële N-term niet gevonden)"
+                    : "Eindcijfer · officiële N-term " + examResult.n_term}
+                </p>
               </>
             ) : (
               <div className="mt-7">
@@ -1260,7 +1265,7 @@ function ExamSessionRunner({
             </div>
             {item.reason && !isFullExam && <p className="shrink-0 border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">{item.reason}</p>}
             <div className="min-h-0 flex-1 p-2 md:p-3">
-              <ExamSourcePreview url={item.questionUrl} page={item.page} number={item.number} />
+              <ExamSourcePreview url={item.questionUrl} page={item.page} crop={item.crop} number={item.number} />
             </div>
           </CardContent>
         </Card>
