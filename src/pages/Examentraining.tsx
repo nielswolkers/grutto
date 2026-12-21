@@ -659,15 +659,25 @@ export default function Examentraining() {
 
     setActiveSession(completed);
     const itemMap = new Map((activeSession.items || []).map((item) => [item.id, item]));
+    const progressDomains = domainCatalogue.filter((domain: any) =>
+      domain.level === activeSession.level
+      && domain.subject === activeSession.subject
+      && !["M", "O", "P", "B", "C", "D"].includes(domain.code)
+    );
     const grouped = new Map<string, { title: string; earned: number; total: number; attempts: number }>();
     (result.results || []).forEach((row: any) => {
       const item = itemMap.get(row.id);
-      if (!item?.domainCode || row.score == null || row.max_points == null) return;
-      const previous = grouped.get(item.domainCode) || { title: item.domain || item.domainCode, earned: 0, total: 0, attempts: 0 };
+      if (!item || row.score == null || row.max_points == null) return;
+      const officialDomain = findOfficialDomain(item.domain || "", progressDomains)
+        || progressDomains.find((domain: any) => domain.code === item.domainCode);
+      const domainCode = officialDomain?.code || item.domainCode;
+      if (!domainCode) return;
+      const title = officialDomain?.title || item.domain || domainCode;
+      const previous = grouped.get(domainCode) || { title, earned: 0, total: 0, attempts: 0 };
       previous.earned += Number(row.score);
       previous.total += Number(row.max_points);
       previous.attempts += 1;
-      grouped.set(item.domainCode, previous);
+      grouped.set(domainCode, previous);
     });
     let progressFailed = false;
     for (const [domainCode, aggregate] of grouped) {
@@ -1122,10 +1132,19 @@ function ExamSessionRunner({
       const savedOk = await persistCurrent(answer, "", nextReview, index, false, "");
       if (!savedOk) return;
 
-      if (item.domainCode) {
+      const progressDomains = examDomainSeeds.filter((domain) =>
+        domain.level === session.level
+        && domain.subject === session.subject
+        && !["M", "O", "P", "B", "C", "D"].includes(domain.code)
+      );
+      const officialDomain = findOfficialDomain(item.domain || "", progressDomains)
+        || progressDomains.find((domain) => domain.code === item.domainCode);
+      const trackedDomainCode = officialDomain?.code || item.domainCode;
+      const trackedDomainTitle = officialDomain?.title || item.domain || trackedDomainCode;
+      if (trackedDomainCode) {
         const existing = await db.from("exam_progress").select("*")
           .eq("user_id", session.user_id).eq("level", session.level)
-          .eq("subject", session.subject).eq("domain_code", item.domainCode).maybeSingle();
+          .eq("subject", session.subject).eq("domain_code", trackedDomainCode).maybeSingle();
         if (existing.error) throw existing.error;
         const previous = existing.data || {};
         const hasNewScore = nextReview.score != null && nextReview.max_points != null;
@@ -1138,8 +1157,8 @@ function ExamSessionRunner({
           user_id: session.user_id,
           level: session.level,
           subject: session.subject,
-          domain_code: item.domainCode,
-          domain_title: item.domain || item.domainCode,
+          domain_code: trackedDomainCode,
+          domain_title: trackedDomainTitle,
           attempts: Number(previous.attempts || 0) + 1,
           scored_attempts: scoredAttempts,
           earned_points: earned,
