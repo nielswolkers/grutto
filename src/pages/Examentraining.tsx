@@ -395,12 +395,18 @@ export default function Examentraining() {
       // Prefer the actual official cover page. AlleExamens also publishes an
       // "alles in één" bundle; the separate questions PDF can omit its cover.
       if (targetPaper) {
-        const coverUrl = targetPaper.bundle_url || targetPaper.question_url || "";
-        if (coverUrl) {
+        // Try the matching combined official document first, then the
+        // standalone question PDF. Some archive bundles are unavailable or
+        // too large, while the separate paper may still contain the cover.
+        const durationSources = [...new Set(
+          [targetPaper.bundle_url, targetPaper.question_url].filter((value): value is string => Boolean(value))
+        )];
+        for (const coverUrl of durationSources) {
           const coverDuration = await readOfficialExamDuration(coverUrl);
           if (coverDuration) {
             examDurationMinutes = coverDuration;
             coverDurationVerified = true;
+            break;
           }
         }
       }
