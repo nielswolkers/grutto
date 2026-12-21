@@ -54,7 +54,12 @@ function parseOfficialDuration(text: string): number | null {
     const duration = end - start;
     if (duration >= 45 && duration <= 300) return duration;
   }
-  const number = "(\\d{1,2}(?:\\.\\d+)?)";
+  const hourInterval = clean.match(/\b(\d{1,2})\s*(?:uur)?\s*(?:-|–|—|tot)\s*(\d{1,2})\s*uur\b/);
+  if (hourInterval) {
+    const duration = (Number(hourInterval[2]) - Number(hourInterval[1])) * 60;
+    if (duration >= 45 && duration <= 300) return duration;
+  }
+  const number = "(\\d{1,3}(?:\\.\\d+)?)";
   const word = "(een|anderhalf|twee|tweeënhalf|twee en een half|drie|vier)";
   const toMinutes = (raw: string, unit: string) => {
     const words: Record<string, number> = {
