@@ -524,10 +524,10 @@ export default function Examentraining() {
             <GraduationCap className="h-4 w-4" /> Ontdekken <span>/</span> Examentraining
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Examentraining</h1>
-          <p className="mt-1 text-muted-foreground">Oefen met bestaande centrale examenopgaven. Grutto kiest wat je nu het beste kunt doen.</p>
+          <p className="mt-1 text-muted-foreground">Oefen met originele centrale examens en geselecteerd thematisch bronmateriaal. Alleen officiële correctievoorschriften leveren officiële punten op. Grutto kiest wat je nu het beste kunt doen.</p>
         </div>
         <Badge variant="outline" className="gap-1.5 rounded-full px-3 py-1.5">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Alleen echte examenopgaven
+          <CheckCircle2 className="h-3.5 w-3.5" /> Opgaven uit controleerbare bronnen
         </Badge>
       </div>
 
