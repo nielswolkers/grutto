@@ -133,6 +133,40 @@ export async function getCurrentMagisterCourses(userId: string): Promise<string[
   return (savedYears ?? []).length === 0 ? uniqueCourseNames(connection.courses ?? []) : [];
 }
 
+/**
+ * Return only the course names from the currently imported Magister school year.
+ * This intentionally does not depend on the Studiesets `subjects` table.
+ * The connection-level `courses` field is a fallback because saveImport keeps
+ * that field synchronized with the currently active Magister school year.
+ */
+export async function getCurrentMagisterExamCourses(userId: string): Promise<string[]> {
+  const [yearsResult, connectionResult] = await Promise.all([
+    supabase
+      .from("magister_years")
+      .select("begin_date, end_date, courses, grades, course_averages")
+      .eq("user_id", userId),
+    supabase
+      .from("magister_connections")
+      .select("courses")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+
+  if (yearsResult.error) throw yearsResult.error;
+  if (connectionResult.error) throw connectionResult.error;
+
+  const currentYears = getCurrentSchoolYears(yearsResult.data ?? []);
+  const currentYearCourses = uniqueCourseNames(currentYears.flatMap((year: any) => [
+    ...(Array.isArray(year.courses) ? year.courses : []),
+    ...(Array.isArray(year.grades) ? year.grades.map((grade: any) => grade.course) : []),
+    ...(Array.isArray(year.course_averages) ? year.course_averages.map((average: any) => average.course) : []),
+  ]));
+
+  return currentYearCourses.length > 0
+    ? currentYearCourses
+    : uniqueCourseNames(connectionResult.data?.courses ?? []);
+}
+
 async function ensureMagisterSubjects(userId: string, courses: string[]) {
   if (courses.length === 0) return;
 
