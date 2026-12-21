@@ -475,7 +475,7 @@ async function runPersonalTool(name: string, args: any, userId: string) {
       section: String(item.section || "").trim().slice(0, 120) || null,
       is_exam_topic: true,
       target_percentage: Number.isFinite(Number(item.target_percentage)) ? Math.max(0, Math.min(100, Math.round(Number(item.target_percentage)))) : 80,
-      target_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.target_date || "")) ? String(item.target_date) : null,
+      target_date: /^\d{4}-\d{2}-\d{2}$/.test(String(item.target_date || "")) ? String(item.target_date) : null,
       notes: String(item.notes || "").trim().slice(0, 1000) || null,
       updated_at: new Date().toISOString(),
     })).filter((item: any) => item.topic);
