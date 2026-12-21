@@ -890,7 +890,7 @@ export default function Examentraining() {
 
   const subjectColors = ["#16a34a", "#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#0d9488"];
   const colorForSubject = (name: string) => {
-    const index = subjectRows.findIndex((row) => row.name === name);
+    const index = visibleSubjects.findIndex((row) => row.name === name);
     return subjectColors[(index < 0 ? 0 : index) % subjectColors.length];
   };
 
