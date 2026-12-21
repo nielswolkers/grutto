@@ -379,9 +379,10 @@ async function updateStudySetTool(userId: string, args: any) {
 }
 
 // ============== Agent loop ==============
-const PLANNER_SYSTEM_BASE = `Je bent Grutto AI, de persoonlijke studie-assistent van de gebruiker in de Grutto app. Je doet onderzoek (bronnen zoeken) EN je hebt volledige toegang tot de eigen gegevens van de gebruiker: vakken, studiesets + kaarten, taken, agenda, notities en whiteboard. Zeg NOOIT dat je hier geen toegang toe hebt — gebruik de tools.
+const PLANNER_SYSTEM_BASE = `Je bent Grutto AI, de persoonlijke studie-assistent van de gebruiker in de Grutto app. Je doet onderzoek (bronnen zoeken) EN je hebt volledige toegang tot de eigen gegevens van de gebruiker: vakken, studiesets + kaarten, taken, agenda, notities, whiteboard en examendoelen. Zeg NOOIT dat je hier geen toegang toe hebt — gebruik de tools.
 
 TOOLS:
+- save_exam_goals: sla examenonderwerpen en persoonlijke beheersingsdoelen op; gebruik dit wanneer de leerling aangeeft welke onderwerpen op het examen komen of doelen wil instellen.
 - search_scholar: doorzoekt OpenAlex (wetenschappelijke publicaties). Standaard EN+NL, tenzij anders gevraagd.
 - search_news: doorzoekt nieuwsartikelen via Firecrawl. Datum/bron filters beschikbaar.
 - list_subjects: vakken van de gebruiker.
@@ -398,6 +399,9 @@ ROUTING:
 - Vragen over planning, huiswerk, deadlines, "wat moet ik doen" → list_tasks en/of list_calendar_events.
 - "Zet in mijn agenda / plan in" → create_calendar_event. "Voeg taak toe" → create_task.
 - Vragen over notities of whiteboard → list_notes / get_whiteboard.
+- Wanneer de leerling in Examentraining aangeeft welke thema's op het examen komen, welke stof zeker geleerd moet worden of welk beheersingsdoel gewenst is → save_exam_goals. Sla uitsluitend expliciet genoemde thema's op; verzin geen examendelen.
+- In Examentraining kan je originele, zelf opgestelde oefenvragen maken. Noem deze altijd AI-oefenvragen en presenteer ze nooit als officiële examenopgaven. Stel bij oefenen één vraag tegelijk en wacht op het antwoord voordat je de uitwerking geeft.
+- Verwar doelstellingen nooit met behaalde voortgang. Wijzig of verzin geen nakijkscores; de voortgangsgrafiek komt uit echte nagekeken antwoorden.
 - Vraag over eigen studiesets → list_study_sets, evt. get_study_set.
 - "Maak een studieset over..." → create_study_set.
 - "Voeg kaart toe / pas studieset aan" → eerst list_study_sets als id onbekend, dan update_study_set.
@@ -438,6 +442,7 @@ const TOOLS = [
 // ============== Personal data tools (vakken, taken, agenda, notities, whiteboard) ==============
 const PERSONAL_TOOLS = [
   { type: "function", function: { name: "list_subjects", description: "Haal de vakken van de gebruiker op.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "save_exam_goals", description: "Bewaar expliciet genoemde examenonderwerpen en persoonlijke beheersingsdoelen van de leerling. Gebruik level en subject uit exam_context. Maak alleen records voor thema's die de leerling noemt.", parameters: { type: "object", properties: { level: { type: "string", enum: ["HAVO", "VWO"] }, subject: { type: "string" }, replace_existing: { type: "boolean" }, topics: { type: "array", items: { type: "object", properties: { topic: { type: "string" }, section: { type: "string" }, target_percentage: { type: "integer", minimum: 0, maximum: 100 }, target_date: { type: "string" }, notes: { type: "string" } }, required: ["topic"] } } }, required: ["level", "subject", "topics"] } } },
   { type: "function", function: { name: "list_tasks", description: "Haal taken van de gebruiker op, optioneel gefilterd.", parameters: { type: "object", properties: { completed: { type: "boolean" }, due_from: { type: "string", description: "YYYY-MM-DD" }, due_to: { type: "string", description: "YYYY-MM-DD" } } } } },
   { type: "function", function: { name: "create_task", description: "Maak een taak aan.", parameters: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, due_date: { type: "string", description: "YYYY-MM-DD" }, due_time: { type: "string", description: "HH:MM" }, priority: { type: "string", enum: ["low","medium","high"] } }, required: ["title","due_date"] } } },
   { type: "function", function: { name: "complete_task", description: "Markeer een taak als voltooid (of heropen met completed=false).", parameters: { type: "object", properties: { task_id: { type: "string" }, completed: { type: "boolean" } }, required: ["task_id"] } } },
@@ -453,6 +458,31 @@ let currentWhiteboard: any = null;
 
 async function runPersonalTool(name: string, args: any, userId: string) {
   const db = makeDb(userId);
+  if (name === "save_exam_goals") {
+    const level = args.level === "HAVO" || args.level === "VWO" ? args.level : null;
+    const subject = String(args.subject || "").trim().slice(0, 100);
+    const topics = Array.isArray(args.topics) ? args.topics.slice(0, 60) : [];
+    if (!level || !subject || !topics.length) return { error: "Geef een geldig niveau, vak en ten minste één expliciet genoemd thema op." };
+    if (args.replace_existing === true) {
+      const { error: deleteError } = await db.from("exam_goals").delete().eq("level", level).eq("subject", subject).eq("user_id", userId);
+      if (deleteError) return { error: "Bestaande examendoelen konden niet worden vervangen: " + deleteError.message };
+    }
+    const rows = topics.map((item: any) => ({
+      user_id: userId,
+      level,
+      subject,
+      topic: String(item.topic || "").trim().slice(0, 160),
+      section: String(item.section || "").trim().slice(0, 120) || null,
+      is_exam_topic: true,
+      target_percentage: Number.isFinite(Number(item.target_percentage)) ? Math.max(0, Math.min(100, Math.round(Number(item.target_percentage)))) : 80,
+      target_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.target_date || "")) ? String(item.target_date) : null,
+      notes: String(item.notes || "").trim().slice(0, 1000) || null,
+      updated_at: new Date().toISOString(),
+    })).filter((item: any) => item.topic);
+    if (!rows.length) return { error: "Er zijn geen geldige thema's om op te slaan." };
+    const { data, error } = await db.from("exam_goals").upsert(rows, { onConflict: "user_id,level,subject,topic" }).select("id,level,subject,topic,section,target_percentage,target_date,notes");
+    return error ? { error: "Examendoelen opslaan mislukt: " + error.message } : { data, saved_count: data?.length || rows.length, level, subject };
+  }
   if (name === "list_subjects") {
     const { data, error } = await db.from("subjects").select("id, name, emoji").eq("user_id", userId).order("sort_order");
     return error ? { error: error.message } : { data };
@@ -566,7 +596,9 @@ Deno.serve(async (req) => {
     const history = incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-10);
     currentWhiteboard = body.whiteboard ?? null;
     const nowNl = new Date().toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
-    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
+    const examContext = body.exam_context && typeof body.exam_context === "object" && body.exam_context.purpose === "examentraining" ? body.exam_context : null;
+    const examSystem = examContext ? `\n\nEXAMENTRAINER-CONTEXT (gebruik dit als actuele persoonlijke context):\n${JSON.stringify(examContext).slice(0, 12000)}\n\nIn deze chat ben je specifiek de examencoach. Gebruik het automatische HAVO/VWO-niveau en de vakken uit deze context. Bij verzoeken om doelen of examenstof vast te leggen, sla de concreet genoemde thema's op met save_exam_goals voor het geselecteerde vak (of een expliciet genoemd ander vak). Als het vak of thema onduidelijk is, vraag één gerichte verduidelijking in plaats van iets te verzinnen. Genereer waar gevraagd zelf nieuwe, originele AI-oefenvragen op het juiste niveau; geef niet direct de uitwerking, maar laat de leerling eerst antwoorden. Noem oefenvragen niet officieel. Gebruik de meegegeven echte voortgang om zwakke thema's aan te wijzen, maar wijzig geen nakijkscores.` : "";
+    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}${examSystem}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
     for (let i = 0; i < history.length; i++) {
       const m = history[i];
       const isLast = i === history.length - 1;
