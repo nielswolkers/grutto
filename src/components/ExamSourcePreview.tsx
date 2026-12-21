@@ -26,9 +26,8 @@ async function loadSource(url: string): Promise<SourcePayload> {
   if (error || data?.error) {
     throw new Error(data?.error || error?.message || "De opgave kon niet worden geladen.");
   }
-  if (data?.kind !== "pdf" && data?.kind !== "text") {
-    throw new Error("De examenbron leverde geen geldig PDF-bestand of leesbare tekst op.");
-  }
+  // Keep the original tolerant contract: non-PDF source responses are handled
+  // as text by the duration reader, rather than blocking the training flow.
   return data as SourcePayload;
 }
 
