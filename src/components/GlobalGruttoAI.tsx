@@ -496,6 +496,42 @@ export default function GlobalGruttoAI() {
     }
   };
 
+  const shareConversation = async () => {
+    if (!messages.length) return;
+    const transcript = messages.map((message) => {
+      const speaker = message.role === "user" ? "Jij" : "Grutto AI";
+      const parts = [`${speaker}: ${message.content || ""}`];
+      if (message.hasAttachments) parts.push("[Bijlage meegestuurd]");
+      if (message.role === "assistant" && message.payload?.results?.length) {
+        parts.push(message.payload.results.map((result) =>
+          `- ${result.title}${result.citation ? `\n  ${result.citation}` : result.link ? `\n  ${result.link}` : ""}`
+        ).join("\n"));
+      }
+      if (message.role === "assistant" && message.payload?.study_sets?.length) {
+        parts.push("Studiesets: " + message.payload.study_sets.map((set) => set.title).join(", "));
+      }
+      if (message.role === "assistant" && message.payload?.comparison) parts.push(message.payload.comparison);
+      return parts.join("\n");
+    }).join("\n\n");
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Gesprek met Grutto AI", text: transcript });
+      } else {
+        await navigator.clipboard.writeText(transcript);
+        toast.success("Volledig gesprek gekopieerd om te delen.");
+      }
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(transcript);
+        toast.success("Volledig gesprek gekopieerd om te delen.");
+      } catch {
+        toast.error("Het gesprek kon niet worden gedeeld of gekopieerd.");
+      }
+    }
+  };
+
   const regenerateMessage = async (assistantId: string) => {
     const assistantIndex = messages.findIndex((message) => message.id === assistantId);
     if (assistantIndex < 0 || sending) return;
@@ -627,6 +663,9 @@ export default function GlobalGruttoAI() {
                   <Button variant="ghost" size="icon" className="rounded-full" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
                     <Plus className="h-4 w-4" />
                   </Button>
+                  <Button variant="ghost" size="icon" className="rounded-full" onClick={() => void shareConversation()} disabled={messages.length === 0} aria-label="Deel volledig gesprek" title="Deel volledig gesprek">
+                    <Share2 className="h-4 w-4" />
+                  </Button>
                   <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)} aria-label="Sluiten">
                     <X className="h-5 w-5" />
                   </Button>
@@ -674,7 +713,7 @@ export default function GlobalGruttoAI() {
                   </div>
                 )}
                 {sending && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <div className="mt-12 flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" /> Grutto AI onderzoekt en verwerkt je Grutto-context…
                   </div>
                 )}
