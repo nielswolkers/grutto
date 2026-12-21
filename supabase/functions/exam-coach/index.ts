@@ -80,24 +80,148 @@ function sourceContentPart(source: any) {
   return { type: "text", text: "[Leesbare bron: " + source.url + "]\n" + source.text };
 }
 
+function calculateCeGrade(score: number, maximum: number, nTerm: number): number {
+  const s = Math.max(0, Math.min(maximum, score));
+  const l = maximum;
+  const n = Math.max(0, Math.min(2, nTerm));
+  const ratio = s / l;
+  let grade: number;
+  if (n > 1) {
+    const lowBoundary = (n - 1) / 9;
+    const highBoundary = (5.5 - n) / 4.5;
+    if (ratio < lowBoundary) grade = 1 + (18 * ratio);
+    else if (ratio > highBoundary) grade = 10 - (4.5 * (1 - ratio));
+    else grade = 9 * ratio + n;
+  } else if (n < 1) {
+    const lowBoundary = (1 - n) / 4.5;
+    const highBoundary = (n + 8) / 9;
+    if (ratio < lowBoundary) grade = 1 + (4.5 * ratio);
+    else if (ratio > highBoundary) grade = 10 - (18 * (1 - ratio));
+    else grade = 9 * ratio + n;
+  } else {
+    grade = 9 * ratio + 1;
+  }
+  return Math.round(Math.max(1, Math.min(10, grade)) * 10) / 10;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const json = (body: any, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-  if (!LOVABLE_API_KEY) return json({ error: "De AI-verbinding is niet ingesteld." }, 500);
   try {
     const body = await req.json();
-    const mode = body.mode === "find" ? "find" : body.mode === "review" ? "review" : "explain";
+    const validModes = ["find", "review", "explain", "source-page", "grade-exam"];
+    const mode = validModes.includes(String(body.mode)) ? String(body.mode) : "explain";
     const questionUrl = String(body.question_url || "").trim();
     const markingUrl = String(body.marking_url || "").trim();
+    const normingUrl = String(body.norming_url || "").trim();
     if (!questionUrl) return json({ error: "De oorspronkelijke examenopgave ontbreekt." }, 400);
-    if (questionUrl.length > 1200 || markingUrl.length > 1200) return json({ error: "Ongeldige bronverwijzing." }, 400);
+    if (questionUrl.length > 1200 || markingUrl.length > 1200 || normingUrl.length > 1200) return json({ error: "Ongeldige bronverwijzing." }, 400);
+
+    // Used by the screenshot renderer. PDF bytes stay behind the authenticated Edge Function.
+    if (mode === "source-page") {
+      const source = await fetchSource(questionUrl);
+      if (source.kind === "pdf") return json({ kind: "pdf", data_url: source.dataUrl, name: source.name });
+      return json({ kind: "text", text: source.text, source_url: source.url });
+    }
+
+    if (!LOVABLE_API_KEY) return json({ error: "De AI-verbinding is niet ingesteld." }, 500);
     const questionSource = await fetchSource(questionUrl);
     const resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
     const markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
+    const normingSource = normingUrl ? await fetchSource(normingUrl) : null;
     const topic = String(body.topic || "").slice(0, 180);
     const questionNumber = String(body.question_number || "").slice(0, 80);
     const studentAnswer = String(body.student_answer || "").slice(0, 12000);
     const questionTitle = String(body.question_title || "").slice(0, 180);
+
+    if (mode === "grade-exam") {
+      const host = resolvedMarkingUrl ? new URL(resolvedMarkingUrl).hostname.toLowerCase() : "";
+      const officialMarking = ["alleexamens.nl", "examenblad.nl"].some((domain) => host === domain || host.endsWith("." + domain));
+      if (!markingSource || !officialMarking) {
+        return json({ error: "Voor een volledig oefenexamen is het officiële correctievoorschrift nodig." }, 400);
+      }
+      const rawItems = Array.isArray(body.items) ? body.items.slice(0, 120) : [];
+      if (!rawItems.length) return json({ error: "Er zijn geen antwoorden om na te kijken." }, 400);
+      const examItems = rawItems.map((item: any) => ({
+        id: String(item.id || "").slice(0, 160),
+        number: String(item.number || "").slice(0, 80),
+        title: String(item.title || "").slice(0, 180),
+        domain: String(item.domain || "").slice(0, 180),
+        answer: String(item.answer || "").slice(0, 12000),
+        known_max_points: Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
+      })).filter((item: any) => item.id && item.number);
+      if (!examItems.length) return json({ error: "De antwoordenlijst bevat geen geldige vraagonderdelen." }, 400);
+      const contentParts: any[] = [
+        { type: "text", text: [
+          "NAKIJKEN VAN EEN VOLLEDIG CENTRAAL EINDEXAMEN.",
+          "Gebruik uitsluitend de originele examenvraag en het officiële correctievoorschrift dat als bronbestand is meegegeven.",
+          "Beoordeel elk antwoord afzonderlijk en neutraal, exact volgens het correctievoorschrift en de algemene N-term/score-regels daarin.",
+          "Accepteer inhoudelijk gelijkwaardige formuleringen als het voorschrift dat toestaat. Volg doorwerkregels, eenheid-/significantie-eisen en maximale scores. Trek geen punten dubbel af.",
+          "Verzin nooit beoordelingspunten of scorepunten. Gebruik known_max_points als bovengrens; als het voorschrift een andere maximumscore duidelijk aangeeft, meld dit in feedback maar wijk niet stilzwijgend af.",
+          "Antwoorden tijdens het examen zijn niet voorzien van feedback; geef nu pas de eindbeoordeling.",
+          "Vul ontbrekende antwoorden als 0 punten in. Geef voor ieder aangeleverd item een resultaat met hetzelfde id.",
+          "Geef ook de exacte officiële N-term als deze in het meegegeven normeringsdocument staat. Als geen officieel normeringsdocument is meegegeven of de N-term niet leesbaar/verifieerbaar is, zet n_term op null. Raad of verzin de N-term niet.",
+          "JSON-schema: {\"results\":[{\"id\":\"...\",\"score\":0,\"max_points\":2,\"feedback\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\"}],\"n_term\":number|null,\"norming_note\":\"...\"}.",
+          "Items en antwoorden: " + JSON.stringify(examItems),
+        ].join("\n") },
+        sourceContentPart(questionSource),
+        sourceContentPart(markingSource),
+      ];
+      if (normingSource) contentParts.push({ type: "text", text: "[Officiële normeringsbron]" }, sourceContentPart(normingSource));
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + LOVABLE_API_KEY },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            { role: "system", content: "Je bent een uiterst nauwkeurige, neutrale CE-corrector. Volg uitsluitend het officiële correctievoorschrift. Output uitsluitend geldig JSON. Geef geen coulance buiten het voorschrift en trek geen punten dubbel af." },
+            { role: "user", content: contentParts },
+          ],
+          response_format: { type: "json_object" },
+          stream: false,
+        }),
+      });
+      if (response.status === 429) return json({ error: "De AI is tijdelijk druk. Probeer het zo opnieuw." }, 429);
+      if (response.status === 402) return json({ error: "De AI-tegoedlimiet is bereikt." }, 402);
+      if (!response.ok) {
+        console.error("exam-coach grade gateway:", response.status, (await response.text()).slice(0, 500));
+        return json({ error: "Het examen kon niet worden nagekeken." }, 502);
+      }
+      const result = await response.json();
+      let payload: any;
+      try { payload = parseJson(result.choices?.[0]?.message?.content || "{}"); }
+      catch { return json({ error: "De AI gaf geen controleerbaar eindresultaat." }, 502); }
+      const returned = new Map<string, any>((Array.isArray(payload.results) ? payload.results : []).map((item: any) => [String(item.id), item]));
+      const grades = examItems.map((item: any) => {
+        const row = returned.get(item.id);
+        const max = item.known_max_points ?? (Number.isFinite(Number(row?.max_points)) ? Number(row.max_points) : null);
+        const score = row && Number.isFinite(Number(row.score)) ? Number(row.score) : null;
+        const valid = max !== null && max > 0 && score !== null && score >= 0 && score <= max;
+        return {
+          id: item.id,
+          score: valid ? Number(score) : null,
+          max_points: max,
+          feedback: String(row?.feedback || (valid ? "" : "Geen betrouwbare puntentoekenning mogelijk voor dit onderdeel.")).slice(0, 1200),
+          confidence: ["hoog", "gemiddeld", "laag"].includes(row?.confidence) ? row.confidence : "laag",
+        };
+      });
+      const complete = grades.every((row: any) => row.score !== null && row.max_points !== null);
+      const earned = grades.reduce((sum: number, row: any) => sum + (row.score ?? 0), 0);
+      const maximum = grades.reduce((sum: number, row: any) => sum + (row.max_points ?? 0), 0);
+      const nTerm = normingSource && Number.isFinite(Number(payload.n_term))
+        && Number(payload.n_term) >= 0 && Number(payload.n_term) <= 2 ? Number(payload.n_term) : null;
+      const grade = complete && maximum > 0 && nTerm !== null ? calculateCeGrade(earned, maximum, nTerm) : null;
+      return json({
+        results: grades,
+        complete,
+        earned_points: earned,
+        total_points: maximum,
+        n_term: nTerm,
+        grade,
+        norming_note: String(payload.norming_note || (nTerm === null ? "De officiële N-term kon niet worden vastgesteld. Het puntentotaal is wel berekend; er wordt geen officieel genormeerd cijfer verzonnen." : "Cijfer berekend volgens de officiële CE-normeringsformule inclusief grensrelaties.")),
+        source_note: "AI-nakijking op basis van het officiële correctievoorschrift; controleer bij twijfel altijd het originele voorschrift.",
+      });
+    }
 
     let task: string;
     if (mode === "find") {
@@ -110,7 +234,11 @@ Deno.serve(async (req) => {
         "Geef per gevonden vraag een korte eigen label/titel, het relevante onderwerp, maximumscore als die letterlijk uit de bron of correctievoorschrift blijkt, en paginanummer als dat betrouwbaar zichtbaar is.",
         "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
         "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"reason\":\"...\"}],\"note\":\"...\"}.",
-        "Maximaal 40 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
+        "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen. Als geen vragen met zekerheid matchen, geef een lege array terug.",
+        "Lees de officiële examenduur van het voorblad als die zichtbaar is en geef duur in minuten terug; als niet zichtbaar, gebruik null.",
+        "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
+        "Neem het totaal aantal te behalen scorepunten alleen op als dit letterlijk in de bron staat.",
+        "Antwoord JSON met extra velden duration_minutes:number|null en total_max_points:number|null.",
       ].join("\n");
     } else if (mode === "explain") {
       task = [
@@ -165,29 +293,40 @@ Deno.serve(async (req) => {
     catch { return json({ error: "De AI gaf geen controleerbaar antwoord. Probeer de bron opnieuw." }, 502); }
 
     if (mode === "find") {
-      const officialFindMarking = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
+      const hasVerifiedMarking = Boolean(markingSource);
       const questions = Array.isArray(payload.questions) ? payload.questions
         .filter((item: any) => item && typeof item.number === "string" && item.number.length <= 30)
-        .slice(0, 40).map((item: any) => ({
+        .slice(0, 120).map((item: any) => ({
           number: item.number,
           title: String(item.title || "Examenvraag " + item.number).slice(0, 160),
           domain: String(item.domain || topic || "").slice(0, 160),
-          max_points: officialFindMarking && item.max_points !== null && item.max_points !== undefined && Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
+          max_points: hasVerifiedMarking && item.max_points !== null && item.max_points !== undefined && Number.isFinite(Number(item.max_points)) ? Number(item.max_points) : null,
           page: item.page !== null && item.page !== undefined && Number.isFinite(Number(item.page)) ? Number(item.page) : null,
           reason: String(item.reason || "").slice(0, 500),
+          score_basis: hasVerifiedMarking ? (["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) ? "official" : "worked_solution") : "none",
         })) : [];
-      return json({ questions, note: String(payload.note || ""), source_url: questionUrl, marking_url: resolvedMarkingUrl || null });
+      const duration = Number(payload.duration_minutes);
+      return json({
+        questions, note: String(payload.note || ""), source_url: questionUrl, marking_url: resolvedMarkingUrl || null,
+        duration_minutes: Number.isFinite(duration) && duration >= 45 && duration <= 300 ? duration : null,
+        total_max_points: Number.isFinite(Number(payload.total_max_points)) ? Number(payload.total_max_points) : null,
+      });
     }
     const officialMarkingSource = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
+    const hasModelAnswer = Boolean(markingSource);
+    const scoreAllowed = mode === "review" && hasModelAnswer
+      && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score))
+      && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points));
     return json({
-      score: mode === "review" && officialMarkingSource && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score)) ? Number(payload.score) : null,
-      max_points: mode === "review" && officialMarkingSource && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points)) ? Number(payload.max_points) : null,
+      score: scoreAllowed ? Number(payload.score) : null,
+      max_points: scoreAllowed ? Number(payload.max_points) : null,
+      score_basis: scoreAllowed ? (officialMarkingSource ? "official" : "worked_solution") : "none",
       verdict: String(payload.verdict || ""),
       criteria: Array.isArray(payload.criteria) ? payload.criteria.slice(0, 12) : [],
       explanation: String(payload.explanation || ""),
       next_step: String(payload.next_step || ""),
       confidence: ["hoog", "gemiddeld", "laag"].includes(payload.confidence) ? payload.confidence : "laag",
-      source_note: String(payload.source_note || (!officialMarkingSource ? "Er is geen officieel CE-correctievoorschrift beschikbaar. Daarom wordt geen officiële puntenscore toegekend." : "")),
+      source_note: String(payload.source_note || (!hasModelAnswer ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen." : officialMarkingSource ? "Beoordeeld aan de hand van het officiële correctievoorschrift." : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
       source_url: questionUrl,
       marking_url: resolvedMarkingUrl || null,
     });
