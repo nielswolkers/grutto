@@ -143,6 +143,9 @@ async function loadOfficialSubjectPage(year: number, level: string, subject: str
       return { url: subjectUrl, html };
     })();
     officialSubjectPageCache.set(key, pending);
+    pending.catch(() => {
+      if (officialSubjectPageCache.get(key) === pending) officialSubjectPageCache.delete(key);
+    });
   }
   return pending;
 }
