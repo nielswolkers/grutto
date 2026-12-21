@@ -249,7 +249,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
           <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="mr-24 flex flex-wrap gap-2">
 {set.isOwner && (
               <>
                 <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
