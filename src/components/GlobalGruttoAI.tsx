@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUp, BookOpen, Copy, FileText, Image as ImageIcon,
-  Loader2, Paperclip, Plus, Sparkles, Star, X,
+  Loader2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -490,6 +490,31 @@ export default function GlobalGruttoAI() {
     }
   };
 
+  const regenerateMessage = async (assistantId: string) => {
+    const assistantIndex = messages.findIndex((message) => message.id === assistantId);
+    if (assistantIndex < 0 || sending) return;
+    let userIndex = assistantIndex - 1;
+    while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex -= 1;
+    if (userIndex < 0) return;
+
+    const prompt = messages[userIndex].content;
+    const discardedIds = messages.slice(userIndex).map((message) => message.id);
+    const previous = messages.slice(0, userIndex);
+    if (activeId) {
+      const { error } = await supabase
+        .from("scholar_messages")
+        .delete()
+        .eq("thread_id", activeId)
+        .in("id", discardedIds);
+      if (error) {
+        toast.error("Het antwoord kon niet opnieuw worden gegenereerd.");
+        return;
+      }
+    }
+    setMessages(previous);
+    void send(prompt, previous);
+  };
+
   const toggleStar = async (result: ResultItem) => {
     if (!user) return;
     const link = ensureProtocol(result.link || "");
@@ -598,7 +623,7 @@ export default function GlobalGruttoAI() {
                 </div>
               </header>
 
-              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
                 {messages.length === 0 ? (
                   <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
                     <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-border">
@@ -623,21 +648,24 @@ export default function GlobalGruttoAI() {
                     </div>
                   </div>
                 ) : (
-                  messages.map((message) => message.role === "user" ? (
-                    <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[86%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-muted px-4 py-3 text-sm leading-6">
-                        {message.content}
+                  <div className="mx-auto w-full max-w-[780px] space-y-7">
+                    {messages.map((message) => message.role === "user" ? (
+                      <div key={message.id} className="flex justify-end">
+                        <div className="max-w-[86%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f] sm:max-w-[78%]">
+                          {message.content}
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <AssistantMessage
-                      key={message.id}
-                      message={message}
-                      onFollowUp={(value) => void send(value)}
-                      starredLinks={starredLinks}
-                      onToggleStar={toggleStar}
-                    />
-                  ))
+                    ) : (
+                      <AssistantMessage
+                        key={message.id}
+                        message={message}
+                        onFollowUp={(value) => void send(value)}
+                        onRegenerate={() => void regenerateMessage(message.id)}
+                        starredLinks={starredLinks}
+                        onToggleStar={toggleStar}
+                      />
+                    ))}
+                  </div>
                 )}
                 {sending && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -646,7 +674,8 @@ export default function GlobalGruttoAI() {
                 )}
               </div>
 
-              <footer className="shrink-0 px-4 pb-5 pt-3">
+              <footer className="shrink-0 bg-white px-4 pb-4 pt-2">
+                <div className="mx-auto w-full max-w-[860px]">
                 {attachments.length > 0 && (
                   <div className="mb-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-2xl border bg-background/80 p-2">
                     {attachments.map((attachment) => (
@@ -660,7 +689,8 @@ export default function GlobalGruttoAI() {
                     ))}
                   </div>
                 )}
-                <div className="rounded-full border border-border bg-background px-2 py-2 shadow-sm focus-within:ring-2 focus-within:ring-primary/15">
+                <div className="mx-auto mb-3 h-11 w-11 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
+                <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -671,7 +701,7 @@ export default function GlobalGruttoAI() {
                   />
                   <div className="flex items-end gap-2">
                     <Button type="button" size="icon" variant="ghost" className="mb-0 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
-                      <Paperclip className="h-4 w-4" />
+                      <Plus className="h-5 w-5" />
                     </Button>
                     <Textarea
                       ref={inputRef}
@@ -685,18 +715,19 @@ export default function GlobalGruttoAI() {
                       }}
                       placeholder="Vraag Grutto AI iets…"
                       rows={1}
-                      className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:ring-0"
+                      className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 text-[15px] shadow-none placeholder:text-[#8b8b8b] focus-visible:ring-0"
                       disabled={sending}
                     />
-                    <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
+                    <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
                       {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                     </Button>
                   </div>
                   <div className="px-3 pb-0 pt-1">
-                    <span className="text-[10px] text-muted-foreground">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
+                    <span className="text-[10px] text-[#858585]">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
                   </div>
                 </div>
-                <p className="mt-2 text-center text-[10px] text-muted-foreground">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
+                <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
+                </div>
               </footer>
 
             </motion.aside>
@@ -710,11 +741,13 @@ export default function GlobalGruttoAI() {
 function AssistantMessage({
   message,
   onFollowUp,
+  onRegenerate,
   starredLinks,
   onToggleStar,
 }: {
   message: Message;
   onFollowUp: (value: string) => void;
+  onRegenerate: () => void;
   starredLinks: Set<string>;
   onToggleStar: (result: ResultItem) => void;
 }) {
@@ -764,6 +797,43 @@ function AssistantMessage({
           </div>
         </div>
       ) : null}
+      <MessageActions content={payload.intro || message.content || payload.comparison || ""} onRegenerate={onRegenerate} />
+    </div>
+  );
+}
+
+function MessageActions({ content, onRegenerate }: { content: string; onRegenerate: () => void }) {
+  const [vote, setVote] = useState<"up" | "down" | null>(null);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      toast.success("Antwoord gekopieerd");
+    } catch {
+      toast.error("Kopiëren is niet gelukt.");
+    }
+  };
+
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text: content });
+      else {
+        await navigator.clipboard.writeText(content);
+        toast.success("Antwoord gekopieerd om te delen");
+      }
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError") toast.error("Delen is niet gelukt.");
+    }
+  };
+
+  const actionClass = "inline-flex h-8 w-8 items-center justify-center rounded-full text-[#777777] transition hover:bg-[#f1f1f1] hover:text-[#222222]";
+  return (
+    <div className="mt-1 flex items-center gap-1" aria-label="Antwoordacties">
+      <button type="button" onClick={() => void copy()} className={actionClass} aria-label="Kopieer antwoord" title="Kopieer"><Copy className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => setVote(vote === "up" ? null : "up")} className={actionClass + (vote === "up" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Goed antwoord" aria-pressed={vote === "up"} title="Goed antwoord"><ThumbsUp className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => setVote(vote === "down" ? null : "down")} className={actionClass + (vote === "down" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Slecht antwoord" aria-pressed={vote === "down"} title="Slecht antwoord"><ThumbsDown className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => void share()} className={actionClass} aria-label="Deel antwoord" title="Delen"><Share2 className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={onRegenerate} className={actionClass} aria-label="Genereer opnieuw" title="Opnieuw genereren"><RefreshCw className="h-[17px] w-[17px]" /></button>
     </div>
   );
 }
