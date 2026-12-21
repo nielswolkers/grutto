@@ -423,6 +423,7 @@ export default function Scholar() {
       const { data, error } = await supabase.functions.invoke("scholar-chat", {
         body: {
           messages: history,
+          thread_id: threadId,
           attachments: payloadAttachments,
           whiteboard: readWhiteboard(),
           app_context: { pathname: "/grutto-ai", page: "Grutto AI" },
