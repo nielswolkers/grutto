@@ -215,7 +215,7 @@ export default function Examentraining() {
 
   const domainCatalogue = domainRows.length ? domainRows.map((row: any) => ({ level: row.level, subject: row.subject, code: row.code, title: row.title, parentCode: row.parent_code, ce: row.ce, syllabusYear: row.syllabus_year, sourceName: row.source_name, sourceUrl: row.source_url, keywords: row.keywords || [] })) : examDomainSeeds;
   const domains = useMemo(() => domainCatalogue.filter((item: any) =>
-    item.level === level && item.subject === subject && item.ce && !["M", "O", "P", "B", "C", "D"].includes(item.code)
+    item.level === level && item.subject === subject && !["M", "O", "P", "B", "C", "D"].includes(item.code)
   ), [domainCatalogue, level, subject]);
   const biologyTopics = useMemo(() => BIOLOGY_THEME_SEEDS.filter((item) => item.level === level), [level]);
   const sourceTopics = useMemo(() => {
@@ -470,9 +470,14 @@ export default function Examentraining() {
             if (items.length >= 8) break;
           }
         }
+        const hasDirectBiologyTopicSource = subject === "Biologie" && Boolean(selectedTopic)
+          && (catalog.theme_resources || []).some((resource) =>
+            normalized(resource.title) === normalized(selectedTopic)
+            && (!selectedTopicSection || normalized(resource.topic || "") === normalized(selectedTopicSection))
+          );
         const papers = targetPaper
           ? [targetPaper]
-          : selectedTopicSection
+          : hasDirectBiologyTopicSource
             ? []
             : (catalog.papers || []).filter((paper) => paper.question_url);
         const selectedPapers = targetPaper ? papers : papers.slice(0, 2);
@@ -852,7 +857,7 @@ export default function Examentraining() {
         <Card className="rounded-2xl">
           <CardContent className="p-5">
             <h2 className="mb-1 font-semibold">Examenstof 2027</h2>
-            <p className="mb-4 text-sm text-muted-foreground">De domeinen zijn gebaseerd op de officiële syllabus. SE-only onderdelen zijn niet opgenomen als CE-oefenstof.</p>
+            <p className="mb-4 text-sm text-muted-foreground">Kies een syllabusdomein, thema of concreet subthema. Grutto zoekt alleen bestaande bronopgaven die aantoonbaar bij je selectie passen, voor SE-voorbereiding en gerichte CE-oefening.</p>
             {domains.length ? (
               <>
               <div className="grid gap-2 sm:grid-cols-2">
