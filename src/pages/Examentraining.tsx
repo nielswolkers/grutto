@@ -1098,6 +1098,7 @@ function ExamSessionRunner({
   const [questionResponse, setQuestionResponse] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.questionResponse || "");
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
   const [checking, setChecking] = useState(false);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
   const [askingQuestion, setAskingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [examResult, setExamResult] = useState<any>(session.answers?.__meta?.examResult || null);
@@ -1109,10 +1110,14 @@ function ExamSessionRunner({
   });
   const [fullscreenLost, setFullscreenLost] = useState(() => isFullExam && !document.fullscreenElement);
   const answersRef = useRef<SessionAnswers>(session.answers || {});
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const autoSubmitRef = useRef(false);
   const expiryTriggeredRef = useRef(false);
   const item = items[index];
   const saved = item ? answersRef.current?.[item.id] || session.answers?.[item.id] : undefined;
+  const reviewAttempts = Math.max(0, Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)));
+  const hasSameReviewedAnswer = Boolean(saved?.review) && (saved?.answer || "") === answer;
+  const reviewLimitReached = reviewAttempts >= 2;
   const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 0);
 
   useEffect(() => {
@@ -1133,6 +1138,8 @@ function ExamSessionRunner({
     nextIndex = index,
     notify = true,
     nextQuestionResponse = questionResponse,
+    nextReviewAttempts = Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)),
+    nextAnswerImageSubmitted = saved?.answerImageSubmitted ?? false,
   ) => {
     if (!item) return false;
     const answers: SessionAnswers = {
@@ -1142,6 +1149,8 @@ function ExamSessionRunner({
         question: nextQuestion || undefined,
         questionResponse: nextQuestionResponse || undefined,
         review: nextReview || undefined,
+        reviewAttempts: nextReviewAttempts,
+        answerImageSubmitted: nextAnswerImageSubmitted,
       },
       __meta: {
         ...(answersRef.current?.__meta || {}),
@@ -1169,16 +1178,22 @@ function ExamSessionRunner({
     return () => window.clearTimeout(timeout);
   }, [answer, index, isFullExam, examResult, item?.id]);
 
-  const checkAnswer = async () => {
+  const checkAnswer = async (answerImageDataUrl?: string) => {
     if (!item || checking || isFullExam) return;
-    if (!answer.trim()) {
-      toast.error("Schrijf eerst je antwoord voordat je het laat nakijken.");
+    if (!answer.trim() && !answerImageDataUrl) {
+      toast.error("Schrijf je antwoord of voeg een foto van je uitwerking toe.");
       return;
     }
-    if (saved?.review && (saved.answer || "") === answer) {
-      toast.info("Deze versie van je antwoord is al nagekeken.");
+    const previousAttempts = Math.max(0, Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)));
+    if (previousAttempts >= 2) {
+      toast.error("Deze opgave is al twee keer nagekeken. Je kunt nog maar één keer opnieuw laten nakijken.");
       return;
     }
+    if (saved?.review && (saved.answer || "") === answer && !answerImageDataUrl) {
+      toast.info("Deze versie van je antwoord is al nagekeken. Pas je antwoord aan voor de enige herbeoordeling.");
+      return;
+    }
+    const nextReviewAttempts = previousAttempts + 1;
     setChecking(true);
     try {
       const { data, error } = await supabase.functions.invoke("exam-coach", {
@@ -1190,6 +1205,7 @@ function ExamSessionRunner({
           question_title: item.title,
           topic: item.domain,
           student_answer: answer,
+          student_answer_image: answerImageDataUrl || undefined,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
@@ -1197,7 +1213,9 @@ function ExamSessionRunner({
       setReview(nextReview);
       setStudentQuestion("");
       setQuestionResponse("");
-      const savedOk = await persistCurrent(answer, "", nextReview, index, false, "");
+      const savedOk = await persistCurrent(
+        answer, "", nextReview, index, false, "", nextReviewAttempts, Boolean(answerImageDataUrl),
+      );
       if (!savedOk) return;
 
       const progressDomains = examDomainSeeds.filter((domain) =>
@@ -1242,14 +1260,38 @@ function ExamSessionRunner({
         ...session,
         answers: answersRef.current || {
           ...(session.answers || {}),
-          [item.id]: { answer, review: nextReview },
+          [item.id]: {
+            answer, review: nextReview, reviewAttempts: nextReviewAttempts,
+            answerImageSubmitted: Boolean(answerImageDataUrl),
+          },
         },
       });
-      toast.success("Je antwoord is nagekeken aan de hand van het beschikbare modelantwoord.");
+      toast.success(nextReviewAttempts === 1
+        ? "Je antwoord is nagekeken. Je kunt het nog één keer aanpassen en opnieuw laten nakijken."
+        : "Je antwoord is opnieuw nagekeken. Het maximum van twee beoordelingen is bereikt.");
     } catch (error: any) {
       toast.error(error?.message || "Nakijken is niet gelukt.");
     } finally {
       setChecking(false);
+    }
+  };
+
+  const handleAnswerPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (reviewLimitReached || checking || photoProcessing) {
+      toast.error("Voor deze opgave zijn de twee beoordelingsmomenten al gebruikt.");
+      return;
+    }
+    setPhotoProcessing(true);
+    try {
+      const dataUrl = await answerPhotoToDataUrl(file);
+      await checkAnswer(dataUrl);
+    } catch (error: any) {
+      toast.error(error?.message || "De foto kon niet worden verwerkt.");
+    } finally {
+      setPhotoProcessing(false);
     }
   };
 
