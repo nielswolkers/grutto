@@ -136,6 +136,224 @@ export type Database = {
           },
         ]
       }
+      exam_domains: {
+        Row: {
+          ce: boolean
+          code: string
+          id: string
+          keywords: string[]
+          level: string
+          parent_code: string | null
+          source_name: string
+          source_url: string
+          subject: string
+          syllabus_year: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ce?: boolean
+          code: string
+          id?: string
+          keywords?: string[]
+          level: string
+          parent_code?: string | null
+          source_name: string
+          source_url: string
+          subject: string
+          syllabus_year: number
+          title: string
+        }
+        Update: {
+          ce?: boolean
+          code?: string
+          id?: string
+          keywords?: string[]
+          level?: string
+          parent_code?: string | null
+          source_name?: string
+          source_url?: string
+          subject?: string
+          syllabus_year?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      exam_profiles: {
+        Row: {
+          created_at: string
+          exam_year: number
+          level: string
+          selected_subjects: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exam_year?: number
+          level: string
+          selected_subjects?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          exam_year?: number
+          level?: string
+          selected_subjects?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      exam_progress: {
+        Row: {
+          attempts: number
+          domain_code: string
+          domain_title: string
+          earned_points: number
+          id: string
+          last_practiced_at: string | null
+          level: string
+          scored_attempts: number
+          subject: string
+          total_points: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          domain_code: string
+          domain_title: string
+          earned_points?: number
+          id?: string
+          last_practiced_at?: string | null
+          level: string
+          scored_attempts?: number
+          subject: string
+          total_points?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          domain_code?: string
+          domain_title?: string
+          earned_points?: number
+          id?: string
+          last_practiced_at?: string | null
+          level?: string
+          scored_attempts?: number
+          subject?: string
+          total_points?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      exam_sessions: {
+        Row: {
+          answers: NonNullable<Json>
+          completed_at: string | null
+          earned_points: number | null
+          id: string
+          items: NonNullable<Json>
+          level: string
+          mode: string
+          source_name: string | null
+          started_at: string
+          status: string
+          subject: string
+          title: string
+          topic_code: string | null
+          topic_title: string | null
+          total_points: number | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          completed_at?: string | null
+          earned_points?: number | null
+          id?: string
+          items?: NonNullable<Json>
+          level: string
+          mode?: string
+          source_name?: string | null
+          started_at?: string
+          status?: string
+          subject: string
+          title: string
+          topic_code?: string | null
+          topic_title?: string | null
+          total_points?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          completed_at?: string | null
+          earned_points?: number | null
+          id?: string
+          items?: NonNullable<Json>
+          level?: string
+          mode?: string
+          source_name?: string | null
+          started_at?: string
+          status?: string
+          subject?: string
+          title?: string
+          topic_code?: string | null
+          topic_title?: string | null
+          total_points?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      exam_topics: {
+        Row: {
+          id: string
+          kind: string
+          level: string
+          section: string | null
+          source_name: string
+          source_page_url: string | null
+          source_url: string
+          subject: string
+          topic: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind?: string
+          level: string
+          section?: string | null
+          source_name: string
+          source_page_url?: string | null
+          source_url: string
+          subject: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          level?: string
+          section?: string | null
+          source_name?: string
+          source_page_url?: string | null
+          source_url?: string
+          subject?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       file_shares: {
         Row: {
           file_id: string
@@ -952,6 +1170,20 @@ export type Database = {
             referencedRelation: "files"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "notifications_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "study_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_group_message_id_fkey"
+            columns: ["group_message_id"]
+            isOneToOne: false
+            referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
         ]
       }
       poll_options: {
@@ -1101,6 +1333,7 @@ export type Database = {
           grutto_plus: boolean
           id: string
           is_private: boolean
+          sidebar_hidden_items: string[]
           study_goal_minutes: number
           updated_at: string
           user_id: string
@@ -1117,6 +1350,7 @@ export type Database = {
           grutto_plus?: boolean
           id?: string
           is_private?: boolean
+          sidebar_hidden_items?: string[]
           study_goal_minutes?: number
           updated_at?: string
           user_id: string
@@ -1132,6 +1366,7 @@ export type Database = {
           grutto_plus?: boolean
           id?: string
           is_private?: boolean
+          sidebar_hidden_items?: string[]
           study_goal_minutes?: number
           updated_at?: string
           user_id?: string
@@ -1502,65 +1737,25 @@ export type Database = {
         }
         Relationships: []
       }
-      study_set_group_shares: {
-        Row: {
-          id: string
-          set_id: string
-          group_id: string
-          shared_by_user_id: string
-          shared_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          set_id: string
-          group_id: string
-          shared_by_user_id: string
-          shared_at?: string
-        }
-        Update: {
-          id?: string
-          set_id?: string
-          group_id?: string
-          shared_by_user_id?: string
-          shared_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "study_set_group_shares_set_id_fkey"
-            columns: ["set_id"]
-            isOneToOne: false
-            referencedRelation: "study_sets"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "study_set_group_shares_group_id_fkey"
-            columns: ["group_id"]
-            isOneToOne: false
-            referencedRelation: "study_groups"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       study_set_group_share_members: {
         Row: {
-          group_share_id: string
-          user_id: string
           can_edit: boolean
           created_at: string
+          group_share_id: string
+          user_id: string
         }
         ComputedFields: never
         Insert: {
+          can_edit?: boolean
+          created_at?: string
           group_share_id: string
           user_id: string
-          can_edit?: boolean
-          created_at?: string
         }
         Update: {
-          group_share_id?: string
-          user_id?: string
           can_edit?: boolean
           created_at?: string
+          group_share_id?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -1568,6 +1763,46 @@ export type Database = {
             columns: ["group_share_id"]
             isOneToOne: false
             referencedRelation: "study_set_group_shares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_set_group_shares: {
+        Row: {
+          group_id: string
+          id: string
+          set_id: string
+          shared_at: string
+          shared_by_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          id?: string
+          set_id: string
+          shared_at?: string
+          shared_by_user_id: string
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          set_id?: string
+          shared_at?: string
+          shared_by_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_set_group_shares_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "study_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_set_group_shares_set_id_fkey"
+            columns: ["set_id"]
+            isOneToOne: false
+            referencedRelation: "study_sets"
             referencedColumns: ["id"]
           },
         ]
@@ -1610,34 +1845,34 @@ export type Database = {
       }
       study_set_shares: {
         Row: {
+          can_edit: boolean
           id: string
           set_id: string
+          share_mode: string
           shared_at: string
           shared_by_user_id: string
           shared_with_user_id: string
-          can_edit: boolean
-          share_mode: string
           snapshot: Json | null
         }
         ComputedFields: never
         Insert: {
+          can_edit?: boolean
           id?: string
           set_id: string
+          share_mode?: string
           shared_at?: string
           shared_by_user_id: string
           shared_with_user_id: string
-          can_edit?: boolean
-          share_mode?: string
           snapshot?: Json | null
         }
         Update: {
+          can_edit?: boolean
           id?: string
           set_id?: string
+          share_mode?: string
           shared_at?: string
           shared_by_user_id?: string
           shared_with_user_id?: string
-          can_edit?: boolean
-          share_mode?: string
           snapshot?: Json | null
         }
         Relationships: [
@@ -1784,7 +2019,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_edit_study_set: { Args: { p_set_id: string }; Returns: boolean }
       consume_login_attempt: { Args: { bucket_key: string }; Returns: boolean }
+      get_study_set_live_participants: {
+        Args: { p_set_ids: string[] }
+        Returns: {
+          avatar_url: string
+          can_edit: boolean
+          display_name: string
+          full_name: string
+          set_id: string
+          user_id: string
+          username: string
+        }[]
+      }
+      has_live_study_set_group_access: {
+        Args: { p_set_id: string }
+        Returns: boolean
+      }
       is_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
@@ -1793,25 +2045,26 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
+      is_study_set_group_share_owner: {
+        Args: { p_group_share_id: string }
+        Returns: boolean
+      }
+      is_study_set_owner: { Args: { p_set_id: string }; Returns: boolean }
+      match_or_create_shared_subject: {
+        Args: {
+          p_subject_emoji?: string
+          p_subject_name: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      normalize_shared_subject_name: {
+        Args: { p_name: string }
+        Returns: string
+      }
       respond_to_follow_request: {
         Args: { p_accept: boolean; p_request_id: string }
         Returns: undefined
-      }
-      get_study_set_live_participants: {
-        Args: { p_set_ids: string[] }
-        Returns: {
-          set_id: string
-          user_id: string
-          username: string
-          display_name: string | null
-          full_name: string
-          avatar_url: string | null
-          can_edit: boolean
-        }[]
-      }
-      can_edit_study_set: {
-        Args: { p_set_id: string }
-        Returns: boolean
       }
       revoke_study_set_live_edit: {
         Args: { p_set_id: string; p_user_id: string }
@@ -1820,6 +2073,10 @@ export type Database = {
       share_study_set_to_group: {
         Args: { p_group_id: string; p_set_id: string }
         Returns: string
+      }
+      shared_subject_name_distance: {
+        Args: { a: string; b: string }
+        Returns: number
       }
     }
     Enums: {
