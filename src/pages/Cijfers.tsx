@@ -192,7 +192,7 @@ export default function Cijfers() {
             </button>
           ))}
         </HorizontalScrollFade>
-        <button aria-label="Synchroniseren" onClick={sync} disabled={syncing} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:bg-secondary">
+        <button aria-label="Synchroniseren" onClick={sync} disabled={syncing} className="mr-24 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:bg-secondary">
           <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
         </button>
       </div>
