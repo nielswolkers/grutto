@@ -234,11 +234,11 @@ export default function Examentraining() {
       })) : []),
     ];
     const unique = new Map<string, { topic: string; section: string; sourceUrl: string; sourceName: string }>();
-    [...biologyTopics.map((item) => ({ topic: item.topic, section: item.section, sourceUrl: item.sourceUrl, sourceName: item.sourceName })), ...storedTopics, ...dynamic].forEach((item) => {
+    [...biologyTopics.map((item) => ({ topic: item.topic, section: item.section, sourceUrl: item.sourceUrl, sourceName: item.sourceName })), ...(subject === "Natuurkunde" ? [] : storedTopics), ...dynamic].forEach((item) => {
       if (item.topic?.trim()) unique.set(normalized(item.section) + "|" + normalized(item.topic), item as any);
     });
     return [...unique.values()];
-  }, [biologyTopics, catalog, storedTopics]);
+  }, [biologyTopics, catalog, storedTopics, subject]);
   const topicGroups = useMemo(() => {
     const groups = new Map<string, typeof sourceTopics>();
     sourceTopics.forEach((topic) => {
