@@ -716,7 +716,24 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       goalsQuery = goalsQuery.eq("level", args.level);
     }
     const [progress, goals] = await Promise.all([progressQuery, goalsQuery]);
-    return { progress: progress.data || [], goals: goals.data || [], errors: [progress.error?.message, goals.error?.message].filter(Boolean) };
+    const measuredProgress = (progress.data || []).map((row: any) => ({
+      ...row,
+      score_percentage: Number(row.total_points) > 0
+        ? Math.round(Number(row.earned_points || 0) / Number(row.total_points) * 1000) / 10
+        : null,
+    }));
+    const total = measuredProgress.reduce((sum: any, row: any) => ({
+      attempts: sum.attempts + Number(row.attempts || 0),
+      scored_attempts: sum.scored_attempts + Number(row.scored_attempts || 0),
+      earned_points: sum.earned_points + Number(row.earned_points || 0),
+      total_points: sum.total_points + Number(row.total_points || 0),
+    }), { attempts: 0, scored_attempts: 0, earned_points: 0, total_points: 0 });
+    return {
+      progress: measuredProgress,
+      goals: goals.data || [],
+      summary: { ...total, score_percentage: total.total_points > 0 ? Math.round(total.earned_points / total.total_points * 1000) / 10 : null },
+      errors: [progress.error?.message, goals.error?.message].filter(Boolean),
+    };
   }
   if (name === "list_exam_sessions") {
     let q = db.from("exam_sessions")
@@ -886,7 +903,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   const oldChat = /\b(eerder besproken|vorige gesprek|vorige chat|vorig gesprek|wat hadden we|wat had ik gezegd|zoals afgesproken|chatgeschiedenis|gespreksgeschiedenis|onthoud je|had ik genoemd)\b/.test(text);
 
   if (broad || path === "/dashboard") add("get_app_overview");
-  if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddelden?|magister|rapportcijfers?|mijn resultaten)\b/.test(text)) {
+  if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten)\b/.test(text)) {
     add("list_grades");
     add("list_subjects");
   }
