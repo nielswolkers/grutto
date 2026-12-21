@@ -103,6 +103,7 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   payload?: AssistantPayload;
+  hasAttachments?: boolean;
 }
 interface StarredRow {
   id: string;
@@ -258,6 +259,7 @@ export default function Scholar() {
       role: m.role,
       content: typeof m.parts?.text === "string" ? stripStars(m.parts.text) : "",
       payload: safePayloadFromContent(typeof m.parts?.text === "string" ? m.parts.text : "", m.parts?.payload),
+      hasAttachments: Array.isArray(m.parts?.attachment_names) && m.parts.attachment_names.length > 0,
     })));
   }
 
@@ -296,6 +298,10 @@ export default function Scholar() {
     while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex -= 1;
     if (userIndex < 0) return;
 
+    if (messages[userIndex].hasAttachments) {
+      toast.error("Stuur de vraag opnieuw met het bestand om dit antwoord te laten hergenereren.");
+      return;
+    }
     const prompt = messages[userIndex].content;
     const discardedIds = messages.slice(userIndex).map((message) => message.id);
     const previous = messages.slice(0, userIndex);
@@ -328,9 +334,9 @@ export default function Scholar() {
       ? `\n\n[Bijlagen: ${sentAttachments.map((a) => a.name).join(", ")}]`
       : "";
     const visibleContent = trimmed || (sentAttachments.length ? `(${sentAttachments.length} bijlage${sentAttachments.length > 1 ? "n" : ""})` : "");
-    const userMsg: Message = { id: crypto.randomUUID(), role: "user", content: visibleContent };
+    const userMsg: Message = { id: crypto.randomUUID(), role: "user", content: visibleContent, hasAttachments: sentAttachments.length > 0 };
     setMessages([...prior, userMsg]);
-    const { data: savedUser } = await supabase.from("scholar_messages").insert({ thread_id: threadId, role: "user", parts: { text: visibleContent } }).select("id").single();
+    const { data: savedUser } = await supabase.from("scholar_messages").insert({ thread_id: threadId, role: "user", parts: { text: visibleContent, attachment_names: sentAttachments.map((attachment) => attachment.name) } }).select("id").single();
     if (savedUser?.id) { const tempId = userMsg.id; userMsg.id = savedUser.id; setMessages((p) => p.map((m) => (m.id === tempId ? { ...m, id: savedUser.id } : m))); }
 
     if (prior.length === 0) {
