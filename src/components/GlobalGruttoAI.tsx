@@ -596,7 +596,7 @@ export default function GlobalGruttoAI() {
               role="dialog"
               aria-modal="true"
               aria-label="Grutto AI"
-              className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[520px] flex-col border-l bg-background shadow-2xl"
+              className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[520px] flex-col border-l bg-white text-[#1f1f1f] shadow-2xl"
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
@@ -645,7 +645,7 @@ export default function GlobalGruttoAI() {
                     </div>
                   </div>
                 ) : (
-                  <div className="mx-auto w-full max-w-[780px] space-y-7">
+                  <div className="mx-auto w-full max-w-[780px] space-y-8">
                     {messages.map((message) => message.role === "user" ? (
                       <div key={message.id} className="flex justify-end">
                         <div className="max-w-[86%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f] sm:max-w-[78%]">
@@ -686,7 +686,7 @@ export default function GlobalGruttoAI() {
                     ))}
                   </div>
                 )}
-                <div className="mx-auto mb-3 h-11 w-11 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
+                <div className="mx-auto mb-3 h-14 w-14 rounded-full shadow-[0_5px_22px_rgba(105,112,255,0.18)]" aria-hidden="true" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(255,255,255,.98) 0%, rgba(225,232,255,.94) 27%, rgba(151,151,255,.96) 52%, rgba(113,119,255,.98) 76%, rgba(184,178,255,.92) 100%)" }} />
                 <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
                   <input
                     ref={fileInputRef}
