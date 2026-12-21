@@ -157,7 +157,6 @@ function formatDateNl(iso?: string | null) {
 export default function Scholar() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const navigate = useNavigate();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
