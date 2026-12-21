@@ -7,6 +7,7 @@ import { useSpotifyPlayer } from '@/hooks/useSpotifyPlayer';
 import { getStoredAccessToken } from '@/auth/spotifyAuth';
 import { PlaybackBar } from '@/components/PlaybackBar';
 import { NowPlayingExpanded } from '@/components/NowPlayingExpanded';
+import GlobalGruttoAI from '@/components/GlobalGruttoAI';
 
 interface ContextInfo {
   name: string;
@@ -50,6 +51,9 @@ export default function DashboardLayout() {
       <main className="min-w-0 flex-1 p-8">
         <Outlet context={{ deviceId, setCurrentContext }} />
       </main>
+
+      {/* One shared Grutto AI launcher and assistant panel on every protected page. */}
+      <GlobalGruttoAI />
 
       {/* Playback Bar */}
       {shouldShowPlaybar && !isExpanded && (
