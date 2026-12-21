@@ -1,0 +1,33 @@
+name: Check Grutto Edge Functions
+
+on:
+  push:
+    branches:
+      - app
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/edge-functions-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grutto-edge-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: Type-check scholar-chat
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check Grutto AI Edge Function
+        run: deno check --no-lock supabase/functions/scholar-chat/index.ts
