@@ -436,7 +436,7 @@ ROUTING:
 - Gebruik voor een vraag over cijfers altijd de opgehaalde Magister-jaren met grades én course_averages; baseer gemiddelden op course_averages als die beschikbaar zijn. Maak onderscheid tussen alle jaren en het huidige schooljaar.
 - Gebruik voor flashcards de echte term/definition-records uit study_cards. Als de gebruiker naar een specifieke set verwijst, haal die volledige set op; verzin geen kaarten.
 - Gebruik voor agenda-vragen de samengevoegde events en taken. Noem expliciet wanneer een externe koppeling een fout gaf of wanneer een bron niet aangesloten is; presenteer ontbrekende brondata nooit als een lege agenda.
-- Gebruik voor Examentrainer zowel exam_progress als exam_sessions en exam_goals. Maak onderscheid tussen pogingen, daadwerkelijk nagekeken pogingen, scorepunten, opgeslagen doelen en onafgeronde sessies. Een doelpercentage is geen behaald percentage.
+- Gebruik voor Examentrainer zowel de officiële syllabus via list_exam_catalog, exam_progress, exam_goals als exam_sessions. Maak onderscheid tussen pogingen, daadwerkelijk nagekeken pogingen, scorepunten, opgeslagen doelen en onafgeronde sessies. Een doelpercentage is geen behaald percentage.
 - Gebruik search_chat_history als de gebruiker verwijst naar iets uit een eerder gesprek. Je beschikt ook over het oudere gesprekstranscript dat voor de huidige thread is opgeslagen.
 
 INTELLIGENTIE:
@@ -492,6 +492,7 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "list_files", description: "Doorzoek bestandsnamen en mappen van de gebruiker, inclusief bestanden die met hem/haar gedeeld zijn. Geeft metadata en links, geen toegang tot bestanden van willekeurige andere accounts.", parameters: { type: "object", properties: { search: { type: "string" }, favorites_only: { type: "boolean" } } } } },
   { type: "function", function: { name: "list_study_groups", description: "Lees de studiegroepen waarvan de gebruiker eigenaar of geaccepteerd lid is.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "list_group_posts", description: "Lees recente berichten in een studiegroep waarvan de gebruiker lid is of eigenaar is.", parameters: { type: "object", properties: { group_id: { type: "string" }, limit: { type: "number" } }, required: ["group_id"] } } },
+  { type: "function", function: { name: "list_exam_catalog", description: "Lees de officiële syllabusdomeinen en beschikbare examenthema's voor het persoonlijke HAVO/VWO-niveau en de vakken.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
   { type: "function", function: { name: "list_exam_progress", description: "Lees echte nagekeken examenvoortgang, scores en opgeslagen examendoelen. Verzin of wijzig nooit behaalde cijfers.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
   { type: "function", function: { name: "list_exam_sessions", description: "Lees de volledige Examentrainer-sessies inclusief originele items, gegeven antwoorden, feedback/resultaten, onderwerpen, status en scores.", parameters: { type: "object", properties: { subject: { type: "string" }, status: { type: "string", enum: ["active","completed"] } } } } },
   { type: "function", function: { name: "search_chat_history", description: "Zoek in eerdere Grutto AI-gesprekken van de ingelogde gebruiker. Gebruik dit als de gebruiker verwijst naar iets wat eerder is besproken of vastgelegd.", parameters: { type: "object", properties: { search: { type: "string" }, limit: { type: "number" } } } } },
@@ -676,6 +677,28 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
       .select("id, group_id, sender_id, content, image_url, video_url, file_url, file_name, study_set_id, is_pinned, created_at")
       .eq("group_id", groupId).order("created_at", { ascending: false }).limit(limit);
     return error ? { error: error.message } : { group, data: data || [] };
+  }
+  if (name === "list_exam_catalog") {
+    const { data: profile } = await db.from("exam_profiles").select("level, exam_year, selected_subjects").eq("user_id", userId).maybeSingle();
+    const level = args.level === "HAVO" || args.level === "VWO" ? args.level : profile?.level;
+    const subjects = args.subject ? [String(args.subject)] : (profile?.selected_subjects || []);
+    let domainQuery = db.from("exam_domains")
+      .select("id, level, subject, code, title, parent_code, ce, syllabus_year, source_name, source_url, keywords")
+      .eq("syllabus_year", profile?.exam_year || 2027).limit(1000);
+    let topicQuery = db.from("exam_topics")
+      .select("id, level, subject, topic, section, source_name, source_url, source_page_url, kind")
+      .limit(1500);
+    if (level) { domainQuery = domainQuery.eq("level", level); topicQuery = topicQuery.eq("level", level); }
+    if (subjects.length) { domainQuery = domainQuery.in("subject", subjects); topicQuery = topicQuery.in("subject", subjects); }
+    const [domains, topics] = await Promise.all([domainQuery, topicQuery]);
+    return {
+      level: level || null,
+      exam_year: profile?.exam_year || 2027,
+      selected_subjects: subjects,
+      domains: domains.data || [],
+      topics: topics.data || [],
+      errors: [domains.error?.message, topics.error?.message].filter(Boolean),
+    };
   }
   if (name === "list_exam_progress") {
     let progressQuery = db.from("exam_progress")
@@ -877,6 +900,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     if (/\btaak|taken|huiswerk\b/.test(text)) add("list_tasks", {});
   }
   if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
+    add("list_exam_catalog");
     add("list_exam_progress");
     add("list_exam_sessions");
   }
@@ -1022,7 +1046,7 @@ Deno.serve(async (req) => {
             ...((result as any)?.sets ? { sets: (result as any).sets } : {}),
             ...((result as any)?.data !== undefined ? { data: (result as any).data } : {}),
             ...((result as any)?.id && !items.length ? { id: (result as any).id, title: (result as any).title, action: (result as any).action } : {}),
-            ...((result as any)?.cards ? { cards: (result as any).cards.slice(0, 100) } : {}),
+            ...((result as any)?.cards ? { cards: (result as any).cards.slice(0, 1000) } : {}),
             total: (result as any)?.total,
             results: items.slice(0, 12).map((r: any) => ({
               source: r.source, title: r.title, authors: r.authors, year: r.year,
