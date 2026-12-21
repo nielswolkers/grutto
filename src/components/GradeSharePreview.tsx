@@ -52,12 +52,6 @@ export default function GradeSharePreview({
     { label: "Verschil met vorig cijfer", value: typeof grade.grade_increase === "number" ? `+${grade.grade_increase.toLocaleString("nl-NL")}` : undefined },
   ].filter((item): item is { label: string; value: string } => !!item.value);
 
-  const toneClasses = tone === "own"
-    ? "border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/15"
-    : tone === "other"
-      ? "border-border bg-background text-foreground hover:bg-muted/70"
-      : "border-border bg-secondary/40 text-foreground hover:bg-secondary/70";
-
   return (
     <>
       <button
