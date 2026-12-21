@@ -274,7 +274,7 @@ Deno.serve(async (req) => {
     }
 
     return json({
-      level, subject, papers: papers.slice(0, 250),
+      level, subject, papers: papers.filter((paper) => paper.question_url && paper.marking_url).slice(0, 1),
       topic_questions: topicQuestions,
       theme_resources: themeResources,
       sources, warning: catalogWarning,
