@@ -238,6 +238,7 @@ Deno.serve(async (req) => {
       task = [
         "DOEL: haal bestaande, genummerde examenvragen uit de aangeleverde originele examenopgave.",
         "De leerling wil een oefenmix over: " + (topic || "een representatieve mix van de inhoud van dit examen") + ".",
+        topic ? "Neem uitsluitend vraagonderdelen op die aantoonbaar dit onderwerp/deze deelvaardigheid toetsen. Gebruik geen opgaven uit andere thema's om de lijst aan te vullen; geef liever minder of nul resultaten." : "Bij een volledig examen: neem alle vraagonderdelen uit het volledige examen op.",
         "Bekijk de volledige vraag-PDF/bron en gebruik indien aanwezig het officiële correctievoorschrift.",
         "Geef uitsluitend vraagonderdelen terug die aantoonbaar in de aangeleverde bron staan. Verzin, herschrijf of genereer GEEN examenvragen.",
         "Gebruik de exacte vraag- en deelvraagnummering zoals in de bron (bijv. 4, 4a, 4b).",
