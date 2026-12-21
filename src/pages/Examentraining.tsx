@@ -389,6 +389,7 @@ export default function Examentraining() {
       const keywords = domain?.keywords || [];
       let items: ExamItem[] = [];
       let examDurationMinutes: number | null = targetPaper?.duration_minutes ?? null;
+      let coverDurationVerified = false;
       let officialTotalMaxPoints: number | null = targetPaper?.total_max_points ?? null;
 
       // Prefer the actual official cover page. AlleExamens also publishes an
@@ -397,7 +398,10 @@ export default function Examentraining() {
         const coverUrl = targetPaper.question_url || "";
         if (coverUrl) {
           const coverDuration = await readOfficialExamDuration(coverUrl);
-          if (coverDuration) examDurationMinutes = coverDuration;
+          if (coverDuration) {
+            examDurationMinutes = coverDuration;
+            coverDurationVerified = true;
+          }
         }
       }
 
@@ -501,7 +505,7 @@ export default function Examentraining() {
             },
           });
           if (error || data?.error) continue;
-          if (targetPaper && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
+          if (targetPaper && !coverDurationVerified && data?.duration_minutes) examDurationMinutes = data.duration_minutes;
           if (targetPaper && data?.total_max_points) officialTotalMaxPoints = data.total_max_points;
           for (const question of (data?.questions || [])) {
             items.push({
