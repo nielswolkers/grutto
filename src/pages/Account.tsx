@@ -18,6 +18,7 @@ import CalendarIntegrations from "@/components/account/CalendarIntegrations";
 import MagisterIntegration from "@/components/magister/MagisterIntegration";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Slider } from "@/components/ui/slider";
+import { PageTitle } from "@/components/PageTitle";
 
 interface ProfileData {
   full_name: string;
@@ -359,7 +360,7 @@ const Account = () => {
 
   return (
     <div className="w-full space-y-6">
-      <h1 className="text-4xl font-bold text-foreground">Account</h1>
+      <PageTitle>Account</PageTitle>
 
       {/* Profile Card with Banner */}
       <Card className="rounded-2xl border-border overflow-hidden">
