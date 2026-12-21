@@ -81,16 +81,15 @@ function sourceContentPart(source: any) {
 }
 
 
-const FORMULA_OUTPUT_GUIDANCE = String.raw\`
+const FORMULA_OUTPUT_GUIDANCE = String.raw`
 FORMULENOTATIE: gebruik volledige, correcte wiskundige en natuurwetenschappelijke notatie wanneer die inhoudelijk helpt. Forceer geen formules als gewone uitleg duidelijker is.
-Gebruik in tekstvelden van de JSON \\\\( ... \\\\) voor inline formules en \\\\[ ... \\\\] voor een formule op een eigen regel.
+Gebruik in tekstvelden van de JSON \\(...\\) voor inline formules en \\[...\\] voor een formule op een eigen regel.
 Gebruik echte LaTeX-notatie voor breuken, machten, subscripts en superscripts, wortels, Griekse letters, vectoren, stelsels, vergelijkingen, integralen, sommaties, differentiaalnotatie en wetenschappelijke eenheden.
-Gebruik voor scheikundige formules en reactievergelijkingen mhchem-notatie, bijvoorbeeld \\\\( \\\\ce{2H2 + O2 -> 2H2O} \\\\).
-Voorbeelden: \\\\[ F = m \\\\cdot a \\\\] en \\\\( E_k = \\\\frac{1}{2}mv^2 \\\\).
+Gebruik voor scheikundige formules en reactievergelijkingen mhchem-notatie, bijvoorbeeld \\( \\ce{2H2 + O2 -> 2H2O} \\).
+Voorbeelden: \\[F = m \\cdot a\\] en \\(E_k = \\frac{1}{2}mv^2\\).
 Zet een formule niet in code fences of backticks. Beschrijf symbolen en tussenstappen in gewone Nederlandse tekst.
-BELANGRIJK: je antwoord is JSON. Verdubbel iedere LaTeX-backslash in JSON-stringwaarden, bijvoorbeeld \\\\\\\\frac, \\\\\\\\( en \\\\\\\\[. Na JSON-parsing moet normale LaTeX overblijven.
-\`;
-
+BELANGRIJK: je antwoord is JSON. Verdubbel iedere LaTeX-backslash in JSON-stringwaarden, bijvoorbeeld \\frac, \\( en \\[. Na JSON-parsing moet normale LaTeX overblijven.
+`;
 function calculateCeGrade(score: number, maximum: number, nTerm: number): number {
   const s = Math.max(0, Math.min(maximum, score));
   const l = maximum;
