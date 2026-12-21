@@ -114,8 +114,9 @@ Deno.serve(async (req) => {
     const questionUrl = String(body.question_url || "").trim();
     const markingUrl = String(body.marking_url || "").trim();
     const normingUrl = String(body.norming_url || "").trim();
+    const durationUrl = String(body.duration_url || "").trim();
     if (!questionUrl) return json({ error: "De oorspronkelijke examenopgave ontbreekt." }, 400);
-    if (questionUrl.length > 1200 || markingUrl.length > 1200 || normingUrl.length > 1200) return json({ error: "Ongeldige bronverwijzing." }, 400);
+    if (questionUrl.length > 1200 || markingUrl.length > 1200 || normingUrl.length > 1200 || durationUrl.length > 1200) return json({ error: "Ongeldige bronverwijzing." }, 400);
 
     // Used by the screenshot renderer. PDF bytes stay behind the authenticated Edge Function.
     if (mode === "source-page") {
@@ -128,6 +129,17 @@ Deno.serve(async (req) => {
     const questionSource = await fetchSource(questionUrl);
     const resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
     const markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
+    // Some official archives provide the cover only in their combined bundle.
+    // Fetch it separately so the duration can be read from the actual front page,
+    // without changing which PDF supplies the exam questions.
+    let durationSource: any = null;
+    if (mode === "find" && durationUrl && durationUrl !== questionUrl) {
+      try {
+        durationSource = await fetchSource(durationUrl);
+      } catch (error) {
+        console.warn("Official exam bundle unavailable for duration check:", error);
+      }
+    }
     const normingHost = normingUrl ? new URL(normingUrl).hostname.toLowerCase() : "";
     const normingIsOfficial = ["alleexamens.nl", "examenblad.nl"].some((domain) => normingHost === domain || normingHost.endsWith("." + domain));
     const normingSource = normingUrl && normingIsOfficial ? await fetchSource(normingUrl) : null;
@@ -257,7 +269,7 @@ Deno.serve(async (req) => {
         "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
         "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"max_points\":2|null,\"page\":12|null,\"crop\":{\"x\":0,\"y\":0,\"width\":1000,\"height\":500}|null,\"reason\":\"...\"}],\"note\":\"...\",\"duration_minutes\":180|null,\"total_max_points\":80|null}. Geef crop alleen als de begrenzing van dit vraagonderdeel duidelijk herkenbaar is; gebruik genormaliseerde coordinaten 0-1000 op de pagina, met wat witruimte rondom de volledige opgave inclusief figuren/tabellen. Anders null.",
         topic ? "Neem alle gevonden vraagonderdelen van uitsluitend dit gekozen onderwerp/deze deelvaardigheid op." : "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen.",
-        topic ? "Examenduur en totaal aantal scorepunten hoeven bij gerichte oefening niet te worden vastgesteld." : "Lees de officiële examenduur van het voorblad als die zichtbaar is en geef duur in minuten terug; als niet zichtbaar, gebruik null.",
+        topic ? "Examenduur en totaal aantal scorepunten hoeven bij gerichte oefening niet te worden vastgesteld." : "Lees de officiële examenduur UITSLUITEND van het officiële voorblad. Controleer ook het afzonderlijk meegegeven 'alles in één'-bundelbestand als dat aanwezig is; de losse opgaven-PDF kan het voorblad missen. Herken bijvoorbeeld 'Examenduur: 2,5 uur', 'Je hebt drie uur de tijd' of een expliciet tijdsinterval. Reken alleen expliciet vermelde duur om naar minuten. Als het voorblad ontbreekt of de duur niet letterlijk leesbaar is, geef null; nooit gokken.",
         "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
          "Bereken total_max_points door de officiële maximumscores van alle gevonden vraagonderdelen op te tellen en controleer dit met het officiële correctievoorschrift. Als niet alle onderdelen of maximumscores betrouwbaar zijn vast te stellen, geef null.",
         "Antwoord JSON met extra velden duration_minutes:number|null en total_max_points:number|null.",
@@ -287,6 +299,13 @@ Deno.serve(async (req) => {
     }
 
     const contentParts: any[] = [{ type: "text", text: task }, sourceContentPart(questionSource)];
+    if (durationSource) {
+      contentParts.push({
+        type: "text",
+        text: "EXTRA OFFICIEEL EXAMENBUNDELBESTAND: gebruik dit uitsluitend om de examenduur op het voorblad te controleren. Haal de vragen uitsluitend uit het hierboven genoemde opgavenbestand.",
+      });
+      contentParts.push(sourceContentPart(durationSource));
+    }
     if (markingSource) contentParts.push(sourceContentPart(markingSource));
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
