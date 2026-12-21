@@ -127,7 +127,7 @@ export function ExamGruttoAiPanel({
                   </p>
                   <div className="mt-6 grid gap-2 text-left">
                     {[
-                      "Maak een vwo-examenvraag over mijn zwakste thema.",
+                      "Maak een " + level.toLocaleLowerCase("nl-NL") + "-examenvraag over mijn zwakste thema.",
                       "Help me mijn examenstof en doelen vast te leggen.",
                       "Maak een oefenplanning voor de komende twee weken.",
                     ].map((suggestion) => (
