@@ -127,7 +127,7 @@ export function ExamSourcePreview({ url, page, crop, number }: {
     };
     void render();
     return () => { cancelled = true; };
-  }, [url, page]);
+  }, [url, page, crop?.x, crop?.y, crop?.width, crop?.height]);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
