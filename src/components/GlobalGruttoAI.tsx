@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, ArrowUp, BookOpen, Copy, ExternalLink, FileText, Image as ImageIcon,
-  Loader2, PanelLeft, Paperclip, Plus, Search, Sparkles, Star, Trash2, X,
+  ArrowRight, ArrowUp, BookOpen, Copy, FileText, Image as ImageIcon,
+  Loader2, Paperclip, Plus, Sparkles, Star, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
