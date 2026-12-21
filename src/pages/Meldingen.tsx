@@ -11,6 +11,7 @@ import { format, parseISO } from "date-fns";
 import { nl } from "date-fns/locale";
 import GradeSharePreview from "@/components/GradeSharePreview";
 import { parseGradeShareMessage, stripGradeShareMetadata } from "@/lib/gradeShare";
+import { PageTitle } from "@/components/PageTitle";
 
 interface Notification {
   id: string;
@@ -715,7 +716,7 @@ const Meldingen = () => {
   return (
     <div className="w-full">
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-4xl font-bold text-foreground">Meldingen</h1>
+        <PageTitle>Meldingen</PageTitle>
         {notifications.length > 0 && (
           <Button 
             size="sm" 
