@@ -23,6 +23,7 @@ import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "
 import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
+import { PageTitle } from "@/components/PageTitle";
 
 type GruttoAiPracticeAction = { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string; prepared?: boolean };
 type ExamPaper = {
@@ -995,7 +996,7 @@ export default function Examentraining() {
     <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
       {/* The global Grutto AI launcher lives in DashboardLayout on every page. */}
       <div className="mb-8 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
-        <h1 className="whitespace-nowrap text-center text-3xl font-semibold tracking-tight lg:text-left">Examentraining</h1>
+        <PageTitle className="whitespace-nowrap text-center lg:text-left">Examentraining</PageTitle>
 
         {/* Independent selector styled like Discover; it remains a separate component/page. */}
         <div className="flex justify-center lg:col-start-2">
