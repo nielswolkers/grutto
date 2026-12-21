@@ -50,7 +50,14 @@ async function loadPdfDocument(url: string) {
 }
 
 function parseOfficialDuration(text: string): number | null {
-  const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
+  // PDF text layers can split clock values into several adjacent text runs
+  // (for example "13." + "30") and use typographic dash characters.
+  const clean = text.toLocaleLowerCase("nl-NL")
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/(\d{1,2})\s*[.:]\s*(\d{2})/g, "$1.$2")
+    .replace(/\s+/g, " ")
+    .replace(/,/g, ".");
   // Dutch CE covers commonly print the duration only as a sitting interval,
   // e.g. "13.30 - 16.30 uur". Calculate from those printed endpoints.
   const interval = clean.match(/\b(\d{1,2})[.:](\d{2})\s*(?:uur|u)?\s*(?:-|–|—|tot)\s*(\d{1,2})[.:](\d{2})(?:\s*(?:uur|u))?\b/);
@@ -108,9 +115,9 @@ export async function readOfficialExamDuration(url: string): Promise<number | nu
     }
     const pdf = source as any;
     if (!pdf.numPages) return null;
-    // Some official PDFs insert an untitled cover or divider page. Read the
-    // first three pages, but accept a duration only when it is explicitly
-    // printed in that official front matter.
+    // The selected exam PDF starts with its own cover. A small amount of
+    // front matter may follow, so inspect the first three pages only; a timer
+    // is still returned solely when an explicit official duration is printed.
     for (let pageNumber = 1; pageNumber <= Math.min(3, pdf.numPages); pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
