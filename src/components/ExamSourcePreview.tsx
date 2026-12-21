@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Loader2, RotateCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ExternalLink, Loader2, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,9 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-type SourcePayload = { kind: "pdf"; data_url: string; name: string } | { kind: "text"; text: string; source_url: string };
+type SourcePayload =
+  | { kind: "pdf"; data_url: string; name: string }
+  | { kind: "text"; text: string; source_url: string };
 
 const pdfCache = new Map<string, Promise<any>>();
 
@@ -24,7 +26,12 @@ async function loadSource(url: string): Promise<SourcePayload> {
   const { data, error } = await supabase.functions.invoke("exam-coach", {
     body: { mode: "source-page", question_url: url },
   });
-  if (error || data?.error) throw new Error(data?.error || error?.message || "De opgave kon niet worden geladen.");
+  if (error || data?.error) {
+    throw new Error(data?.error || error?.message || "De opgave kon niet worden geladen.");
+  }
+  if (data?.kind !== "pdf" && data?.kind !== "text") {
+    throw new Error("De examenbron leverde geen geldig PDF-bestand of leesbare tekst op.");
+  }
   return data as SourcePayload;
 }
 
@@ -36,9 +43,6 @@ async function loadPdfDocument(url: string) {
       if (source.kind !== "pdf") return source;
       return getDocument({
         data: base64ToBytes(source.data_url),
-        // Force PDF.js to use its standard canvas/image decode pipeline.
-        // This avoids browser ImageDecoder/OffscreenCanvas paths that can render
-        // some embedded exam-page images as blank surfaces.
         isOffscreenCanvasSupported: false,
         isImageDecoderSupported: false,
       }).promise;
@@ -48,7 +52,6 @@ async function loadPdfDocument(url: string) {
   }
   return pending;
 }
-
 
 function parseOfficialDuration(text: string): number | null {
   const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
@@ -129,189 +132,132 @@ export async function readOfficialExamDuration(url: string): Promise<number | nu
   }
 }
 
-export function ExamSourcePreview({ url, page, crop, number }: {
+export function ExamSourcePreview({ url, page, number }: {
   url: string;
   page: number | null;
   number: string;
+  // Retained for compatibility with saved question records. The PDF itself
+  // is now displayed, so no unreliable AI-generated image crop is applied.
   crop?: { x: number; y: number; width: number; height: number } | null;
 }) {
-  const previewRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [textSource, setTextSource] = useState("");
-  const [imageSource, setImageSource] = useState("");
-  const [pageCount, setPageCount] = useState(0);
-  const [displayPageNumber, setDisplayPageNumber] = useState(0);
+  const [pdfObjectUrl, setPdfObjectUrl] = useState("");
+  const [sourceName, setSourceName] = useState("examenopgave.pdf");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    let createdObjectUrl = "";
     setLoading(true);
     setError("");
     setTextSource("");
-    setImageSource("");
-    setPageCount(0);
-    setDisplayPageNumber(0);
+    setPdfObjectUrl("");
+    setSourceName("examenopgave.pdf");
 
-    const render = async () => {
+    const load = async () => {
       try {
-        const loadedSource = await loadPdfDocument(url);
+        const source = await loadSource(url);
         if (cancelled) return;
-        if (!(loadedSource as any).getPage) {
-          setTextSource((loadedSource as SourcePayload).text || "");
+        if (source.kind === "text") {
+          setTextSource(source.text || "");
           setLoading(false);
           return;
         }
-        const pdf = loadedSource as any;
-        const total = Number(pdf.numPages || 1);
-        setPageCount(total);
-        const pageNumber = Math.max(1, Math.min(total, Number(page || 1)));
-        const availableWidth = Math.max(320, previewRef.current?.clientWidth || 900);
-        const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
-        const renderPageCanvas = async (pdfPage: any) => {
-          const base = pdfPage.getViewport({ scale: 1 });
-          const cssScale = Math.min(1.55, (availableWidth - 28) / base.width);
-          const viewport = pdfPage.getViewport({ scale: cssScale * pixelRatio });
-          const pageCanvas = window.document.createElement("canvas");
-          pageCanvas.width = Math.ceil(viewport.width);
-          pageCanvas.height = Math.ceil(viewport.height);
-          const pageContext = pageCanvas.getContext("2d", { alpha: false });
-          if (!pageContext) throw new Error("De examenpagina kan niet worden voorbereid.");
-          pageContext.fillStyle = "#ffffff";
-          pageContext.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-          await pdfPage.render({
-            canvasContext: pageContext,
-            viewport,
-            background: "#ffffff",
-          }).promise;
-          return pageCanvas;
-        };
 
-        // AI can confuse printed page numbers with PDF indices. If the selected
-        // page is almost blank, render adjacent pages and select the readable one.
-        let resolvedPageNumber = pageNumber;
-        let pdfPage = await pdf.getPage(resolvedPageNumber);
-        let pageCanvas = await renderPageCanvas(pdfPage);
-        const sampleCanvas = window.document.createElement("canvas");
-        sampleCanvas.width = 128;
-        sampleCanvas.height = 128;
-        const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
-        if (!sampleContext) throw new Error("De examenafbeelding kon niet worden gecontroleerd.");
-        const countInk = (sourceCanvas: HTMLCanvasElement, left: number, top: number, width: number, height: number) => {
-          sampleContext.clearRect(0, 0, sampleCanvas.width, sampleCanvas.height);
-          sampleContext.drawImage(sourceCanvas, left, top, width, height, 0, 0, sampleCanvas.width, sampleCanvas.height);
-          const pixels = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
-          let ink = 0;
-          for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i] < 238 || pixels[i + 1] < 238 || pixels[i + 2] < 238) ink++;
-          }
-          return ink;
-        };
-        let pageInk = countInk(pageCanvas, 0, 0, pageCanvas.width, pageCanvas.height);
-        if (pageInk < 32 && total > 1) {
-          let best = { pageNumber: resolvedPageNumber, pdfPage, canvas: pageCanvas, ink: pageInk };
-          for (const candidateNumber of [pageNumber - 1, pageNumber + 1]) {
-            if (candidateNumber < 1 || candidateNumber > total) continue;
-            const candidatePage = await pdf.getPage(candidateNumber);
-            const candidateCanvas = await renderPageCanvas(candidatePage);
-            const candidateInk = countInk(candidateCanvas, 0, 0, candidateCanvas.width, candidateCanvas.height);
-            if (candidateInk > best.ink) {
-              best = { pageNumber: candidateNumber, pdfPage: candidatePage, canvas: candidateCanvas, ink: candidateInk };
-            }
-          }
-          if (best.ink >= Math.max(32, pageInk * 2)) {
-            resolvedPageNumber = best.pageNumber;
-            pdfPage = best.pdfPage;
-            pageCanvas = best.canvas;
-            pageInk = best.ink;
-          }
-        }
-        if (cancelled) return;
-        setDisplayPageNumber(resolvedPageNumber);
-
-        let cropLeft = 0;
-        let cropTop = 0;
-        let cropWidth = pageCanvas.width;
-        let cropHeight = pageCanvas.height;
-        let usedCrop = false;
-        if (crop && [crop.x, crop.y, crop.width, crop.height].every(Number.isFinite)
-          && crop.width > 0 && crop.height > 0) {
-          const left = Math.max(0, Math.min(1000, crop.x)) / 1000;
-          const top = Math.max(0, Math.min(1000, crop.y)) / 1000;
-          const right = Math.max(left, Math.min(1000, crop.x + crop.width) / 1000);
-          const bottom = Math.max(top, Math.min(1000, crop.y + crop.height) / 1000);
-          const paddingX = Math.round(pageCanvas.width * 0.018);
-          const paddingY = Math.round(pageCanvas.height * 0.018);
-          cropLeft = Math.max(0, Math.floor(left * pageCanvas.width) - paddingX);
-          cropTop = Math.max(0, Math.floor(top * pageCanvas.height) - paddingY);
-          const cropRight = Math.min(pageCanvas.width, Math.ceil(right * pageCanvas.width) + paddingX);
-          const cropBottom = Math.min(pageCanvas.height, Math.ceil(bottom * pageCanvas.height) + paddingY);
-          cropWidth = Math.max(1, cropRight - cropLeft);
-          cropHeight = Math.max(1, cropBottom - cropTop);
-          usedCrop = true;
-        }
-
-        // AI crop coordinates are only hints. If the crop itself contains
-        // too little real ink, discard it unconditionally and show the full page.
-        if (pageInk < 2) {
-          throw new Error("De bron leverde geen leesbare inhoud op de opgegeven pagina of de aangrenzende pagina's.");
-        }
-        if (usedCrop) {
-          const cropInk = countInk(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight);
-          if (cropInk < 36) {
-            cropLeft = 0;
-            cropTop = 0;
-            cropWidth = pageCanvas.width;
-            cropHeight = pageCanvas.height;
-          }
-        }
-
-        if (cropWidth < 8 || cropHeight < 8) {
-          throw new Error("De herkende opgave-afbeelding is leeg. Probeer de bron opnieuw te laden.");
-        }
-
-        // Rasterize the selected page region into a standalone PNG. The UI
-        // displays an <img>, not a live canvas, so React/layout cannot reset it.
-        const outputCanvas = window.document.createElement("canvas");
-        outputCanvas.width = cropWidth;
-        outputCanvas.height = cropHeight;
-        const outputContext = outputCanvas.getContext("2d", { alpha: false });
-        if (!outputContext) throw new Error("De examenafbeelding kan niet worden opgebouwd.");
-        outputContext.fillStyle = "#ffffff";
-        outputContext.fillRect(0, 0, cropWidth, cropHeight);
-        outputContext.drawImage(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-
-        const png = outputCanvas.toDataURL("image/png");
-        if (!png.startsWith("data:image/png;base64,") || png.length < 500) {
-          throw new Error("De examenpagina kon niet als afbeelding worden opgeslagen.");
-        }
-        if (!cancelled) {
-          setImageSource(png);
-          setLoading(false);
-        }
+        // Do not rasterize PDFs. Give the original bytes to the browser's
+        // native PDF viewer, which supports selectable text, diagrams,
+        // equations and multi-page navigation without canvas rendering.
+        const bytes = base64ToBytes(source.data_url);
+        const exactBuffer = bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ) as ArrayBuffer;
+        const pdfBlob = new Blob([exactBuffer], { type: "application/pdf" });
+        createdObjectUrl = window.URL.createObjectURL(pdfBlob);
+        setSourceName(source.name || "examenopgave.pdf");
+        setPdfObjectUrl(createdObjectUrl);
+        setLoading(false);
       } catch (reason: any) {
         if (!cancelled) {
-          setError(reason?.message || "De originele examenvraag kon niet worden weergegeven.");
+          setError(reason?.message || "De originele examen-PDF kon niet worden geladen.");
           setLoading(false);
         }
       }
     };
-    void render();
-    return () => { cancelled = true; };
-  }, [url, page, crop?.x, crop?.y, crop?.width, crop?.height, reloadKey]);
+    void load();
+
+    return () => {
+      cancelled = true;
+      if (createdObjectUrl) window.URL.revokeObjectURL(createdObjectUrl);
+    };
+  }, [url, reloadKey]);
+
+  const selectedPage = Math.max(1, Number(page || 1));
+  const embeddedPdfUrl = pdfObjectUrl
+    ? pdfObjectUrl + "#page=" + selectedPage + "&zoom=page-width"
+    : "";
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border bg-muted/20">
-      <div className="flex items-center justify-between border-b bg-background/80 px-3 py-2 text-xs text-muted-foreground">
-        <span>Originele opgave · vraag {number}</span>
-        {pageCount > 0 && <span>Pagina {displayPageNumber || Math.max(1, Math.min(pageCount, Number(page || 1)))} / {pageCount}</span>}
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-background/80 px-3 py-2 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate">Originele examen-PDF · vraag {number}</span>
+        {pdfObjectUrl && (
+          <a
+            href={pdfObjectUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center gap-1.5 font-medium text-foreground hover:underline"
+          >
+            PDF apart openen <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
       </div>
-      {loading && <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Opgave als afbeelding laden…</div>}
-      {error && <div className="p-4"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert><Button className="mt-3" size="sm" variant="outline" onClick={() => { pdfCache.delete(url); setImageSource(""); setLoading(true); setError(""); setPageCount(0); setReloadKey((value) => value + 1); }}><RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden</Button></div>}
-      {textSource && !loading && <div className="max-h-[720px] overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground"><p className="mb-3 text-xs font-sans text-muted-foreground">Bronpagina weergegeven als leesbare opgave.</p><div className="whitespace-pre-wrap">{textSource}</div></div>}
-      <div ref={previewRef} className={loading || error || textSource || !imageSource ? "hidden" : "flex flex-1 justify-center overflow-auto bg-muted/30 p-3"}>
-        {imageSource && <img src={imageSource} alt={"Afbeelding van de originele examenpagina, vraag " + number} className="h-auto max-w-full rounded-sm bg-white shadow-sm" />}
-      </div>
+
+      {loading && (
+        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Officiële PDF laden…
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4">
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+          <Button
+            className="mt-3"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setLoading(true);
+              setError("");
+              setReloadKey((value) => value + 1);
+            }}
+          >
+            <RotateCw className="mr-2 h-3.5 w-3.5" /> Opnieuw laden
+          </Button>
+        </div>
+      )}
+
+      {textSource && !loading && !error && (
+        <div className="max-h-[720px] flex-1 overflow-auto bg-background p-6 font-serif text-[15px] leading-7 text-foreground">
+          <p className="mb-3 text-xs font-sans text-muted-foreground">
+            Bron bevat geen PDF; de originele tekst wordt weergegeven.
+          </p>
+          <div className="whitespace-pre-wrap">{textSource}</div>
+        </div>
+      )}
+
+      {pdfObjectUrl && !loading && !error && (
+        <iframe
+          key={pdfObjectUrl}
+          src={embeddedPdfUrl}
+          title={"Originele examenopgave " + number + " — " + sourceName}
+          className="min-h-[420px] w-full flex-1 bg-white"
+        />
+      )}
     </div>
   );
 }
