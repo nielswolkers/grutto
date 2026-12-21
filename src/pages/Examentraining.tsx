@@ -480,7 +480,7 @@ export default function Examentraining() {
               scoreBasis: question.score_basis || "none",
             });
           }
-          if (items.length >= (targetPaper ? 40 : 10)) break;
+          if (!targetPaper && items.length >= 10) break;
         }
       }
 
