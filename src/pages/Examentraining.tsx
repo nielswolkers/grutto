@@ -383,7 +383,7 @@ export default function Examentraining() {
         : null;
       const domain = targetPaper ? null : selectedDomain || (selectedTopic ? null : chosenDomain || weakestDomain);
       const topic = targetPaper ? "" : selectedTopic || domain?.title || weakestObservedTopic?.domain_title || "";
-      const domainCode = domain?.code || (selectedTopic
+      const domainCode = targetPaper ? "MIX" : domain?.code || (selectedTopic
         ? normalized([selectedTopicSection, selectedTopic].filter(Boolean).join(" ")).replace(/\s+/g, "-")
         : selectedObservedTopic?.domain_code || weakestObservedTopic?.domain_code || "MIX");
       const keywords = domain?.keywords || [];
