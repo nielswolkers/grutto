@@ -54,7 +54,7 @@ function parseOfficialDuration(text: string): number | null {
   const clean = text.toLocaleLowerCase("nl-NL").replace(/\s+/g, " ").replace(/,/g, ".");
   // Dutch CE covers commonly print the duration only as a sitting interval,
   // e.g. "13.30 - 16.30 uur". Calculate from those printed endpoints.
-  const interval = clean.match(/\b(\d{1,2})[.:](\d{2})\s*(?:uur)?\s*(?:-|–|—|tot)\s*(\d{1,2})[.:](\d{2})\s*(?:uur)\b/);
+  const interval = clean.match(/\b(\d{1,2})[.:](\d{2})\s*(?:uur|u)?\s*(?:-|–|—|tot)\s*(\d{1,2})[.:](\d{2})(?:\s*(?:uur|u))?\b/);
   if (interval) {
     const start = Number(interval[1]) * 60 + Number(interval[2]);
     const end = Number(interval[3]) * 60 + Number(interval[4]);
@@ -109,13 +109,20 @@ export async function readOfficialExamDuration(url: string): Promise<number | nu
     }
     const pdf = source as any;
     if (!pdf.numPages) return null;
-    const page = await pdf.getPage(1);
-    const content = await page.getTextContent();
-    const text = (content.items || [])
-      .map((item: any) => typeof item.str === "string" ? item.str : "")
-      .filter(Boolean)
-      .join(" ");
-    return parseOfficialDuration(text);
+    // Some official PDFs insert an untitled cover or divider page. Read the
+    // first three pages, but accept a duration only when it is explicitly
+    // printed in that official front matter.
+    for (let pageNumber = 1; pageNumber <= Math.min(3, pdf.numPages); pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = (content.items || [])
+        .map((item: any) => typeof item.str === "string" ? item.str : "")
+        .filter(Boolean)
+        .join(" ");
+      const duration = parseOfficialDuration(text);
+      if (duration) return duration;
+    }
+    return null;
   } catch (error) {
     console.warn("Kon de officiële examenduur niet uit het voorblad lezen:", error);
     return null;
