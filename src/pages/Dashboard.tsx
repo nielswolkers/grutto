@@ -11,6 +11,7 @@ import { nl } from 'date-fns/locale';
 import { BookOpen, FileText, GraduationCap, ArrowUpRight } from 'lucide-react';
 import { selectUpcomingTests } from '@/lib/upcomingTests';
 import { loadImportedCalendarTests } from '@/lib/importedCalendars';
+import { PageTitle } from "@/components/PageTitle";
 import { formatGradeIncrease, loadYears } from '@/lib/magister';
 
 type TimeFilter = 'dag' | 'week' | 'maand';
@@ -230,7 +231,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between mb-2">
-          <h1 className="text-4xl font-bold text-foreground">{filterTitles[timeFilter]}</h1>
+          <PageTitle>{filterTitles[timeFilter]}</PageTitle>
           <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
             {/* Sliding indicator */}
             <div 
