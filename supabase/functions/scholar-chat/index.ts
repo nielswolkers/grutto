@@ -384,7 +384,7 @@ async function updateStudySetTool(userId: string, args: any) {
 }
 
 // ============== Agent loop ==============
-const PLANNER_SYSTEM_BASE = `Je bent Grutto AI, de persoonlijke studie-assistent van de gebruiker in de Grutto app. Je doet onderzoek (bronnen zoeken) EN je hebt volledige toegang tot de eigen gegevens van de gebruiker: vakken, studiesets + kaarten, taken, agenda, notities, whiteboard en examendoelen. Zeg NOOIT dat je hier geen toegang toe hebt — gebruik de tools.
+const PLANNER_SYSTEM_BASE = `Je bent Grutto AI: de bedienings- en verbindingslaag van de bestaande Grutto-app, niet een losse chatbot. Je leest de context en gegevens van de ingelogde gebruiker en bedient uitsluitend bestaande Grutto-functies via tools en app-acties. Voer taken uit in de juiste bestaande Grutto-module; simuleer geen functionaliteit in de chat.
 
 TOOLS:
 - save_exam_goals: sla examenonderwerpen en persoonlijke beheersingsdoelen op; gebruik dit wanneer de leerling aangeeft welke onderwerpen op het examen komen of doelen wil instellen.
@@ -417,13 +417,15 @@ ROUTING:
 - Bestanden, gedeelde documenten en mappen → list_files.
 - Studiegroepen of groepsberichten → eerst list_study_groups; daarna list_group_posts voor een groep waarvan de gebruiker lid is.
 - Examenresultaten en echte beheersing → list_exam_progress; open of afgeronde oefenexamens → list_exam_sessions.
+- "Maak/start een examenopgave", "ik wil oefenen", "start een oefening" of een vergelijkbaar oefenverzoek → start_exam_practice. De actie moet de bestaande Oefenen-module gebruiken; geef de opgave nooit in de chat.
 - Meldingen → list_notifications.
 - Wanneer de leerling in Examentraining aangeeft welke thema's op het examen komen, welke stof zeker geleerd moet worden of welk beheersingsdoel gewenst is → save_exam_goals. Sla uitsluitend expliciet genoemde thema's op; verzin geen examendelen.
-- In Examentraining kan je originele, zelf opgestelde oefenvragen maken. Noem deze altijd AI-oefenvragen en presenteer ze nooit als officiële examenopgaven. Stel bij oefenen één vraag tegelijk en wacht op het antwoord voordat je de uitwerking geeft.
+- Genereer of beantwoord NOOIT zelf examenopgaven, oefenvragen, meerkeuzevragen of opdrachten in de chat. Ook niet als de gebruiker letterlijk vraagt "maak een examenopgave". Gebruik bij een verzoek om te oefenen altijd start_exam_practice: die actie opent de bestaande Oefenen-module in Examentraining. Alleen die module haalt bestaande bronvragen op, toont ze en controleert antwoorden. Geef in de chat geen vraagtekst, modelantwoord of zelfbedachte score.
 - Verwar doelstellingen nooit met behaalde voortgang. Wijzig of verzin geen nakijkscores; de voortgangsgrafiek komt uit echte nagekeken antwoorden.
 - Vraag over eigen studiesets → list_study_sets, evt. get_study_set.
 - "Maak een studieset over..." → create_study_set.
 - "Voeg kaart toe / pas studieset aan" → eerst list_study_sets als id onbekend, dan update_study_set.
+- start_exam_practice: start de bestaande Oefenen-functie in Examentraining. Gebruik het huidige niveau, vak en onderwerp uit exam_context tenzij de gebruiker expliciet iets anders vraagt. Verzin geen bronnen of vragen.
 - De meegestuurde app_context vertelt op welke Grutto-pagina de gebruiker zich bevindt. Gebruik die context om de vraag te begrijpen, maar haal feitelijke privégegevens altijd via de bijbehorende tools op.
 - Alle persoonlijke gegevens zijn uitsluitend gegevens van de geverifieerde ingelogde gebruiker. Gebruik of onthul nooit data van andere Grutto-accounts; bij groepen uitsluitend inhoud uit groepen waar de gebruiker eigenaar of geaccepteerd lid is.
 - Bij vragen over eigen gegevens: zet het volledige antwoord (lijstjes met regeleinden, datums in het Nederlands) in "intro" en laat results leeg.
@@ -484,11 +486,23 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "list_exam_progress", description: "Lees echte nagekeken examenvoortgang, scores en opgeslagen examendoelen. Verzin of wijzig nooit behaalde cijfers.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
   { type: "function", function: { name: "list_exam_sessions", description: "Lees de eigen oefensessies en volledige oefenexamens, inclusief status en resultaten.", parameters: { type: "object", properties: { subject: { type: "string" }, status: { type: "string", enum: ["active","completed"] } } } } },
   { type: "function", function: { name: "list_notifications", description: "Lees de eigen Grutto-meldingen.", parameters: { type: "object", properties: { unread_only: { type: "boolean" } } } } },
+  { type: "function", function: { name: "start_exam_practice", description: "Open en start de bestaande Oefenen-functie in Examentraining. Gebruik dit bij verzoeken om examenopgaven/oefeningen te maken of te oefenen. Genereer zelf nooit vragen; de bestaande module haalt originele opgaven uit haar bronnen en verzorgt de antwoordcontrole.", parameters: { type: "object", properties: { level: { type: "string", enum: ["HAVO", "VWO"] }, subject: { type: "string" }, topic: { type: "string" }, section: { type: "string" } } } } },
 ];
 TOOLS.push(...(PERSONAL_TOOLS as any));
 
-async function runPersonalTool(name: string, args: any, userId: string, whiteboard: any) {
+async function runPersonalTool(name: string, args: any, userId: string, whiteboard: any, examContext: any) {
   const db = makeDb(userId);
+  if (name === "start_exam_practice") {
+    const { data: profile } = await db.from("exam_profiles").select("level, selected_subjects").eq("user_id", userId).maybeSingle();
+    const requestedLevel = args.level === "HAVO" || args.level === "VWO" ? args.level : null;
+    const contextLevel = examContext?.level === "HAVO" || examContext?.level === "VWO" ? examContext.level : null;
+    const savedLevel = profile?.level === "HAVO" || profile?.level === "VWO" ? profile.level : null;
+    const level = requestedLevel || contextLevel || savedLevel || undefined;
+    const subject = String(args.subject || examContext?.selected_subject || profile?.selected_subjects?.[0] || "").trim().slice(0, 100);
+    const topic = String(args.topic || examContext?.selected_topic || "").trim().slice(0, 180);
+    const section = String(args.section || examContext?.selected_topic_section || "").trim().slice(0, 120);
+    return { app_action: { type: "start_exam_practice", ...(level ? { level } : {}), ...(subject ? { subject } : {}), ...(topic ? { topic } : {}), ...(section ? { section } : {}) } };
+  }
   if (name === "get_app_overview") {
     const now = new Date();
     const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -716,7 +730,7 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   return null;
 }
 
-async function runTool(name: string, args: any, userId: string, whiteboard: any) {
+async function runTool(name: string, args: any, userId: string, whiteboard: any, examContext: any) {
   if (name === "search_scholar") return await openAlexSearch(args);
   if (name === "search_news") return await firecrawlNewsSearch(args);
   if (userId === "anon") return { error: "Niet ingelogd" };
@@ -724,7 +738,7 @@ async function runTool(name: string, args: any, userId: string, whiteboard: any)
   if (name === "get_study_set") return await getStudySet(userId, args.set_id);
   if (name === "create_study_set") return await createStudySetTool(userId, args);
   if (name === "update_study_set") return await updateStudySetTool(userId, args);
-  const personal = await runPersonalTool(name, args, userId, whiteboard);
+  const personal = await runPersonalTool(name, args, userId, whiteboard, examContext);
   if (personal) return personal;
   return { error: `Onbekende tool: ${name}` };
 }
@@ -762,6 +776,14 @@ function buildUserContent(text: string, attachments: any[] | undefined) {
   return parts;
 }
 
+function isExamPracticePrompt(prompt: string): boolean {
+  const normalizedPrompt = String(prompt || "").toLocaleLowerCase("nl-NL");
+  const exercise = /\b(examenopgaven?|oefenopgaven?|oefenvragen?|oefenexamen|oefeningen?|oefenen)\b/.test(normalizedPrompt);
+  const action = /\b(maak|maken|start|starten|begin|beginnen|open|doe|doen|oefen|wil|willen|laat me|kunnen we)\b/.test(normalizedPrompt);
+  const informational = /\b(leg uit|uitleg|wat is|wat betekent|hoe werkt|nakijken|controleer|beoordeel)\b/.test(normalizedPrompt);
+  return exercise && action && !informational;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (!LOVABLE_API_KEY) return new Response(JSON.stringify({ error: "Missing LOVABLE_API_KEY" }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -787,6 +809,7 @@ Deno.serve(async (req) => {
     const nowNl = new Date().toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
     const examContext = body.exam_context && typeof body.exam_context === "object" && body.exam_context.purpose === "examentraining" ? body.exam_context : null;
     const appContext = body.app_context && typeof body.app_context === "object" ? body.app_context : null;
+    const forceExamPractice = isExamPracticePrompt(prompt);
     const contextSystem = appContext
       ? `\n\nGRUTTO-PAGINACONTEXT (actuele pagina en eventuele geselecteerde inhoud):\n${JSON.stringify(appContext).slice(0, 14000)}\nGebruik dit om verwijzingen als "dit", "hier" en "deze pagina" te begrijpen. Raadpleeg de relevante tools voor actuele gegevens; de paginacontext is geen volledige databasekopie.`
       : "";
@@ -806,6 +829,7 @@ Deno.serve(async (req) => {
     const seenLinks = new Set<string>();
     const searchLog: Array<{ tool: string; args: any; count: number }> = [];
     const studySetActions: any[] = [];
+    const appActions: any[] = [];
 
     const MAX_ROUNDS = 7;
     for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -817,7 +841,9 @@ Deno.serve(async (req) => {
           model: "google/gemini-2.5-flash",
           messages: convo,
           tools: isLastRound ? undefined : TOOLS,
-          tool_choice: isLastRound ? undefined : "auto",
+          tool_choice: isLastRound ? undefined : (round === 0 && forceExamPractice
+            ? { type: "function", function: { name: "start_exam_practice" } }
+            : "auto"),
           ...(isLastRound ? { response_format: { type: "json_object" } } : {}),
           stream: false,
         }),
@@ -835,7 +861,10 @@ Deno.serve(async (req) => {
         for (const call of toolCalls) {
           let args: any = {};
           try { args = JSON.parse(call.function?.arguments ?? "{}"); } catch { /* noop */ }
-          const result = await runTool(call.function?.name, args, userId, whiteboard);
+          const result = await runTool(call.function?.name, args, userId, whiteboard, examContext);
+          if (call.function?.name === "start_exam_practice" && (result as any)?.app_action?.type === "start_exam_practice") {
+            appActions.push((result as any).app_action);
+          }
           const items = (result?.results ?? []) as any[];
           for (const r of items) {
             const key = (r.link || r.title || "").toString().toLowerCase();
@@ -877,6 +906,14 @@ Deno.serve(async (req) => {
 
       payload.intro = stripUiMarkup(payload.intro) || "";
       payload.comparison = stripUiMarkup(payload.comparison) || "";
+      const appAction = appActions[appActions.length - 1] || null;
+      if (appAction?.type === "start_exam_practice") {
+        payload.intro = "Ik open nu Oefenen in Examentraining. Daar worden bestaande examenopgaven uit de beschikbare bronnen gebruikt en kun je je antwoorden met de bestaande nakijkfunctie laten controleren.";
+        payload.results = [];
+        payload.comparison = "";
+        payload.followUps = [];
+      }
+      payload.app_action = appAction;
       payload.followUps = Array.isArray(payload.followUps) ? payload.followUps.map(stripUiMarkup).filter(Boolean).slice(0,3) : [];
       payload.results = Array.isArray(payload.results) ? payload.results.map((r: any) => {
         const link = normalizeUrl(stripUiMarkup(r.link));
