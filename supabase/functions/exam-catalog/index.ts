@@ -67,11 +67,107 @@ async function fetchPage(url: string): Promise<string> {
   });
   const finalHost = new URL(response.url || url).hostname.toLowerCase();
   if (!response.ok || !(finalHost === "alleexamens.nl" || finalHost.endsWith(".alleexamens.nl")
+    || finalHost === "examenblad.nl" || finalHost.endsWith(".examenblad.nl")
     || finalHost === "biologiepagina.nl" || finalHost.endsWith(".biologiepagina.nl")
     || finalHost === "natuurkundeuitgelegd.nl" || finalHost.endsWith(".natuurkundeuitgelegd.nl"))) {
     throw new Error("Bron tijdelijk niet beschikbaar: " + url);
   }
   return (await response.text()).slice(0, 7_000_000);
+}
+
+
+function normalizeOfficialLabel(value: string): string {
+  return textOnly(value)
+    .replace(/\u00ad/g, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("nl-NL");
+}
+
+function officialSubjectLabel(subject: string): string {
+  const aliases: Record<string, string> = {
+    "Grieks": "Griekse taal en cultuur",
+    "Latijn": "Latijnse taal en cultuur",
+  };
+  return aliases[subject] || subject;
+}
+
+function findOfficialSubjectPage(rosterHtml: string, rosterUrl: string, level: string, subject: string): string | null {
+  const expected = normalizeOfficialLabel(officialSubjectLabel(subject) + " " + level);
+  const anchors = [...rosterHtml.matchAll(/<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>/gi)];
+  for (const anchor of anchors) {
+    const label = normalizeOfficialLabel(anchor[3] || "");
+    if (label !== expected) continue;
+    return safeUrl(anchor[1] || anchor[2] || "", rosterUrl);
+  }
+  return null;
+}
+
+function officialTimevakNumber(period: string): 1 | 2 | null {
+  const match = normalizeOfficialLabel(period).match(/(?:tijdvak|cse)\s*(ii|i|2|1)\b/);
+  if (!match) return null;
+  return match[1] === "ii" || match[1] === "2" ? 2 : 1;
+}
+
+function durationFromOfficialTimevak(pageHtml: string, timevak: 1 | 2): number | null {
+  const clean = normalizeOfficialLabel(pageHtml)
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/(\d{1,2})\s*:\s*(\d{2})/g, "$1:$2");
+  const heading = "cse " + timevak + "e tijdvak";
+  const start = clean.indexOf(heading);
+  if (start < 0) return null;
+  const nextHeading = clean.indexOf("cse ", start + heading.length);
+  const section = clean.slice(start, nextHeading >= 0 ? nextHeading : start + 1400);
+  const match = section.match(/\b(\d{1,2}):(\d{2})\s*(?:-|tot)\s*(\d{1,2}):(\d{2})\b/);
+  if (!match) return null;
+  const startMinutes = Number(match[1]) * 60 + Number(match[2]);
+  const endMinutes = Number(match[3]) * 60 + Number(match[4]);
+  const duration = endMinutes - startMinutes;
+  return duration >= 45 && duration <= 300 ? duration : null;
+}
+
+const officialSubjectPageCache = new Map<string, Promise<{ url: string; html: string } | null>>();
+
+async function loadOfficialSubjectPage(year: number, level: string, subject: string) {
+  const key = [year, level, subject].join("|");
+  let pending = officialSubjectPageCache.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const rosterUrl = "https://www.examenblad.nl/" + year + "/examenrooster";
+      const rosterHtml = await fetchPage(rosterUrl);
+      const subjectUrl = findOfficialSubjectPage(rosterHtml, rosterUrl, level, subject);
+      if (!subjectUrl) return null;
+      const html = await fetchPage(subjectUrl);
+      return { url: subjectUrl, html };
+    })();
+    officialSubjectPageCache.set(key, pending);
+  }
+  return pending;
+}
+
+async function resolveOfficialExamDuration(paper: any): Promise<{ duration_minutes: number | null; duration_source_url: string | null }> {
+  const year = Number(paper.exam_year);
+  const timevak = officialTimevakNumber(String(paper.period || ""));
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !timevak) {
+    return { duration_minutes: null, duration_source_url: null };
+  }
+  try {
+    const officialPage = await loadOfficialSubjectPage(year, String(paper.level), String(paper.subject));
+    if (!officialPage) {
+      console.warn("Geen officiële Examenblad-vakpagina gevonden:", year, paper.level, paper.subject);
+      return { duration_minutes: null, duration_source_url: null };
+    }
+    const duration = durationFromOfficialTimevak(officialPage.html, timevak);
+    if (!duration) {
+      console.warn("Geen officiële examenduur gevonden op Examenblad:", year, paper.level, paper.subject, paper.period);
+    }
+    return { duration_minutes: duration, duration_source_url: officialPage.url };
+  } catch (error) {
+    console.warn("Officieel Examenblad-rooster niet beschikbaar:", year, paper.level, paper.subject, error);
+    return { duration_minutes: null, duration_source_url: null };
+  }
 }
 
 function parseAlleExamens(html: string, level: string, subject: string, pageUrl: string) {
@@ -284,8 +380,14 @@ Deno.serve(async (req) => {
       } catch (error) { console.error("Exam topics persistence failed:", error); }
     }
 
+    const selectedPapers = papers.filter((paper) => paper.question_url && paper.marking_url).slice(0, 1);
+    const officialPapers = await Promise.all(selectedPapers.map(async (paper) => ({
+      ...paper,
+      ...(await resolveOfficialExamDuration(paper)),
+    })));
+
     return json({
-      level, subject, papers: papers.filter((paper) => paper.question_url && paper.marking_url).slice(0, 1),
+      level, subject, papers: officialPapers,
       topic_questions: topicQuestions,
       theme_resources: themeResources,
       sources, warning: catalogWarning,
