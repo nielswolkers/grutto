@@ -197,7 +197,11 @@ Deno.serve(async (req) => {
       const grades = examItems.map((item: any) => {
         const row = returned.get(item.id);
         const max = item.known_max_points ?? (row?.max_points !== null && row?.max_points !== undefined && Number.isFinite(Number(row.max_points)) ? Number(row.max_points) : null);
-        const score = row && row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score)) ? Number(row.score) : null;
+        const score = item.answer.trim() === ""
+          ? 0
+          : row && row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))
+            ? Number(row.score)
+            : null;
         return {
           id: item.id,
           score: valid ? Number(score) : null,
