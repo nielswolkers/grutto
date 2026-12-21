@@ -161,7 +161,12 @@ export default function Cijfers() {
       return (Number.isFinite(bDate) ? bDate : 0) - (Number.isFinite(aDate) ? aDate : 0);
     }), [year]);
 
-  if (connected === null) return <div className="p-8 text-muted-foreground">Laden…</div>;
+  if (connected === null) return (
+    <div className="space-y-5 p-8">
+      <PageTitle>Cijfers</PageTitle>
+      <p className="text-muted-foreground">Laden…</p>
+    </div>
+  );
 
   if (!connected || !years.length) return (
     <div className="mx-auto w-full max-w-[1440px] p-6">
