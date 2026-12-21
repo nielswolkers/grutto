@@ -1156,7 +1156,7 @@ export default function Examentraining() {
                                 <button
                                   key={domain.subject + "|" + domain.code}
                                   type="button"
-                                  onClick={() => selectExamTopic(domain.subject, domain.title, parentDomain?.title || parentCode, domain.code)}
+                                  onClick={() => selectExamTopic(domain.subject, domain.title, "", domain.code)}
                                   className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (selectedTopic === domain.title && subject === domain.subject ? "border-primary bg-primary/5" : "")}
                                 >
                                   <span className="flex items-center justify-between gap-2">
