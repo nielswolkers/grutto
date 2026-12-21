@@ -645,7 +645,6 @@ export default function Examentraining() {
       onUpdated={(next) => {
         setActiveSession(next);
         setSessions((rows) => rows.map((row) => row.id === next.id ? next : row));
-        void db.from("exam_sessions").update({ answers: next.answers }).eq("id", next.id);
         if (next.mode !== "full") {
           void db.from("exam_progress").select("*").eq("user_id", user?.id).then(({ data }) => setProgressRows(data || []));
         }
