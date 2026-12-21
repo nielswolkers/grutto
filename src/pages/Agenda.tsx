@@ -1147,7 +1147,7 @@ const Agenda = () => {
       <div className="flex items-center justify-between mb-6 flex-shrink-0">
         <h1 className="text-4xl font-bold text-foreground">{filterTitles[timeFilter]}</h1>
         
-        <div className="inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
+        <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
           {/* Sliding indicator */}
           <div 
             className="absolute top-1 bottom-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
