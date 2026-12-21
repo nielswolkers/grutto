@@ -116,30 +116,32 @@ export function ExamSourcePreview({ url, page, crop, number }: {
 
         // AI-provided crop boxes can occasionally point at blank margins.
         // Sample both the selected area and the full page before committing the crop.
-        const countInk = (sourceCanvas: HTMLCanvasElement, left: number, top: number, width: number, height: number) => {
-          const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
-          if (!sourceContext) return 0;
-          const samples = 28;
+        const sampleCanvas = document.createElement("canvas");
+        sampleCanvas.width = 28;
+        sampleCanvas.height = 28;
+        const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+        if (!sampleContext) throw new Error("De examenafbeelding kon niet worden gecontroleerd.");
+        const countInk = (left: number, top: number, width: number, height: number) => {
+          sampleContext.clearRect(0, 0, sampleCanvas.width, sampleCanvas.height);
+          sampleContext.drawImage(pageCanvas, left, top, width, height, 0, 0, sampleCanvas.width, sampleCanvas.height);
+          const pixels = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
           let ink = 0;
-          for (let y = 0; y < samples; y++) {
-            for (let x = 0; x < samples; x++) {
-              const px = Math.min(sourceCanvas.width - 1, Math.max(0, Math.floor(left + ((x + 0.5) / samples) * width)));
-              const py = Math.min(sourceCanvas.height - 1, Math.max(0, Math.floor(top + ((y + 0.5) / samples) * height)));
-              const pixel = sourceContext.getImageData(px, py, 1, 1).data;
-              if (pixel[0] < 238 || pixel[1] < 238 || pixel[2] < 238) ink++;
-            }
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] < 238 || pixels[i + 1] < 238 || pixels[i + 2] < 238) ink++;
           }
           return ink;
         };
+        const pageInk = countInk(0, 0, pageCanvas.width, pageCanvas.height);
+        if (pageInk < 2) {
+          throw new Error("De bron leverde een lege witte pagina op in plaats van een leesbare opgave.");
+        }
         if (usedCrop) {
-          const cropInk = countInk(pageCanvas, cropLeft, cropTop, cropWidth, cropHeight);
-          const pageInk = countInk(pageCanvas, 0, 0, pageCanvas.width, pageCanvas.height);
+          const cropInk = countInk(cropLeft, cropTop, cropWidth, cropHeight);
           if (cropInk < 3 && pageInk >= 6) {
             cropLeft = 0;
             cropTop = 0;
             cropWidth = pageCanvas.width;
             cropHeight = pageCanvas.height;
-            usedCrop = false;
           }
         }
 
