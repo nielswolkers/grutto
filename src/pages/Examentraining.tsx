@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -945,7 +946,12 @@ export default function Examentraining() {
           <button
             type="button"
             aria-pressed={selectedSubjectId === null}
-            onClick={() => setSelectedSubjectId(null)}
+            onClick={() => {
+              setSelectedSubjectId(null);
+              setSelectedTopic("");
+              setSelectedTopicSection("");
+              setTopicCode("");
+            }}
             className={"relative z-10 flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition " + (selectedSubjectId === null ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
           >
             Alle flashcards
@@ -956,7 +962,16 @@ export default function Examentraining() {
                 key={row.id}
                 type="button"
                 aria-pressed={selectedSubjectId === row.id}
-                onClick={() => selectedSubjectId === row.id ? setSelectedSubjectId(null) : selectSubject(row)}
+                onClick={() => {
+                  if (selectedSubjectId === row.id) {
+                    setSelectedSubjectId(null);
+                    setSelectedTopic("");
+                    setSelectedTopicSection("");
+                    setTopicCode("");
+                  } else {
+                    selectSubject(row);
+                  }
+                }}
                 className={"flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition " + (selectedSubjectId === row.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
               >
                 <span>{row.emoji || "📚"}</span>
@@ -1121,32 +1136,43 @@ export default function Examentraining() {
                         <ChevronDown className={"h-4 w-4 transition-transform " + (open ? "rotate-180" : "")} />
                       </span>
                     </button>
-                    {open && (
-                      <div className="grid gap-2 border-t p-3 sm:grid-cols-2">
-                        {groupDomains.map((domain) => {
-                          const row = activeProgress.find((item) => item.subject === domain.subject && item.domain_code === domain.code);
-                          const total = Number(row?.total_points || 0);
-                          const percent = total > 0 ? Math.round(Number(row?.earned_points || 0) / total * 100) : null;
-                          const goal = examGoals.find((item) => item.level === level && item.subject === domain.subject && normalized(item.topic) === normalized(domain.title));
-                          return (
-                            <button
-                              key={domain.subject + "|" + domain.code}
-                              type="button"
-                              onClick={() => selectExamTopic(domain.subject, domain.title, parentDomain?.title || parentCode, domain.code)}
-                              className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (selectedTopic === domain.title && subject === domain.subject ? "border-primary bg-primary/5" : "")}
-                            >
-                              <span className="flex items-center justify-between gap-2">
-                                <span className="font-medium">{domain.code} · {domain.title}</span>
-                                {goal && <Badge variant="secondary">Op examen</Badge>}
-                              </span>
-                              <span className="mt-1 block text-xs text-muted-foreground">
-                                {percent === null ? (row?.attempts ? row.attempts + " keer geoefend" : "Nog niet geoefend") : percent + "% behaald"}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div
+                          key={groupKey}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.22, ease: "easeInOut" }}
+                          className="overflow-hidden border-t"
+                        >
+                          <div className="grid gap-2 p-3 sm:grid-cols-2">
+                            {groupDomains.map((domain) => {
+                              const row = activeProgress.find((item) => item.subject === domain.subject && item.domain_code === domain.code);
+                              const total = Number(row?.total_points || 0);
+                              const percent = total > 0 ? Math.round(Number(row?.earned_points || 0) / total * 100) : null;
+                              const goal = examGoals.find((item) => item.level === level && item.subject === domain.subject && normalized(item.topic) === normalized(domain.title));
+                              return (
+                                <button
+                                  key={domain.subject + "|" + domain.code}
+                                  type="button"
+                                  onClick={() => selectExamTopic(domain.subject, domain.title, parentDomain?.title || parentCode, domain.code)}
+                                  className={"rounded-xl border p-3 text-left transition-colors hover:bg-muted/50 " + (selectedTopic === domain.title && subject === domain.subject ? "border-primary bg-primary/5" : "")}
+                                >
+                                  <span className="flex items-center justify-between gap-2">
+                                    <span className="font-medium">{domain.code} · {domain.title}</span>
+                                    {goal && <Badge variant="secondary">Op examen</Badge>}
+                                  </span>
+                                  <span className="mt-1 block text-xs text-muted-foreground">
+                                    {percent === null ? (row?.attempts ? row.attempts + " keer geoefend" : "Nog niet geoefend") : percent + "% behaald"}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
@@ -1204,25 +1230,36 @@ export default function Examentraining() {
                         <ChevronDown className={"h-4 w-4 transition-transform " + (open ? "rotate-180" : "")} />
                       </span>
                     </button>
-                    {open && (
-                      <div className="flex flex-wrap gap-2 border-t p-3">
-                        {topics.map((topic) => {
-                          const goal = examGoals.find((item) => item.level === level && item.subject === topic.subject && normalized(item.topic) === normalized(topic.topic));
-                          return (
-                            <Button
-                              key={topic.subject + "|" + topic.section + "|" + topic.topic}
-                              type="button"
-                              size="sm"
-                              variant={selectedTopic === topic.topic && subject === topic.subject ? "default" : "outline"}
-                              className="rounded-full"
-                              onClick={() => selectExamTopic(topic.subject, topic.topic, topic.section)}
-                            >
-                              {topic.topic}{goal ? " · Op examen" : ""}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div
+                          key={groupKey}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.22, ease: "easeInOut" }}
+                          className="overflow-hidden border-t"
+                        >
+                          <div className="flex flex-wrap gap-2 p-3">
+                            {topics.map((topic) => {
+                              const goal = examGoals.find((item) => item.level === level && item.subject === topic.subject && normalized(item.topic) === normalized(topic.topic));
+                              return (
+                                <Button
+                                  key={topic.subject + "|" + topic.section + "|" + topic.topic}
+                                  type="button"
+                                  size="sm"
+                                  variant={selectedTopic === topic.topic && subject === topic.subject ? "default" : "outline"}
+                                  className="rounded-full"
+                                  onClick={() => selectExamTopic(topic.subject, topic.topic, topic.section)}
+                                >
+                                  {topic.topic}{goal ? " · Op examen" : ""}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
