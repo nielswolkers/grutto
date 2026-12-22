@@ -219,7 +219,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
 
     return (
-      <div className="mx-auto max-w-6xl space-y-8">
+      <div className="w-full space-y-8">
         <div className="flex items-start justify-between gap-4">
           <div className="inline-flex min-h-[46px] items-center overflow-visible rounded-full border bg-muted p-1">
             <Button
@@ -289,9 +289,10 @@ export default function StudySetDetail({ setId, onBack }: Props) {
           </div>
         </div>
 
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-4xl">{set.emoji}</span>
+        <div className="mx-auto w-full max-w-6xl space-y-8">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-4xl">{set.emoji}</span>
             <h1 className="text-4xl font-bold">{set.title}</h1>
             <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
           </div>
@@ -340,6 +341,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        </div>
       </div>
     );
   }
