@@ -267,21 +267,30 @@ const gruttoAiPanelVariants = {
   },
 };
 
-const gruttoAiGlowVariants = {
+const gruttoAiGlowBoundsVariants = {
   closed: {
     top: "-7px",
     right: "-7px",
-    width: "77px",
-    height: "77px",
-    borderRadius: "50%",
+    bottom: "-7px",
+    left: "-7px",
     transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
     top: "-3px",
     right: "-3px",
-    width: "calc(100% + 6px)",
-    height: "calc(100% + 6px)",
-    borderRadius: "37px",
+    bottom: "-3px",
+    left: "-3px",
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const gruttoAiGlowShapeVariants = {
+  closed: {
+    clipPath: "inset(0 0 calc(100% - 77px) calc(100% - 77px) round 50%)",
+    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+  },
+  open: {
+    clipPath: "inset(0 round 37px)",
     transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
 };
@@ -703,8 +712,13 @@ export default function GlobalGruttoAI() {
               <motion.div
                 aria-hidden="true"
                 className="grutto-ai-overlay-glow pointer-events-none absolute z-0"
-                variants={gruttoAiGlowVariants}
-              />
+                variants={gruttoAiGlowBoundsVariants}
+              >
+                <motion.div
+                  className="grutto-ai-overlay-glow-source absolute inset-0"
+                  variants={gruttoAiGlowShapeVariants}
+                />
+              </motion.div>
               <motion.div
                 className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] ring-1 ring-black/5 shadow-[0_24px_80px_rgba(15,23,42,0.18)]" style={{ transformOrigin: "100% 0%" }}
                 variants={gruttoAiPanelVariants}
