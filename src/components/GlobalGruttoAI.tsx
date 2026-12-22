@@ -260,12 +260,20 @@ const gruttoAiPanelVariants = {
   closed: {
     // Keep the clipping radius in px at both ends to avoid a last-frame corner snap.
     clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 31.5px)",
-    transition: { type: "spring", stiffness: 290, damping: 20, mass: 0.82 },
+    scale: [1, 1.004, 1],
+    transition: {
+      clipPath: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+      scale: { duration: 0.4, delay: 0.04, times: [0, 0.78, 1], ease: "easeOut" },
+    },
   },
   open: {
     clipPath: "inset(0 round 34px)",
-    // Slightly underdamped for a small, controlled Apple-like rebound.
-    transition: { type: "spring", stiffness: 290, damping: 20, mass: 0.82 },
+    // Return to the previous 0.5s reveal, with a tiny 0.6% overshoot and settle.
+    scale: [1, 1.006, 1],
+    transition: {
+      clipPath: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+      scale: { duration: 0.62, times: [0, 0.82, 1], ease: "easeOut" },
+    },
   },
 };
 
@@ -705,7 +713,7 @@ export default function GlobalGruttoAI() {
                 variants={gruttoAiGlowVariants}
               />
               <motion.div
-                className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
+                className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]" style={{ transformOrigin: "100% 0%" }}
                 variants={gruttoAiPanelVariants}
               >
                 <motion.div className="flex h-full min-h-0 flex-col" variants={gruttoAiContentVariants}>
