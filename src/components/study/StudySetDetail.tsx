@@ -219,34 +219,83 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
 
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
-        <Button variant="ghost" size="sm" onClick={onBack} className="rounded-full gap-2">
-          <ArrowLeft className="w-4 h-4" /> Terug
-        </Button>
+      <div className="mx-auto max-w-6xl space-y-8">
+        <div className="inline-flex min-h-[46px] items-center overflow-visible rounded-full border bg-muted p-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onBack}
+            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+            title="Terug"
+            aria-label="Terug"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+        </div>
 
-        <div className="relative flex min-h-12 items-start justify-between gap-4 pr-56">
-          <div className="min-w-0">
+        <div className="flex min-w-0 items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
               <h1 className="text-4xl font-bold">{set.title}</h1>
               <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
             </div>
             {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
-
           </div>
-          <StudySetLiveParticipants
-            participants={set.liveParticipants || []}
-            size="detail"
-            canManage={!!set.isOwner}
-            onPermissionRevoked={async (userId) => {
-              const { error } = await supabase.rpc("revoke_study_set_live_edit", {
-                p_set_id: set.id,
-                p_user_id: userId,
-              });
-              if (error) throw error;
-              await reload();
-            }}
-          />
+
+          <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
+            <StudySetLiveParticipants
+              participants={set.liveParticipants || []}
+              size="detail"
+              canManage={!!set.isOwner}
+              onPermissionRevoked={async (userId) => {
+                const { error } = await supabase.rpc("revoke_study_set_live_edit", {
+                  p_set_id: set.id,
+                  p_user_id: userId,
+                });
+                if (error) throw error;
+                await reload();
+              }}
+            />
+            {!!set.liveParticipants?.length && <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />}
+            {set.isOwner && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                onClick={() => setShowShare(true)}
+                title="Studieset delen"
+                aria-label="Studieset delen"
+              >
+                <Share2 className="h-4 w-4" />
+              </Button>
+            )}
+            {(set.isOwner || set.canEdit) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                onClick={openEditor}
+                title="Studieset bewerken"
+                aria-label="Studieset bewerken"
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setShowDeleteDialog(true)}
+              title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+              aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -260,28 +309,11 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
         {cards.length > 0 && <Kaarten key={`preview-${set.id}`} cards={cards} onBack={() => {}} compact />}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+        <div className="pt-6">
           <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
-          <div className="mr-24 flex flex-wrap gap-2">
-{set.isOwner && (
-              <>
-                <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => setShowShare(true)}>
-                  <Share2 className="w-4 h-4" /> Delen
-                </Button>
-              </>
-            )}
-            {(set.isOwner || set.canEdit) && (
-              <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={openEditor}>
-                <Pencil className="w-4 h-4" /> Bewerken
-              </Button>
-            )}
-            <Button variant="outline" size="sm" className="rounded-full gap-2 text-destructive hover:text-destructive" onClick={() => setShowDeleteDialog(true)}>
-              <Trash2 className="w-4 h-4" /> {set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}
-            </Button>
-          </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           {set.cards.map((card) => (
             <div key={card.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
               <p className="border-r pr-4 text-sm font-semibold">{card.term}</p>
