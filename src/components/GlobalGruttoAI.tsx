@@ -269,14 +269,14 @@ const gruttoAiPanelVariants = {
 
 const gruttoAiGlowVariants = {
   closed: {
-    width: "83px",
-    height: "83px",
+    width: "77px",
+    height: "77px",
     borderRadius: "50%",
     transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
-    width: "calc(100% + 20px)",
-    height: "calc(100% + 20px)",
+    width: "calc(100% + 14px)",
+    height: "calc(100% + 14px)",
     borderRadius: "44px",
     transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
@@ -699,7 +699,7 @@ export default function GlobalGruttoAI() {
             >
               <motion.div
                 aria-hidden="true"
-                className="grutto-ai-overlay-glow pointer-events-none absolute -right-[10px] -top-[10px] z-0"
+                className="grutto-ai-overlay-glow pointer-events-none absolute -right-[7px] -top-[7px] z-0"
                 variants={gruttoAiGlowVariants}
               />
               <motion.div
