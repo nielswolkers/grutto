@@ -5,7 +5,7 @@ import {
   parseISO,
 } from "date-fns";
 import { nl } from "date-fns/locale";
-import { BarChart3, BookOpen, Clock3, Loader2, Timer } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Clock3, Loader2, Timer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +73,7 @@ export default function StudyTimeHistoryDialog({
   const [selectedDay, setSelectedDay] = useState<Date>(new Date());
   const [visibleMonth, setVisibleMonth] = useState<Date>(new Date());
   const [now, setNow] = useState(Date.now());
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!open || !userId) return;
@@ -123,7 +124,7 @@ export default function StudyTimeHistoryDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, userId]);
+  }, [open, userId, reloadKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -258,34 +259,14 @@ export default function StudyTimeHistoryDialog({
                 <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
                   {errorMessage}
                   <div className="mt-3">
-                    <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => {
-                      setSessions([]);
-                      setErrorMessage(null);
-                      setLoading(true);
-                      void (async () => {
-                        try {
-                          const { data, error } = await supabase
-                            .from("study_sessions")
-                            .select("*")
-                            .eq("user_id", userId)
-                            .order("started_at", { ascending: false });
-                          if (error) throw error;
-                          setSessions((data || []) as StudySessionHistoryRow[]);
-                        } catch (retryError) {
-                          console.error("Opnieuw laden van studiehistorie mislukt:", retryError);
-                          setErrorMessage("Opnieuw laden is niet gelukt. Sluit de pop-up en probeer het later opnieuw.");
-                        } finally {
-                          setLoading(false);
-                        }
-                      })();
-                    }}>
+                    <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => setReloadKey((value) => value + 1)}>
                       Opnieuw proberen
                     </Button>
                   </div>
                 </div>
               ) : selectedDaySessions.length === 0 ? (
                 <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 py-8 text-center">
-                  <Calendar className="mb-3 h-8 w-8 text-muted-foreground/60" />
+                  <CalendarDays className="mb-3 h-8 w-8 text-muted-foreground/60" />
                   <p className="font-medium">Geen studiesessies op deze dag</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Kies een gemarkeerde dag in de agenda om je logs terug te bekijken.
