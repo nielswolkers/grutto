@@ -666,7 +666,7 @@ export default function GlobalGruttoAI() {
       >
         <span
           aria-hidden="true"
-          className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[5px] rounded-full"
+          className="grutto-ai-launcher-glow pointer-events-none absolute -inset-1 rounded-full"
           style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
         />
         <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
