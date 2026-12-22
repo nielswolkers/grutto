@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { selectCompletePapers } from "./catalog.ts";
+import { durationFromOfficialTimevak, findOfficialCategoryPages, findOfficialSubjectPage, normalizeOfficialLabel } from "./official-duration.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -77,56 +78,10 @@ async function fetchPage(url: string): Promise<string> {
 }
 
 
-function normalizeOfficialLabel(value: string): string {
-  return textOnly(value)
-    .replace(/\u00ad/g, "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase("nl-NL");
-}
-
-function officialSubjectLabel(subject: string): string {
-  const aliases: Record<string, string> = {
-    "Grieks": "Griekse taal en cultuur",
-    "Latijn": "Latijnse taal en cultuur",
-  };
-  return aliases[subject] || subject;
-}
-
-function findOfficialSubjectPage(rosterHtml: string, rosterUrl: string, level: string, subject: string): string | null {
-  const expected = normalizeOfficialLabel(officialSubjectLabel(subject) + " " + level);
-  const anchors = [...rosterHtml.matchAll(/<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>/gi)];
-  for (const anchor of anchors) {
-    const label = normalizeOfficialLabel(anchor[3] || "");
-    if (label !== expected) continue;
-    return safeUrl(anchor[1] || anchor[2] || "", rosterUrl);
-  }
-  return null;
-}
-
 function officialTimevakNumber(period: string): 1 | 2 | null {
   const match = normalizeOfficialLabel(period).match(/(?:tijdvak|cse)\s*(ii|i|2|1)\b/);
   if (!match) return null;
   return match[1] === "ii" || match[1] === "2" ? 2 : 1;
-}
-
-function durationFromOfficialTimevak(pageHtml: string, timevak: 1 | 2): number | null {
-  const clean = normalizeOfficialLabel(pageHtml)
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .replace(/(\d{1,2})\s*:\s*(\d{2})/g, "$1:$2");
-  const heading = "cse " + timevak + "e tijdvak";
-  const start = clean.indexOf(heading);
-  if (start < 0) return null;
-  const nextHeading = clean.indexOf("cse ", start + heading.length);
-  const section = clean.slice(start, nextHeading >= 0 ? nextHeading : start + 1400);
-  const match = section.match(/\b(\d{1,2}):(\d{2})\s*(?:-|tot)\s*(\d{1,2}):(\d{2})\b/);
-  if (!match) return null;
-  const startMinutes = Number(match[1]) * 60 + Number(match[2]);
-  const endMinutes = Number(match[3]) * 60 + Number(match[4]);
-  const duration = endMinutes - startMinutes;
-  return duration >= 45 && duration <= 300 ? duration : null;
 }
 
 const officialSubjectPageCache = new Map<string, Promise<{ url: string; html: string } | null>>();
@@ -137,11 +92,47 @@ async function loadOfficialSubjectPage(year: number, level: string, subject: str
   if (!pending) {
     pending = (async () => {
       const rosterUrl = "https://www.examenblad.nl/" + year + "/examenrooster";
-      const rosterHtml = await fetchPage(rosterUrl);
-      const subjectUrl = findOfficialSubjectPage(rosterHtml, rosterUrl, level, subject);
-      if (!subjectUrl) return null;
-      const html = await fetchPage(subjectUrl);
-      return { url: subjectUrl, html };
+
+      // Primary source: the official interactive exam schedule.
+      try {
+        const rosterHtml = await fetchPage(rosterUrl);
+        const subjectUrl = findOfficialSubjectPage(rosterHtml, rosterUrl, level, subject);
+        if (subjectUrl) {
+          const html = await fetchPage(subjectUrl);
+          return { url: subjectUrl, html };
+        }
+      } catch (error) {
+        console.warn("Officieel algemeen examenrooster niet beschikbaar; vakindex wordt geprobeerd:", year, error);
+      }
+
+      // Fallback: official subject pages are also linked through the year/level
+      // subject index, even when the interactive roster is unavailable.
+      const indexUrl = "https://www.examenblad.nl/" + year + "/" + level.toLowerCase() + "/vakken";
+      try {
+        const indexHtml = await fetchPage(indexUrl);
+        const directSubjectUrl = findOfficialSubjectPage(indexHtml, indexUrl, level, subject);
+        if (directSubjectUrl) {
+          const html = await fetchPage(directSubjectUrl);
+          return { url: directSubjectUrl, html };
+        }
+
+        const categoryUrls = findOfficialCategoryPages(indexHtml, indexUrl, year, level);
+        for (const categoryUrl of categoryUrls) {
+          try {
+            const categoryHtml = await fetchPage(categoryUrl);
+            const subjectUrl = findOfficialSubjectPage(categoryHtml, categoryUrl, level, subject);
+            if (!subjectUrl) continue;
+            const html = await fetchPage(subjectUrl);
+            return { url: subjectUrl, html };
+          } catch (error) {
+            console.warn("Officiële Examenblad-vakcategorie niet beschikbaar:", categoryUrl, error);
+          }
+        }
+      } catch (error) {
+        console.warn("Officiële Examenblad-vakindex niet beschikbaar:", indexUrl, error);
+      }
+
+      return null;
     })();
     officialSubjectPageCache.set(key, pending);
     pending.catch(() => {
@@ -167,7 +158,7 @@ async function resolveOfficialExamDuration(paper: any): Promise<{ duration_minut
     if (!duration) {
       console.warn("Geen officiële examenduur gevonden op Examenblad:", year, paper.level, paper.subject, paper.period);
     }
-    return { duration_minutes: duration, duration_source_url: officialPage.url };
+    return { duration_minutes: duration, duration_source_url: duration ? officialPage.url : null };
   } catch (error) {
     console.warn("Officieel Examenblad-rooster niet beschikbaar:", year, paper.level, paper.subject, error);
     return { duration_minutes: null, duration_source_url: null };
