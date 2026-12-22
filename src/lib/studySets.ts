@@ -258,7 +258,24 @@ export async function updateStudySet(
   if (patch.title !== undefined) upd.title = patch.title;
   if (patch.description !== undefined) upd.description = patch.description;
   if (patch.emoji !== undefined) upd.emoji = patch.emoji;
-  if (patch.subjectId !== undefined) upd.subject_id = patch.subjectId;
+
+  let currentUserId: string | null = null;
+  if (patch.subjectId !== undefined) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Je moet ingelogd zijn om het vak te wijzigen.");
+    currentUserId = user.id;
+
+    const { data: studySet, error: ownerError } = await supabase
+      .from("study_sets")
+      .select("owner_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (ownerError) throw ownerError;
+    if (!studySet) throw new Error("De studieset kon niet worden gevonden.");
+
+    // A shared editor changes only their personal library assignment, never the owner's subject.
+    if (studySet.owner_id === user.id) upd.subject_id = patch.subjectId;
+  }
 
   if (Object.keys(upd).length) {
     const { data, error } = await supabase
@@ -271,16 +288,12 @@ export async function updateStudySet(
     if (!data) throw new Error("De studieset kon niet worden bijgewerkt.");
   }
 
-  // The overview reads the user's subject assignment from study_set_library,
-  // so keep the owner's library entry in sync with the study_sets record.
-  if (patch.subjectId !== undefined) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Je moet ingelogd zijn om het vak te wijzigen.");
-
+  // The overview reads each user's subject assignment from study_set_library.
+  if (patch.subjectId !== undefined && currentUserId) {
     const { error } = await supabase
       .from("study_set_library")
       .upsert(
-        { user_id: user.id, set_id: id, subject_id: patch.subjectId },
+        { user_id: currentUserId, set_id: id, subject_id: patch.subjectId },
         { onConflict: "user_id,set_id" },
       );
     if (error) throw error;
