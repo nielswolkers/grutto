@@ -360,7 +360,7 @@ Deno.serve(async (req) => {
 
     const topicRows = [
       ...topicQuestions.flatMap((item) =>
-        (item.topics?.length ? item.topics : [item.topic || item.title]).map((topic) => ({
+        (item.topics?.length ? item.topics : [item.topic || item.title]).map((topic: any) => ({
           level, subject, topic, section: item.section || null, source_name: item.source_name,
           source_url: item.source_url, source_page_url: item.source_page_url, kind: item.kind,
         }))
