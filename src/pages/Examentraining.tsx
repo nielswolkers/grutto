@@ -1358,6 +1358,7 @@ export default function Examentraining() {
         </div>
       )}
 
+      </div>
     </div>
   );
 }
@@ -2040,7 +2041,6 @@ function ExamSessionRunner({
           <div className="space-y-3 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin" /><h2 className="text-xl font-semibold">Je examen wordt nagekeken</h2><p className="text-sm text-muted-foreground">Je krijgt nu pas feedback en je eindcijfer wordt berekend.</p></div>
         </div>
       )}
-      </div>
     </div>
   );
 }
