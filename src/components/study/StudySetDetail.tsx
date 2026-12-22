@@ -220,8 +220,8 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
     return (
       <div className="w-full space-y-8">
-        <div className="flex items-start justify-between gap-4">
-          <div className="inline-flex min-h-[46px] items-center overflow-visible rounded-full border bg-muted p-1">
+        <div className="flex w-full min-w-0 items-center gap-3">
+          <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
             <Button
               variant="ghost"
               size="icon"
@@ -232,6 +232,11 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             >
               <ArrowLeft className="w-4 h-4" />
             </Button>
+          </div>
+
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="shrink-0 text-2xl">{set.emoji}</span>
+            <h1 className="min-w-0 flex-1 truncate whitespace-nowrap text-xl font-semibold" title={set.title}>{set.title}</h1>
           </div>
 
           <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
@@ -290,15 +295,6 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         </div>
 
         <div className="mx-auto w-full max-w-6xl space-y-8">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-4xl">{set.emoji}</span>
-              <h1 className="text-4xl font-bold">{set.title}</h1>
-              <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
-            </div>
-            {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
-          </div>
-
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {modes.map(({ label, icon: Icon, onClick }) => (
               <button key={label} onClick={onClick} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:text-primary hover:shadow-md">
