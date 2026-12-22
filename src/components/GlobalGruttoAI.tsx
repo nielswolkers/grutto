@@ -259,7 +259,7 @@ function readWhiteboard() {
 const gruttoAiPanelVariants = {
   closed: {
     clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 50%)",
-    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+    transition: { duration: 0.256, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
     clipPath: "inset(0 round 34px)",
@@ -273,7 +273,7 @@ const gruttoAiGlowBoundsVariants = {
     right: "-7px",
     bottom: "-7px",
     left: "-7px",
-    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+    transition: { duration: 0.256, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
     top: "-3px",
@@ -287,7 +287,7 @@ const gruttoAiGlowBoundsVariants = {
 const gruttoAiGlowShapeVariants = {
   closed: {
     clipPath: "inset(0 0 calc(100% - 77px) calc(100% - 77px) round 50%)",
-    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+    transition: { duration: 0.256, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
     clipPath: "inset(0 round 37px)",
