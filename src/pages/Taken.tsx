@@ -365,30 +365,38 @@ const Taken = () => {
           <PageTitle>Taken</PageTitle>
           <p className="mt-1 truncate text-sm font-medium capitalize text-muted-foreground">{formatDateHeader()}</p>
         </div>
-        <div className="mr-24 -mt-1 inline-flex flex-shrink-0 items-center gap-1 rounded-full border bg-muted p-1">
+        <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+          <div
+            aria-hidden={isToday(selectedDate)}
+            className={cn(
+              "flex h-9 flex-shrink-0 items-center overflow-hidden transition-[width,opacity] duration-300 ease-out",
+              isToday(selectedDate) ? "w-0 opacity-0" : "w-[84px] opacity-100"
+            )}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 w-[76px] flex-shrink-0 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              onClick={goToToday}
+              disabled={isToday(selectedDate)}
+              tabIndex={isToday(selectedDate) ? -1 : 0}
+            >
+              Vandaag
+            </Button>
+          </div>
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+            className="mr-1 h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
             onClick={goToPreviousDay}
             aria-label="Vorige dag"
           >
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          {!isToday(selectedDate) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
-              onClick={goToToday}
-            >
-              Vandaag
-            </Button>
-          )}
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+            className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
             onClick={goToNextDay}
             aria-label="Volgende dag"
           >
