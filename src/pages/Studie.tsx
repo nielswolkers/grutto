@@ -1829,7 +1829,7 @@ export default function Studie() {
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6 flex-shrink-0">
         <PageTitle>Studie</PageTitle>
         
         <div className="mr-24">
