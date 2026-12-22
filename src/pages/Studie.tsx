@@ -195,7 +195,6 @@ export default function Studie() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [studyHistoryOpen, setStudyHistoryOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
-  const [newGroupIsPublic, setNewGroupIsPublic] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Profile[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<Profile[]>([]);
@@ -1123,7 +1122,7 @@ export default function Studie() {
           name: newGroupName.trim(),
           owner_id: user.id,
           avatar_url: avatarUrl,
-          is_public: newGroupIsPublic,
+          is_public: false,
         })
         .select()
         .single();
@@ -1170,7 +1169,6 @@ export default function Studie() {
 
       toast.success("Groep aangemaakt!");
       setNewGroupName("");
-      setNewGroupIsPublic(false);
       setSelectedUsers([]);
       setNewGroupAvatarFile(null);
       setNewGroupAvatarPreview(null);
@@ -1902,25 +1900,6 @@ export default function Studie() {
                 />
               </div>
 
-              {/* Public/Private toggle */}
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label className="flex items-center gap-2">
-                    {newGroupIsPublic ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                    {newGroupIsPublic ? "Openbaar" : "Privé"}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    {newGroupIsPublic 
-                      ? "Iedereen kan deze groep vinden" 
-                      : "Alleen via uitnodiging"}
-                  </p>
-                </div>
-                <Switch
-                  checked={newGroupIsPublic}
-                  onCheckedChange={setNewGroupIsPublic}
-                />
-              </div>
-
               <div className="space-y-2">
                 <Label>Leden uitnodigen</Label>
                 <UserPicker
@@ -1936,8 +1915,7 @@ export default function Studie() {
                   onClick={() => {
                     setCreateDialogOpen(false);
                     setNewGroupName("");
-                    setNewGroupIsPublic(false);
-                    setSelectedUsers([]);
+                                  setSelectedUsers([]);
                     setNewGroupAvatarFile(null);
                     setNewGroupAvatarPreview(null);
                   }}
