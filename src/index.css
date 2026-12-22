@@ -19,14 +19,14 @@
   /* Oversized translucent gradient lets the color diffuse beyond the panel instead of reading as a border. */
   background: conic-gradient(
     from var(--grutto-ai-gradient-angle),
-    rgba(34, 197, 94, 0.78),
-    rgba(59, 130, 246, 0.74),
-    rgba(168, 85, 247, 0.58),
-    rgba(34, 197, 94, 0.78)
+    rgba(34, 197, 94, 0.84),
+    rgba(20, 184, 166, 0.82),
+    rgba(59, 130, 246, 0.86),
+    rgba(34, 197, 94, 0.84)
   );
-  /* The gradient sits beneath the panel itself; only its blurred spill is visible outside the edge. */
-  filter: blur(19px) saturate(1.2);
-  opacity: 0.59;
+  /* A tighter, soft green-blue halo; purple/pink is intentionally removed. */
+  filter: blur(16px) saturate(1.22);
+  opacity: 0.62;
   will-change: width, height, filter;
   animation: grutto-ai-gradient-shift 14s linear infinite;
 }
