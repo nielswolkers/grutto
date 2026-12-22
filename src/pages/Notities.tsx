@@ -314,7 +314,7 @@ export default function Notities() {
       <div className="w-80 border-r border-border flex flex-col bg-muted/30">
         {/* Header */}
         <div className="px-4 pb-4 pt-6 border-b border-border">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-6">
             <PageTitle className="ml-2">Notities</PageTitle>
             <Button
               onClick={createNote}
