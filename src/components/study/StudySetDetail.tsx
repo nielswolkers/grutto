@@ -293,54 +293,54 @@ export default function StudySetDetail({ setId, onBack }: Props) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-4xl">{set.emoji}</span>
-            <h1 className="text-4xl font-bold">{set.title}</h1>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
-          </div>
-          {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {modes.map(({ label, icon: Icon, onClick }) => (
-            <button key={label} onClick={onClick} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:text-primary hover:shadow-md">
-              <Icon className="w-5 h-5 shrink-0 text-primary" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-
-        {cards.length > 0 && <Kaarten key={`preview-${set.id}`} cards={cards} onBack={() => {}} compact />}
-
-        <div className="pt-6">
-          <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
-        </div>
-
-        <div className="space-y-3">
-          {set.cards.map((card) => (
-            <div key={card.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
-              <p className="border-r pr-4 text-sm font-semibold">{card.term}</p>
-              <p className="text-sm text-muted-foreground">{card.definition}</p>
+              <h1 className="text-4xl font-bold">{set.title}</h1>
+              <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
             </div>
-          ))}
-        </div>
+            {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
+          </div>
 
-        <StudySetShareDialog setId={set.id} setTitle={set.title} open={showShare} onClose={() => setShowShare(false)} />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {modes.map(({ label, icon: Icon, onClick }) => (
+              <button key={label} onClick={onClick} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:text-primary hover:shadow-md">
+                <Icon className="w-5 h-5 shrink-0 text-primary" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
 
-        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{set.isOwner ? `"${set.title}" definitief verwijderen?` : `"${set.title}" uit je bibliotheek verwijderen?`}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {set.isOwner
-                  ? `Dit verwijdert de studieset en alle ${set.cards.length} kaarten permanent voor iedereen.`
-                  : "Dit verwijdert de studieset alleen uit jouw bibliotheek."}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="rounded-full">Annuleren</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">{set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          {cards.length > 0 && <Kaarten key={`preview-${set.id}`} cards={cards} onBack={() => {}} compact />}
+
+          <div className="pt-6">
+            <h2 className="text-xl font-bold">Termen in deze set ({set.cards.length})</h2>
+          </div>
+
+          <div className="space-y-3">
+            {set.cards.map((card) => (
+              <div key={card.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
+                <p className="border-r pr-4 text-sm font-semibold">{card.term}</p>
+                <p className="text-sm text-muted-foreground">{card.definition}</p>
+              </div>
+            ))}
+          </div>
+
+          <StudySetShareDialog setId={set.id} setTitle={set.title} open={showShare} onClose={() => setShowShare(false)} />
+
+          <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{set.isOwner ? `"${set.title}" definitief verwijderen?` : `"${set.title}" uit je bibliotheek verwijderen?`}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {set.isOwner
+                    ? `Dit verwijdert de studieset en alle ${set.cards.length} kaarten permanent voor iedereen.`
+                    : "Dit verwijdert de studieset alleen uit jouw bibliotheek."}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="rounded-full">Annuleren</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">{set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
     );
