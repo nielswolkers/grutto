@@ -71,34 +71,39 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
       </div>
 
       <div>
-        <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
-        <div className="mb-4 flex flex-wrap gap-1">
-          {EMOJIS.map(e => (
-            <button key={e} type="button" onClick={() => setEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", emoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
-              {e}
-            </button>
-          ))}
+        <div className="mb-4 grid grid-cols-1 items-end gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
+          <div className="min-w-0">
+            <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
+            <div className="flex flex-wrap gap-1">
+              {EMOJIS.map(e => (
+                <button key={e} type="button" onClick={() => setEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", emoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Vak</label>
+            <Select value={subjectId} onValueChange={setSubjectId}>
+              <SelectTrigger className="h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
+              <SelectContent>
+                {subjects.length === 0 ? (
+                  <SelectItem value="__none" disabled>Geen vakken — maak er eerst een aan</SelectItem>
+                ) : subjects.map(s => (
+                  <SelectItem key={s.id} value={s.id}><span className="mr-2">{s.emoji || "📚"}</span>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder='Titel, bijvoorbeeld "Biologie – Hoofdstuk 22"' className="mb-3 border-2 px-4 py-3 text-lg font-semibold" />
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_240px]">
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Voeg een beschrijving toe…"
-            rows={2}
-            className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
-          />
-          <Select value={subjectId} onValueChange={setSubjectId}>
-            <SelectTrigger className="h-full min-h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
-            <SelectContent>
-              {subjects.length === 0 ? (
-                <SelectItem value="__none" disabled>Geen vakken — maak er eerst een aan</SelectItem>
-              ) : subjects.map(s => (
-                <SelectItem key={s.id} value={s.id}><span className="mr-2">{s.emoji}</span>{s.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Voeg een beschrijving toe…"
+          rows={2}
+          className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
+        />
       </div>
 
       <StudySetCardsEditor cards={cards} onChange={setCards} />
