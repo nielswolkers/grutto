@@ -57,7 +57,7 @@ export default function StudySetLiveParticipants({
       ? "kan bewerken"
       : "kan niet bewerken";
 
-  const renderParticipant = (participant: StudySetLiveParticipant, avatarSize: string) => {
+  const renderParticipant = (participant: StudySetLiveParticipant, avatarSize: string, stackIndex: number) => {
     const name = displayName(participant);
     const canEdit = permissionLabel(participant) === "kan bewerken";
     return (
@@ -67,9 +67,10 @@ export default function StudySetLiveParticipants({
             type="button"
             aria-label={"Gedeeld met " + name}
             onClick={(event) => event.stopPropagation()}
-            className="rounded-full transition-transform hover:z-30 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative rounded-full transition-transform hover:z-30 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            style={{ zIndex: stackIndex + 1 }}
           >
-            <Avatar className={avatarSize + " border-2 border-background shadow-sm"}>
+            <Avatar className={avatarSize + " border-2 border-background bg-white shadow-sm"}>
               {participant.avatar_url && <AvatarImage src={participant.avatar_url} alt={name} className="object-cover" />}
               <AvatarFallback className={detail ? "text-xs font-semibold" : "text-[9px] font-semibold"}>{initials(name)}</AvatarFallback>
             </Avatar>
@@ -139,16 +140,11 @@ export default function StudySetLiveParticipants({
 
   return (
     <div className={detail
-      ? "absolute right-0 top-0 z-20 flex flex-col items-start"
+      ? "flex shrink-0 items-center"
       : "absolute right-3 top-3 z-20 flex items-center"
     }>
-      {detail && (
-        <span className="mb-1.5 pl-0.5 text-xs font-medium text-muted-foreground">
-          Gedeeld met:
-        </span>
-      )}
       <div className={"flex items-center " + (detail ? "-space-x-3" : "-space-x-2")}>
-        {visible.map((participant) => renderParticipant(participant, avatarSize))}
+        {visible.map((participant, index) => renderParticipant(participant, avatarSize, index))}
 
         {hasOverflow && (
           <Popover>
@@ -157,6 +153,7 @@ export default function StudySetLiveParticipants({
                 type="button"
                 aria-label={"Toon alle " + participants.length + " deelnemers"}
                 onClick={(event) => event.stopPropagation()}
+                style={{ position: "relative", zIndex: visible.length + 1 }}
                 className={"flex " + overflowSize + " items-center justify-center rounded-full border-2 border-background bg-muted text-[11px] font-bold tracking-[1px] text-muted-foreground shadow-sm transition-transform hover:z-30 hover:scale-110"}
               >
                 •••
