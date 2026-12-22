@@ -410,3 +410,8 @@
 :where([class~="rounded"], [class*="rounded-"]:not([class*="rounded-full"])) {
   corner-shape: squircle;
 }
+
+/* Reclaim the floating Grutto AI button's reserved header space when it is disabled. */
+main[data-grutto-ai-disabled="true"] .mr-24 {
+  margin-right: 0 !important;
+}
