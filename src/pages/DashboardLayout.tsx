@@ -19,6 +19,13 @@ export default function DashboardLayout() {
   const accessToken = getStoredAccessToken();
   const [isExpanded, setIsExpanded] = useState(false);
   const [currentContext, setCurrentContext] = useState<ContextInfo | null>(null);
+  const [gruttoAiEnabled, setGruttoAiEnabled] = useState(() => {
+    try {
+      return localStorage.getItem("grutto_ai_enabled") !== "false";
+    } catch {
+      return true;
+    }
+  });
 
   const {
     currentTrack,
@@ -44,16 +51,40 @@ export default function DashboardLayout() {
     location.pathname === route || location.pathname.startsWith(route + '/')
   );
 
-  useMagEffect(() => { autoSync(); }, []);
+  useMagEffect(() => {
+    autoSync();
+  }, []);
+
+  useMagEffect(() => {
+    const handlePreferenceChange = (event: Event) => {
+      const enabled = (event as CustomEvent<{ enabled?: boolean }>).detail?.enabled;
+      if (typeof enabled === "boolean") setGruttoAiEnabled(enabled);
+    };
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === "grutto_ai_enabled" || event.key === null) {
+        try {
+          setGruttoAiEnabled(localStorage.getItem("grutto_ai_enabled") !== "false");
+        } catch {
+          setGruttoAiEnabled(true);
+        }
+      }
+    };
+    window.addEventListener("grutto-ai-enabled-change", handlePreferenceChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("grutto-ai-enabled-change", handlePreferenceChange);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, []);
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />
-      <main className="min-w-0 flex-1 p-8">
+      <main data-grutto-ai-disabled={gruttoAiEnabled ? undefined : "true"} className="min-w-0 flex-1 p-8">
         <Outlet context={{ deviceId, setCurrentContext }} />
       </main>
 
       {/* One shared Grutto AI launcher and assistant panel on every protected page. */}
-      <GlobalGruttoAI />
+      {gruttoAiEnabled && <GlobalGruttoAI />}
 
       {/* Playback Bar */}
       {shouldShowPlaybar && !isExpanded && (
