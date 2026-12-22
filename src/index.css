@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Rounded animated Grutto AI glow: animate the gradient angle, never rotate the panel. */
+@property --grutto-ai-gradient-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes grutto-ai-gradient-shift {
+  to {
+    --grutto-ai-gradient-angle: 360deg;
+  }
+}
+
+.grutto-ai-overlay-glow {
+  background: conic-gradient(
+    from var(--grutto-ai-gradient-angle),
+    rgba(34, 197, 94, 0.9),
+    rgba(59, 130, 246, 0.88),
+    rgba(168, 85, 247, 0.72),
+    rgba(34, 197, 94, 0.9)
+  );
+  filter: blur(13px);
+  animation: grutto-ai-gradient-shift 12s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grutto-ai-overlay-glow {
+    animation: none;
+  }
+}
+
+
 /* Grutto design system with green theme */
 
 @layer base {
