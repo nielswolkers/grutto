@@ -474,7 +474,7 @@ export default function Examentraining() {
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", {
       detail: {
-        page: "Examentraining",
+        page: "Examentrainer",
         exam_context: {
           purpose: "examentraining",
           level,
@@ -776,7 +776,7 @@ export default function Examentraining() {
     if (!pendingAiPractice || !profileReady || starting) return;
 
     if (pendingAiPractice.level && level && pendingAiPractice.level !== level) {
-      toast.error("Het gevraagde niveau wijkt af van je ingestelde examenniveau. Pas dit eerst aan in Examentraining.");
+      toast.error("Het gevraagde niveau wijkt af van je ingestelde examenniveau. Pas dit eerst aan in Examentrainer.");
       setPendingAiPractice(null);
       return;
     }
@@ -791,14 +791,14 @@ export default function Examentraining() {
       ? subjectRows.find((row) => normalizeExamSubject(row.name) === normalizeExamSubject(requestedSubject))
       : subjectRows.find((row) => normalizeExamSubject(row.name) === normalizeExamSubject(subject));
     if (requestedSubject && !matchingSubject) {
-      toast.error("Dit vak staat niet tussen je beschikbare examenvakken in Examentraining. Kies daar eerst een vak.");
+      toast.error("Dit vak staat niet tussen je beschikbare examenvakken in Examentrainer. Kies daar eerst een vak.");
       setPendingAiPractice(null);
       return;
     }
 
     const targetSubject = matchingSubject?.name || subject;
     if (!targetSubject) {
-      toast.error("Kies eerst je examenvak in Examentraining. Daarna kun je Grutto AI vragen om Oefenen te starten.");
+      toast.error("Kies eerst je examenvak in Examentrainer. Daarna kun je Grutto AI vragen om Oefenen te starten.");
       setPendingAiPractice(null);
       return;
     }
@@ -927,7 +927,7 @@ export default function Examentraining() {
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <GraduationCap className="h-6 w-6" />
             </div>
-            <h1 className="text-2xl font-semibold">Examentraining instellen via Magister</h1>
+            <h1 className="text-2xl font-semibold">Examentrainer instellen via Magister</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Grutto haalt je HAVO- of VWO-niveau automatisch uit je actieve Magister-schooljaar. Koppel of synchroniseer Magister om je examenstof te laden.
             </p>
@@ -1001,7 +1001,7 @@ export default function Examentraining() {
     <div className="relative w-full pb-12">
       {/* The global Grutto AI launcher lives in DashboardLayout on every page. */}
       <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
-        <PageTitle className="whitespace-nowrap">Examentraining</PageTitle>
+        <PageTitle className="whitespace-nowrap">Examentrainer</PageTitle>
 
         {/* Independent selector styled like Discover; it remains a separate component/page. */}
         <div className="flex justify-center lg:col-start-2">
@@ -1788,7 +1788,7 @@ function ExamSessionRunner({
       <div className="max-w-md space-y-4 rounded-3xl border bg-card p-8">
         <h1 className="text-xl font-semibold">Examentijd ontbreekt</h1>
         <p className="text-sm text-muted-foreground">Deze oudere sessie heeft geen geverifieerde examenduur. Om geen verkeerd getimede toets af te nemen, moet je een nieuw volledig oefenexamen starten.</p>
-        <Button className="w-full rounded-xl" onClick={onClose}>Terug naar Examentraining</Button>
+        <Button className="w-full rounded-xl" onClick={onClose}>Terug naar Examentrainer</Button>
       </div>
     </div>;
   }
@@ -1836,7 +1836,7 @@ function ExamSessionRunner({
               </div>
             </CardContent>
           </Card>
-          <div className="flex justify-end"><Button className="rounded-xl" onClick={() => void closeAndSave()}>Terug naar Examentraining</Button></div>
+          <div className="flex justify-end"><Button className="rounded-xl" onClick={() => void closeAndSave()}>Terug naar Examentrainer</Button></div>
         </div>
       </div>
     );
