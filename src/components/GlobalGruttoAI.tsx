@@ -258,13 +258,14 @@ function readWhiteboard() {
 
 const gruttoAiPanelVariants = {
   closed: {
-    clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 50%)",
-    transition: { duration: 0.34, delay: 0.04, ease: [0.4, 0, 1, 1] },
+    // Keep the clipping radius in px at both ends to avoid a last-frame corner snap.
+    clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 31.5px)",
+    transition: { type: "spring", stiffness: 290, damping: 20, mass: 0.82 },
   },
   open: {
     clipPath: "inset(0 round 34px)",
-    // A restrained spring gives the expansion a soft Apple-like settle, with only a tiny overshoot.
-    transition: { type: "spring", stiffness: 280, damping: 26, mass: 0.82 },
+    // Slightly underdamped for a small, controlled Apple-like rebound.
+    transition: { type: "spring", stiffness: 290, damping: 20, mass: 0.82 },
   },
 };
 
@@ -272,14 +273,14 @@ const gruttoAiGlowVariants = {
   closed: {
     width: "83px",
     height: "83px",
-    borderRadius: "50%",
-    transition: { duration: 0.34, delay: 0.04, ease: [0.4, 0, 1, 1] },
+    borderRadius: "41.5px",
+    transition: { type: "spring", stiffness: 290, damping: 21, mass: 0.82 },
   },
   open: {
     width: "calc(100% + 20px)",
     height: "calc(100% + 20px)",
-    borderRadius: "48px",
-    transition: { type: "spring", stiffness: 280, damping: 29, mass: 0.82 },
+    borderRadius: "44px",
+    transition: { type: "spring", stiffness: 290, damping: 21, mass: 0.82 },
   },
 };
 
