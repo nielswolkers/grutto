@@ -235,6 +235,38 @@ async function ensureMagisterSubjects(userId: string, courses: string[]) {
   }
 }
 
+/**
+ * Import the subjects stored in the user's Cijfers database for the school
+ * year whose date range contains today. Historical school years are excluded.
+ */
+export async function fetchCurrentMagisterSubjects(userId: string): Promise<number> {
+  const { data: savedYears, error } = await supabase
+    .from("magister_years")
+    .select("begin_date, end_date, courses, grades, course_averages")
+    .eq("user_id", userId);
+
+  if (error) throw error;
+
+  const currentYears = getCurrentSchoolYears(savedYears ?? []);
+  if (currentYears.length === 0) {
+    throw new Error("Geen cijfers van het huidige schooljaar gevonden. Synchroniseer eerst je cijfers met Magister.");
+  }
+
+  const courses = uniqueCourseNames(currentYears.flatMap((year: any) => [
+    ...(Array.isArray(year.courses) ? year.courses : []),
+    ...(Array.isArray(year.grades) ? year.grades.map((grade: any) => grade.course) : []),
+    ...(Array.isArray(year.course_averages) ? year.course_averages.map((average: any) => average.course) : []),
+  ]));
+
+  if (courses.length === 0) {
+    throw new Error("Er zijn geen vakken gevonden in de cijfers van het huidige schooljaar.");
+  }
+
+  await ensureMagisterSubjects(userId, courses);
+  window.dispatchEvent(new Event("subjects-updated"));
+  return courses.length;
+}
+
 export function formatGradeIncrease(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   return String(rounded);
