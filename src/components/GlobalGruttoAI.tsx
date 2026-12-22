@@ -675,7 +675,7 @@ export default function GlobalGruttoAI() {
         aria-label="Open Grutto AI"
         title="Grutto AI"
         onClick={() => setOpen(true)}
-        className="fixed right-4 top-4 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="fixed right-4 top-4 z-[11000] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           aria-hidden="true"
@@ -693,7 +693,7 @@ export default function GlobalGruttoAI() {
               type="button"
               aria-label="Sluit Grutto AI"
               onClick={() => setOpen(false)}
-              className="fixed inset-0 z-[70] cursor-default bg-black/[0.025] backdrop-blur-[5px]"
+              className="fixed inset-0 z-[11001] cursor-default bg-black/[0.025] backdrop-blur-[5px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -703,7 +703,7 @@ export default function GlobalGruttoAI() {
               role="dialog"
               aria-modal="true"
               aria-label="Grutto AI"
-              className="pointer-events-none fixed bottom-4 right-4 top-4 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:min-w-0"
+              className="pointer-events-none fixed bottom-4 right-4 top-4 z-[11002] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:min-w-0"
               initial="closed"
               animate="open"
               exit="closed"
