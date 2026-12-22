@@ -3,9 +3,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
 import { Input } from "@/components/ui/input";
-import { Plus, Clock, Users, BookOpen, Pencil, Sparkles } from "lucide-react";
+import { Plus, Clock, Users, BookOpen, Pencil, Sparkles, ChevronDown } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
 import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { StudySet } from "@/types/study";
@@ -440,14 +447,28 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
             <div className="flex flex-shrink-0 items-center gap-2 text-sm">
               <span className="text-muted-foreground">Sorteren:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "name" | "date")}
-                className="h-9 px-3 rounded-full border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-              >
-                <option value="date">Datum</option>
-                <option value="name">Naam (A-Z)</option>
-              </select>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 min-w-[112px] justify-between gap-2 rounded-full px-3 text-sm text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    aria-label="Sortering kiezen"
+                  >
+                    <span>{sortBy === "date" ? "Datum" : "Naam (A-Z)"}</span>
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[128px] rounded-xl">
+                  <DropdownMenuRadioGroup
+                    value={sortBy}
+                    onValueChange={(value) => setSortBy(value as "name" | "date")}
+                  >
+                    <DropdownMenuRadioItem value="date" className="rounded-lg">Datum</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="name" className="rounded-lg">Naam (A-Z)</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
