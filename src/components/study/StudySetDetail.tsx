@@ -18,6 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StudySetCardsEditor from "./StudySetCardsEditor";
 import StudySetLiveParticipants from "./StudySetLiveParticipants";
 
@@ -47,10 +48,38 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editEmoji, setEditEmoji] = useState("📚");
+  const [editSubjectId, setEditSubjectId] = useState("");
+  const [availableSubjects, setAvailableSubjects] = useState<Array<{ id: string; name: string; emoji: string }>>([]);
   const [editCards, setEditCards] = useState<Flashcard[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
+
+  useEffect(() => {
+    if (viewMode !== "edit" || !user?.id) return;
+    let active = true;
+
+    const loadSubjects = async () => {
+      const { data, error } = await supabase
+        .from("subjects")
+        .select("id, name, emoji")
+        .eq("user_id", user.id)
+        .order("sort_order");
+      if (error) {
+        console.error("Could not load subjects for study-set editor:", error);
+        return;
+      }
+      if (active) setAvailableSubjects(data || []);
+    };
+
+    void loadSubjects();
+    const handleSubjectsUpdated = () => { void loadSubjects(); };
+    window.addEventListener("subjects-updated", handleSubjectsUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener("subjects-updated", handleSubjectsUpdated);
+    };
+  }, [viewMode, user?.id]);
 
   useEffect(() => {
     const hidden = ["flashcards", "quiz", "learn", "match", "result"].includes(viewMode);
@@ -161,6 +190,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         title: editTitle.trim(),
         description: editDescription.trim(),
         emoji: editEmoji,
+        ...(editSubjectId && editSubjectId !== (set.subjectId || "") ? { subjectId: editSubjectId } : {}),
         cards: validCards.map(({ term, definition }) => ({ term, definition })),
       });
       toast.success("Opgeslagen");
@@ -214,6 +244,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   if (viewMode === "detail") {
     const openEditor = () => {
       setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
+      setEditSubjectId(set.subjectId || "");
       setEditCards(set.cards); setViewMode("edit");
     };
 
@@ -363,13 +394,32 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         </div>
 
         <div>
-          <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
-          <div className="mb-4 flex flex-wrap gap-1">
-            {EMOJIS.map(e => (
-              <button key={e} type="button" onClick={() => setEditEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", editEmoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
-                {e}
-              </button>
-            ))}
+          <div className="mb-4 grid grid-cols-1 items-end gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="min-w-0">
+              <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Emoji</label>
+              <div className="flex flex-wrap gap-1">
+                {EMOJIS.map(e => (
+                  <button key={e} type="button" onClick={() => setEditEmoji(e)} className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-lg", editEmoji === e ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted")}>
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <label className="mb-2 block text-xs font-semibold uppercase text-muted-foreground">Vak</label>
+              <Select value={editSubjectId} onValueChange={setEditSubjectId}>
+                <SelectTrigger className="h-10 rounded-xl border-2"><SelectValue placeholder="Kies een vak" /></SelectTrigger>
+                <SelectContent>
+                  {availableSubjects.length === 0 ? (
+                    <SelectItem value="__none" disabled>Geen vakken beschikbaar</SelectItem>
+                  ) : availableSubjects.map(subject => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      <span className="mr-2">{subject.emoji || "📚"}</span>{subject.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel van je set" className="mb-3 border-2 px-4 py-3 text-lg font-semibold" />
           <textarea
