@@ -194,7 +194,7 @@ export default function Cijfers() {
   return (
     <div className="w-full max-w-[1440px] space-y-6 p-6">
       <PageTitle className="-ml-6 -mt-6">Cijfers</PageTitle>
-      <div className="flex items-center justify-end">
+      <div className="-mr-6 flex items-center justify-end">
         <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center rounded-full border bg-muted p-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
