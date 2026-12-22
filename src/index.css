@@ -25,7 +25,7 @@
 }
 
 .grutto-ai-launcher-glow,
-.grutto-ai-overlay-glow {
+.grutto-ai-overlay-glow-source {
   background: conic-gradient(
     from var(--grutto-ai-gradient-angle),
     rgba(34, 197, 94, 0.88),
@@ -45,14 +45,17 @@
 }
 
 .grutto-ai-overlay-glow {
-  /* Half-width, soft halo; keep blur fixed while opacity gently pulses. */
+  /* Keep the same soft halo; the inner source now follows the panel's exact shape morph. */
   filter: blur(6.5px) saturate(1.22);
+}
+
+.grutto-ai-overlay-glow-source {
   opacity: 0.62;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .grutto-ai-launcher-glow,
-  .grutto-ai-overlay-glow {
+  .grutto-ai-overlay-glow-source {
     animation: none;
   }
 }
