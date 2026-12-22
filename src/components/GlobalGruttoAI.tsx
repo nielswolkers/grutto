@@ -258,37 +258,23 @@ function readWhiteboard() {
 
 const gruttoAiPanelVariants = {
   closed: {
-    // Keep the clipping radius in px at both ends to avoid a last-frame corner snap.
-    clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 31.5px)",
-    scale: [1, 1.004, 1],
-    transition: {
-      clipPath: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
-      scale: { duration: 0.4, delay: 0.04, times: [0, 0.78, 1], ease: "easeOut" },
-    },
+    clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 50%)",
+    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
     clipPath: "inset(0 round 34px)",
-    // Return to the previous 0.5s reveal, with a tiny 0.6% overshoot and settle.
-    scale: [1, 1.006, 1],
-    transition: {
-      clipPath: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
-      scale: { duration: 0.62, times: [0, 0.82, 1], ease: "easeOut" },
-    },
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
 const gruttoAiGlowVariants = {
   closed: {
-    width: "83px",
-    height: "83px",
-    borderRadius: "41.5px",
-    transition: { type: "spring", stiffness: 290, damping: 21, mass: 0.82 },
+    clipPath: "inset(7px 7px calc(100% - 70px) calc(100% - 70px) round 50%)",
+    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
-    width: "calc(100% + 20px)",
-    height: "calc(100% + 20px)",
-    borderRadius: "44px",
-    transition: { type: "spring", stiffness: 290, damping: 21, mass: 0.82 },
+    clipPath: "inset(0 round 42px)",
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
