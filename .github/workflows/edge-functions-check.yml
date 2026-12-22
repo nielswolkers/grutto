@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   typecheck:
-    name: Type-check scholar-chat
+    name: Type-check app Edge Functions
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -29,5 +29,17 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Check Grutto AI Edge Function
+      - name: Check Grutto AI
         run: deno check --no-lock supabase/functions/scholar-chat/index.ts
+
+      - name: Check Examentrainer catalog
+        run: deno check --no-lock supabase/functions/exam-catalog/index.ts
+
+      - name: Check Examentrainer coach
+        run: deno check --no-lock supabase/functions/exam-coach/index.ts
+
+      - name: Check ICS calendar dependency
+        run: deno check --no-lock supabase/functions/fetch-ics/index.ts
+
+      - name: Check Google Calendar dependency
+        run: deno check --no-lock supabase/functions/google-calendar-events/index.ts
