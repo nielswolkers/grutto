@@ -12,6 +12,21 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import gruttoIcon from "@/assets/grutto-icon.png";
 
+async function getScholarFunctionError(error: any): Promise<string> {
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const body = await response.clone().json();
+      if (body?.error) {
+        if (response.status === 402) return "Grutto AI heeft momenteel geen AI-tegoed (HTTP 402). De Edge Function werkt, maar de AI-provider weigert het verzoek. Vul AI-tegoed aan of configureer een eigen AI-provider.";
+        if (response.status === 429) return "Grutto AI is tijdelijk te vaak aangeroepen (HTTP 429). Probeer het straks opnieuw.";
+        return String(body.error);
+      }
+    } catch { /* Response body was not JSON. */ }
+  }
+  return error?.message || "Grutto AI kon niet antwoorden.";
+}
+
 const IMAGE_MIMES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
 const TEXT_MIMES = ["text/plain", "text/markdown", "text/csv", "application/csv"];
 const DOC_MIMES = [
@@ -446,7 +461,8 @@ export default function GlobalGruttoAI() {
           exam_context: pageContext.exam_context,
         },
       });
-      if (error || data?.error) throw new Error(data?.error || error?.message || "Grutto AI kon niet antwoorden.");
+      if (error) throw new Error(await getScholarFunctionError(error));
+      if (data?.error) throw new Error(data.error);
 
       const payload: AssistantPayload = {
         intro: stripUiMarkup(data?.intro || ""),
