@@ -165,7 +165,7 @@ export default function Discover() {
 
   return (
     <div className="w-full">
-      <PageTitle className="mb-8">Ontdekken</PageTitle>
+      <div className="mb-6"><PageTitle>Ontdekken</PageTitle></div>
 
       {/* Same centered, animated segmented toggle as the Communities page. */}
       <div className="mb-8 flex items-center justify-center">
