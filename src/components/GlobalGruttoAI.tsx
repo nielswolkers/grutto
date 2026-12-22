@@ -275,8 +275,8 @@ const gruttoAiGlowVariants = {
     transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
   },
   open: {
-    width: "calc(100% + 14px)",
-    height: "calc(100% + 14px)",
+    width: "calc(100% + 6px)",
+    height: "calc(100% + 6px)",
     borderRadius: "44px",
     transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   },
@@ -666,8 +666,7 @@ export default function GlobalGruttoAI() {
       >
         <span
           aria-hidden="true"
-          className="grutto-ai-launcher-glow pointer-events-none absolute -inset-1 rounded-full"
-          style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.8), rgba(59,130,246,0.8), rgba(34,197,94,0.8))" }}
+          className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[2px] rounded-full"
         />
         <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
           <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
@@ -699,7 +698,7 @@ export default function GlobalGruttoAI() {
             >
               <motion.div
                 aria-hidden="true"
-                className="grutto-ai-overlay-glow pointer-events-none absolute -right-[7px] -top-[7px] z-0"
+                className="grutto-ai-overlay-glow pointer-events-none absolute -right-[3px] -top-[3px] z-0"
                 variants={gruttoAiGlowVariants}
               />
               <motion.div
