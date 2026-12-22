@@ -165,11 +165,12 @@ export default function Discover() {
 
   return (
     <div className="w-full">
-      <div className="mb-6"><PageTitle>Ontdekken</PageTitle></div>
+      <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+        <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
 
-      {/* Same centered, animated segmented toggle as the Communities page. */}
-      <div className="mb-8 flex items-center justify-center">
-        <div className="relative inline-flex min-w-[400px] max-w-[400px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
+        {/* Same centered selector layout as the Examentrainer page. */}
+        <div className="flex justify-center lg:col-start-2">
+          <div className="relative inline-flex h-fit w-[400px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
           <div
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
             style={{
@@ -197,6 +198,7 @@ export default function Discover() {
           >
             Lesmateriaal
           </button>
+          </div>
         </div>
       </div>
 
