@@ -192,7 +192,7 @@ export default function Cijfers() {
     setSyncing(false);
   };
   return (
-    <div className="w-full max-w-[1440px] space-y-6 p-6">
+    <div className="w-full max-w-full space-y-6 p-6">
       <PageTitle className="-ml-6 -mt-6">Cijfers</PageTitle>
       <div className="-mr-6 flex items-center justify-end">
         <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center rounded-full border bg-muted p-1">
@@ -234,7 +234,7 @@ export default function Cijfers() {
         </div>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid w-full max-w-[1440px] min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <h2 className="mb-3 text-xl font-semibold">Gemiddeldes</h2>
