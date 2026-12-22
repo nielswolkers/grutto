@@ -682,15 +682,22 @@ export default function GlobalGruttoAI() {
   ], []);
 
   // The standalone /grutto-ai route has its own full-page interface and persistent history.
-  if (location.pathname === "/grutto-ai" || hiddenActivities.length > 0) return null;
+  if (location.pathname === "/grutto-ai") return null;
+
+  const launcherHidden = hiddenActivities.length > 0;
 
   return (
     <>
-      <button
+      <motion.button
         type="button"
         aria-label="Open Grutto AI"
         title="Grutto AI"
+        aria-hidden={launcherHidden}
+        tabIndex={launcherHidden ? -1 : 0}
         onClick={() => setOpen(true)}
+        animate={{ x: launcherHidden ? 100 : 0, opacity: launcherHidden ? 0 : 1 }}
+        transition={{ duration: 0.35, ease: "easeInOut" }}
+        style={{ pointerEvents: launcherHidden ? "none" : "auto" }}
         className="fixed right-4 top-4 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
@@ -700,7 +707,7 @@ export default function GlobalGruttoAI() {
         <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
           <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
         </span>
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {open && (
