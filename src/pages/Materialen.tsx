@@ -478,7 +478,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           className="min-w-[260px] basis-full sm:basis-[calc((100%_-_24px)_/_2)] lg:basis-[calc((100%_-_48px)_/_3)] 2xl:basis-[calc((100%_-_72px)_/_4)]"
                         >
                           <Card
-                            className="relative w-full min-w-0 cursor-pointer rounded-xl hover:shadow-md transition-shadow border-dashed border-2"
+                            className="relative w-full min-w-0 cursor-pointer rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
                             onClick={() => setSelectedStudySetId(set.id)}
                           >
                             {!selectedSubjectId && (() => {
