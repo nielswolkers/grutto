@@ -695,9 +695,9 @@ export default function GlobalGruttoAI() {
         aria-hidden={launcherHidden}
         tabIndex={launcherHidden ? -1 : 0}
         onClick={() => setOpen(true)}
-        animate={{ x: launcherHidden ? 100 : 0, opacity: launcherHidden ? 0 : 1 }}
+        animate={{ scale: launcherHidden ? 0.001 : 1 }}
         transition={{ duration: 0.35, ease: "easeInOut" }}
-        style={{ pointerEvents: launcherHidden ? "none" : "auto" }}
+        style={{ transformOrigin: "center center", pointerEvents: launcherHidden ? "none" : "auto" }}
         className="fixed right-4 top-4 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
