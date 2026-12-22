@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Users, X, UserPlus, Play, Pause, Clock, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy } from "lucide-react";
+import { Plus, Users, X, UserPlus, Play, Pause, Clock, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -27,6 +27,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useUnreadStudyGroupPosts } from "@/hooks/useUnreadStudyGroupPosts";
 import { getCurrentMagisterCourses } from "@/lib/magister";
 import { PageTitle } from "@/components/PageTitle";
+import StudyTimeHistoryDialog from "@/components/studie/StudyTimeHistoryDialog";
 
 interface StudyGroup {
   id: string;
@@ -192,6 +193,7 @@ export default function Studie() {
   groupsRef.current = groups;
   const [loading, setLoading] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [studyHistoryOpen, setStudyHistoryOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupIsPublic, setNewGroupIsPublic] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1345,7 +1347,7 @@ export default function Studie() {
     const pendingMembers = selectedGroup.members?.filter(m => m.status === "pending") || [];
 
     return (
-      <div className="w-full">
+      <div className="w-full max-w-full min-w-0">
         {/* Group Banner */}
         <div className="relative h-48 rounded-2xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
           {selectedGroup.banner_url && (
@@ -1828,18 +1830,37 @@ export default function Studie() {
   }
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-6 flex-shrink-0">
+    <div className="w-full max-w-full min-w-0">
+      <div className="flex items-start justify-between mb-6 flex-shrink-0">
         <PageTitle>Studie</PageTitle>
-        
-        <div className="mr-24">
-        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="rounded-full gap-2">
-              <Plus className="w-4 h-4" />
-              Nieuwe groep
+
+        <div className="mr-24 flex items-center gap-2">
+          <div className="inline-flex h-[46px] w-[46px] flex-shrink-0 items-center justify-center rounded-full border bg-muted p-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              onClick={() => setStudyHistoryOpen(true)}
+              title="Studiestatistieken"
+              aria-label="Studiestatistieken"
+            >
+              <BarChart3 className="h-4 w-4" />
             </Button>
-          </DialogTrigger>
+          </div>
+
+          <div className="inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+            <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 flex-shrink-0 gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                >
+                  <Plus className="h-4 w-4" />
+                  Nieuwe groep
+                </Button>
+              </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Nieuwe studiegroep</DialogTitle>
@@ -1933,9 +1954,16 @@ export default function Studie() {
               </div>
             </div>
           </DialogContent>
-        </Dialog>
+            </Dialog>
+          </div>
         </div>
       </div>
+
+      <StudyTimeHistoryDialog
+        open={studyHistoryOpen}
+        onOpenChange={setStudyHistoryOpen}
+        userId={user.id}
+      />
 
       <div className="mb-8">
       <div className={isPomodoroSession ? "hidden" : "block"}>
