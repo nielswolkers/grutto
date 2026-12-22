@@ -220,27 +220,18 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
     return (
       <div className="mx-auto max-w-6xl space-y-8">
-        <div className="inline-flex min-h-[46px] items-center overflow-visible rounded-full border bg-muted p-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onBack}
-            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-            title="Terug"
-            aria-label="Terug"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-        </div>
-
-        <div className="flex min-w-0 items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-4xl">{set.emoji}</span>
-              <h1 className="text-4xl font-bold">{set.title}</h1>
-              <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
-            </div>
-            {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
+        <div className="flex items-start justify-between gap-4">
+          <div className="inline-flex min-h-[46px] items-center overflow-visible rounded-full border bg-muted p-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              title="Terug"
+              aria-label="Terug"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
           </div>
 
           <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
@@ -296,6 +287,15 @@ export default function StudySetDetail({ setId, onBack }: Props) {
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-4xl">{set.emoji}</span>
+            <h1 className="text-4xl font-bold">{set.title}</h1>
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{set.cards.length} kaarten</span>
+          </div>
+          {set.description && <p className="mt-2 text-muted-foreground">{set.description}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
