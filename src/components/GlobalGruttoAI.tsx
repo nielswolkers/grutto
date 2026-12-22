@@ -695,7 +695,7 @@ export default function GlobalGruttoAI() {
             >
               <motion.div
                 aria-hidden="true"
-                className="grutto-ai-overlay-glow pointer-events-none absolute -inset-[7px] z-0 rounded-[42px] opacity-75"
+                className="grutto-ai-overlay-glow pointer-events-none absolute inset-0 z-0 rounded-[34px]"
                 variants={gruttoAiGlowVariants}
               />
               <motion.div
