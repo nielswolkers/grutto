@@ -24,8 +24,8 @@
     rgba(168, 85, 247, 0.58),
     rgba(34, 197, 94, 0.78)
   );
-  filter: blur(27px) saturate(1.2);
-  opacity: 0.54;
+  filter: blur(19px) saturate(1.2);
+  opacity: 0.59;
   will-change: width, height, filter;
   animation: grutto-ai-gradient-shift 14s linear infinite;
 }
