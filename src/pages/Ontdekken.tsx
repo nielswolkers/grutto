@@ -702,7 +702,7 @@ export default function Ontdekken() {
 
   return (
     <div className="w-full">
-      <PageTitle className="mb-8">{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle>
+      <div className="mb-6"><PageTitle>{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle></div>
       {/* Toggle - Mijn Communities / Ontdekken + Search button - centered */}
       <div className="flex justify-center items-center gap-3 mb-8">
         {/* Toggle - hidden when search expanded */}
