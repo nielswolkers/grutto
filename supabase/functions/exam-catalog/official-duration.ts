@@ -1,24 +1,25 @@
 function textOnly(value: string): string {
   return value
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&shy;|&#173;/gi, "")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\\d+);/g, (_match, value) => String.fromCharCode(Number(value)))
-    .replace(/&#x([\\da-f]+);/gi, (_match, value) => String.fromCharCode(parseInt(value, 16)))
-    .replace(/\\s+/g, " ")
+    .replace(/&#(\d+);/g, (_match, value) => String.fromCharCode(Number(value)))
+    .replace(/&#x([\da-f]+);/gi, (_match, value) => String.fromCharCode(parseInt(value, 16)))
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 export function normalizeOfficialLabel(value: string): string {
   return textOnly(value)
-    .replace(/\\u00ad/g, "")
+    .replace(/\u00ad/g, "")
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
     .trim()
     .toLocaleLowerCase("nl-NL");
 }
@@ -50,7 +51,7 @@ export function findOfficialSubjectPage(
   subject: string,
 ): string | null {
   const expected = expectedOfficialSubjectLabel(subject, level);
-  const anchors = [...pageHtml.matchAll(/<a\\b[^>]*href\\s*=\\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const anchors = [...pageHtml.matchAll(/<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>/gi)];
   for (const anchor of anchors) {
     if (normalizeOfficialLabel(anchor[3] || "") !== expected) continue;
     const url = safeOfficialUrl(anchor[1] || anchor[2] || "", pageUrl);
@@ -67,14 +68,14 @@ export function findOfficialCategoryPages(
   level: string,
 ): string[] {
   const prefix = `/${year}/${level.toLowerCase()}/vakken/`;
-  const anchors = [...indexHtml.matchAll(/<a\\b[^>]*href\\s*=\\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)];
+  const anchors = [...indexHtml.matchAll(/<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)];
   const urls = anchors
     .map((anchor) => safeOfficialUrl(anchor[1] || anchor[2] || "", indexUrl))
     .filter((url): url is string => Boolean(url))
     .filter((url) => {
       const parsed = new URL(url);
       return parsed.pathname.toLowerCase().startsWith(prefix)
-        && parsed.pathname.replace(/\\/$/, "").toLowerCase() !== prefix.slice(0, -1);
+        && parsed.pathname.replace(/\/$/, "").toLowerCase() !== prefix.slice(0, -1);
     });
   return [...new Set(urls)];
 }
@@ -82,10 +83,10 @@ export function findOfficialCategoryPages(
 /** Reads the official start/end time for a requested CSE time slot. */
 export function durationFromOfficialTimevak(pageHtml: string, timevak: 1 | 2): number | null {
   const clean = normalizeOfficialLabel(pageHtml)
-    .replace(/[\\u2010-\\u2015\\u2212]/g, "-")
-    .replace(/\\b(\\d{1,2})\\.(\\d{2})\\b/g, "$1:$2");
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/\b(\d{1,2})\.(\d{2})\b/g, "$1:$2");
 
-  const headings = [...clean.matchAll(/\\bcse\\s+(1e|2e|i{1,2}|[12])\\s+tijdvak\\b/g)]
+  const headings = [...clean.matchAll(/\bcse\s+(1e|2e|i{1,2}|[12])\s+tijdvak\b/g)]
     .map((match) => ({
       index: match.index ?? 0,
       number: /^(?:2e|ii|2)$/.test(match[1]) ? 2 : 1,
@@ -96,7 +97,7 @@ export function durationFromOfficialTimevak(pageHtml: string, timevak: 1 | 2): n
   const start = headings[targetIndex].index;
   const next = headings[targetIndex + 1]?.index;
   const section = clean.slice(start, next ?? start + 3000);
-  const match = section.match(/\\b(\\d{1,2}):([0-5]\\d)\\s*(?:uur\\s*)?(?:-|tot)\\s*(\\d{1,2}):([0-5]\\d)\\b/i);
+  const match = section.match(/\b(\d{1,2}):([0-5]\d)\s*(?:uur\s*)?(?:-|tot)\s*(\d{1,2}):([0-5]\d)\b/i);
   if (!match) return null;
 
   const startMinutes = Number(match[1]) * 60 + Number(match[2]);
