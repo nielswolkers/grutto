@@ -1153,8 +1153,9 @@ const Agenda = () => {
           <div 
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
             style={{
-              width: 'calc(33.333% - 4px)',
-              left: `calc(${(['dag', 'week', 'maand'] as TimeFilter[]).indexOf(timeFilter)} * 33.333% + 2px)`,
+              width: 'calc((100% - 8px) / 3)',
+              left: '4px',
+              transform: `translateX(${(['dag', 'week', 'maand'] as TimeFilter[]).indexOf(timeFilter) * 100}%)`,
             }}
           />
           {(['dag', 'week', 'maand'] as TimeFilter[]).map((filter) => (
