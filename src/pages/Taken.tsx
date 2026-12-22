@@ -360,35 +360,37 @@ const Taken = () => {
   return (
     <div className="w-full max-w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
       {/* Header with navigation */}
-      <div className="flex items-center justify-between mb-8 flex-shrink-0">
+      <div className="flex items-start justify-between mb-8 flex-shrink-0">
         <div className="min-w-0">
           <PageTitle>Taken</PageTitle>
           <p className="mt-1 truncate text-sm font-medium capitalize text-muted-foreground">{formatDateHeader()}</p>
         </div>
-        <div className="mr-24 flex items-center gap-2 flex-shrink-0">
+        <div className="mr-24 -mt-1 inline-flex flex-shrink-0 items-center gap-1 rounded-full border bg-muted p-1">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="rounded-full h-9 w-9"
+            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
             onClick={goToPreviousDay}
+            aria-label="Vorige dag"
           >
             <ChevronLeft className="w-4 h-4" />
           </Button>
           {!isToday(selectedDate) && (
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="rounded-full h-9 px-4"
+              className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
               onClick={goToToday}
             >
               Vandaag
             </Button>
           )}
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="rounded-full h-9 w-9"
+            className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
             onClick={goToNextDay}
+            aria-label="Volgende dag"
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
