@@ -699,7 +699,7 @@ export default function GlobalGruttoAI() {
                 variants={gruttoAiGlowVariants}
               />
               <motion.div
-                className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]" style={{ transformOrigin: "100% 0%" }}
+                className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] ring-1 ring-black/5 shadow-[0_24px_80px_rgba(15,23,42,0.18)]" style={{ transformOrigin: "100% 0%" }}
                 variants={gruttoAiPanelVariants}
               >
                 <motion.div className="flex h-full min-h-0 flex-col" variants={gruttoAiContentVariants}>
