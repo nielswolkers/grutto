@@ -256,6 +256,33 @@ function readWhiteboard() {
   }
 }
 
+const gruttoAiPanelVariants = {
+  closed: {
+    clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 50%)",
+    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+  },
+  open: {
+    clipPath: "inset(0 round 34px)",
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const gruttoAiGlowVariants = {
+  closed: {
+    clipPath: "inset(7px 7px calc(100% - 70px) calc(100% - 70px) round 50%)",
+    transition: { duration: 0.32, delay: 0.08, ease: [0.4, 0, 1, 1] },
+  },
+  open: {
+    clipPath: "inset(0 round 42px)",
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const gruttoAiContentVariants = {
+  closed: { opacity: 0, transition: { duration: 0.07, ease: "easeOut" } },
+  open: { opacity: 1, transition: { duration: 0.18, delay: 0.14, ease: "easeOut" } },
+};
+
 export default function GlobalGruttoAI() {
   const { user } = useAuth();
   const location = useLocation();
@@ -660,27 +687,22 @@ export default function GlobalGruttoAI() {
               role="dialog"
               aria-modal="true"
               aria-label="Grutto AI"
-              className="fixed bottom-4 right-4 top-4 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:min-w-0"
-              initial={{ opacity: 0.98, scaleX: 0.13, scaleY: 0.075 }}
-              animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
-              exit={{ opacity: 0.98, scaleX: 0.13, scaleY: 0.075 }}
-              style={{ transformOrigin: "100% 0%" }}
-              transition={{ type: "spring", stiffness: 260, damping: 30, mass: 0.85 }}
+              className="pointer-events-none fixed bottom-4 right-4 top-4 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:min-w-0"
+              initial="closed"
+              animate="open"
+              exit="closed"
+              variants={{ open: { opacity: 1 }, closed: { opacity: 1 } }}
             >
               <motion.div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-[7px] z-0 rounded-[42px] opacity-70 blur-[13px]"
-                style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.9), rgba(59,130,246,0.9), rgba(168,85,247,0.7), rgba(34,197,94,0.9))" }}
-                animate={{ rotate: 360 }}
-                transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                className="grutto-ai-overlay-glow pointer-events-none absolute -inset-[7px] z-0 rounded-[42px] opacity-75"
+                variants={gruttoAiGlowVariants}
               />
               <motion.div
-                className="relative z-10 flex h-full w-full flex-col overflow-hidden border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
-                initial={{ borderRadius: "50%" }}
-                animate={{ borderRadius: "34px" }}
-                exit={{ borderRadius: "50%" }}
-                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
+                variants={gruttoAiPanelVariants}
               >
+                <motion.div className="flex h-full min-h-0 flex-col" variants={gruttoAiContentVariants}>
                 <header className="flex h-[76px] shrink-0 items-center justify-between px-6">
                   <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
                   <div className="flex shrink-0 items-center gap-1">
@@ -794,6 +816,7 @@ export default function GlobalGruttoAI() {
                     <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
                   </div>
                 </footer>
+                </motion.div>
               </motion.div>
             </motion.aside>
           </>
