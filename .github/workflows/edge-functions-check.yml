@@ -6,6 +6,7 @@ on:
       - app
     paths:
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/edge-functions-check.yml"
   workflow_dispatch:
 
@@ -43,3 +44,6 @@ jobs:
 
       - name: Check Google Calendar dependency
         run: deno check --no-lock supabase/functions/google-calendar-events/index.ts
+
+      - name: Test Examentrainer catalog and official duration parsing
+        run: deno test --no-lock supabase/functions/exam-catalog/
