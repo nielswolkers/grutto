@@ -11,6 +11,21 @@ import { motion, AnimatePresence } from "framer-motion";
 import gruttoIcon from "@/assets/grutto-icon.png";
 
 // ============ Attachments (#15, #16) ============
+async function getScholarFunctionError(error: any): Promise<string> {
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const body = await response.clone().json();
+      if (body?.error) {
+        if (response.status === 402) return "Grutto AI heeft momenteel geen AI-tegoed (HTTP 402). De Edge Function werkt, maar de AI-provider weigert het verzoek. Vul AI-tegoed aan of configureer een eigen AI-provider.";
+        if (response.status === 429) return "Grutto AI is tijdelijk te vaak aangeroepen (HTTP 429). Probeer het straks opnieuw.";
+        return String(body.error);
+      }
+    } catch { /* Response body was not JSON. */ }
+  }
+  return error?.message || "Grutto AI kon niet antwoorden.";
+}
+
 const IMAGE_MIMES = ["image/jpeg","image/jpg","image/png","image/webp","image/gif"];
 const TEXT_MIMES = ["text/plain","text/markdown","text/csv","application/csv"];
 const DOC_MIMES = [
@@ -429,7 +444,8 @@ export default function Scholar() {
           app_context: { pathname: "/grutto-ai", page: "Grutto AI" },
         },
       });
-      if (error) throw error;
+      if (error) throw new Error(await getScholarFunctionError(error));
+      if (data?.error) throw new Error(data.error);
       const payload: AssistantPayload = {
         intro: stripStars(data?.intro || ""),
         results: data?.results || [],
@@ -456,8 +472,9 @@ export default function Scholar() {
       }
       await supabase.from("scholar_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId);
     } catch (e: any) {
-      toast.error(e?.message || "Verzoek mislukt");
-      setMessages((p) => [...p, { id: crypto.randomUUID(), role: "assistant", content: "Er ging iets mis. Probeer opnieuw." }]);
+      const message = e?.message || "Verzoek mislukt";
+      toast.error(message);
+      setMessages((p) => [...p, { id: crypto.randomUUID(), role: "assistant", content: message }]);
     } finally {
       setSending(false);
     }
