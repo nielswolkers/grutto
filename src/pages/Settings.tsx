@@ -121,8 +121,10 @@ export default function Settings() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="max-w-4xl mx-auto p-6">
-          <PageTitle className="mb-8 -ml-6 -mt-6">Instellingen</PageTitle>
+        <div className="mb-6">
+          <PageTitle>Instellingen</PageTitle>
+        </div>
+        <div className="mx-auto max-w-4xl space-y-6 px-6">
           <div className="animate-pulse">
             <div className="h-48 bg-muted rounded-2xl"></div>
           </div>
@@ -133,9 +135,10 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
-        <PageTitle className="-ml-6 -mt-6">Instellingen</PageTitle>
-
+      <div className="mb-6">
+        <PageTitle>Instellingen</PageTitle>
+      </div>
+      <div className="mx-auto max-w-4xl space-y-6 px-6">
         {/* Spotify Integration Card */}
         <Card>
           <CardHeader>
