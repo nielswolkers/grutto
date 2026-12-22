@@ -631,7 +631,7 @@ export default function GlobalGruttoAI() {
         aria-label="Open Grutto AI"
         title="Grutto AI"
         onClick={() => setOpen(true)}
-        className="fixed right-5 top-5 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="fixed right-4 top-4 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           aria-hidden="true"
@@ -650,147 +650,151 @@ export default function GlobalGruttoAI() {
               type="button"
               aria-label="Sluit Grutto AI"
               onClick={() => setOpen(false)}
-              className="fixed inset-0 z-[70] cursor-default bg-black/25 backdrop-blur-[1px]"
+              className="fixed inset-0 z-[70] cursor-default bg-black/[0.025] backdrop-blur-[5px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
             />
             <motion.aside
               role="dialog"
               aria-modal="true"
               aria-label="Grutto AI"
-              className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[520px] flex-col border-l bg-white text-[#1f1f1f] shadow-2xl"
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", stiffness: 340, damping: 34 }}
+              className="fixed bottom-4 right-4 top-4 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:min-w-0"
+              initial={{ opacity: 0.98, scaleX: 0.13, scaleY: 0.075 }}
+              animate={{ opacity: 1, scaleX: 1, scaleY: 1 }}
+              exit={{ opacity: 0.98, scaleX: 0.13, scaleY: 0.075 }}
+              style={{ transformOrigin: "100% 0%" }}
+              transition={{ type: "spring", stiffness: 260, damping: 30, mass: 0.85 }}
             >
-              <header className="flex h-[64px] shrink-0 items-center justify-between px-5">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-border">
-                    <span className="absolute -inset-1 rounded-full opacity-35 blur-[5px]" style={{ background: "conic-gradient(#22c55e,#3b82f6,#22c55e)" }} />
-                    <img src={gruttoIcon} alt="" className="relative h-7 w-7 object-contain" />
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-[7px] z-0 rounded-[42px] opacity-70 blur-[13px]"
+                style={{ background: "conic-gradient(from 0deg, rgba(34,197,94,0.9), rgba(59,130,246,0.9), rgba(168,85,247,0.7), rgba(34,197,94,0.9))" }}
+                animate={{ rotate: 360 }}
+                transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+              />
+              <motion.div
+                className="relative z-10 flex h-full w-full flex-col overflow-hidden border border-white/90 bg-white text-[#1f1f1f] shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
+                initial={{ borderRadius: "50%" }}
+                animate={{ borderRadius: "34px" }}
+                exit={{ borderRadius: "50%" }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <header className="flex h-[76px] shrink-0 items-center justify-between px-6">
+                  <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button variant="ghost" size="icon" className="rounded-full" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => void shareConversation()} disabled={messages.length === 0} aria-label="Deel volledig gesprek" title="Deel volledig gesprek">
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)} aria-label="Sluiten">
+                      <X className="h-5 w-5" />
+                    </Button>
                   </div>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold">Grutto AI</h2>
-                    <p className="truncate text-[11px] text-muted-foreground">{pageContext.page} · jouw Grutto-assistent</p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button variant="ghost" size="icon" className="rounded-full" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="rounded-full" onClick={() => void shareConversation()} disabled={messages.length === 0} aria-label="Deel volledig gesprek" title="Deel volledig gesprek">
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)} aria-label="Sluiten">
-                    <X className="h-5 w-5" />
-                  </Button>
-                </div>
-              </header>
+                </header>
 
-              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
-                {messages.length === 0 ? (
-                  <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
-                    <h3 className="text-xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h3>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      Onderzoek, bronnen, schoolwerk, planning, cijfers, bestanden, studiesets en alles wat je in Grutto doet.
-                    </p>
-                    <div className="mt-6 grid gap-2 text-left">
-                      {suggestions.map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          onClick={() => void send(suggestion)}
-                          className="rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm transition hover:bg-muted/60"
-                        >
-                          {suggestion}
-                        </button>
+                <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
+                  {messages.length === 0 ? (
+                    <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center py-10 text-center">
+                      <h3 className="text-xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h3>
+                      <div className="mt-5 grid gap-2 text-left">
+                        {suggestions.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            onClick={() => void send(suggestion)}
+                            className="rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm transition hover:bg-muted/60"
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mx-auto w-full max-w-[780px] space-y-8">
+                      {messages.map((message) => message.role === "user" ? (
+                        <div key={message.id} className="flex justify-end">
+                          <div className="max-w-[86%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f] sm:max-w-[78%]">
+                            {message.content}
+                          </div>
+                        </div>
+                      ) : (
+                        <AssistantMessage
+                          key={message.id}
+                          message={message}
+                          onFollowUp={(value) => void send(value)}
+                          onRegenerate={() => void regenerateMessage(message.id)}
+                          starredLinks={starredLinks}
+                          onToggleStar={toggleStar}
+                        />
                       ))}
                     </div>
-                  </div>
-                ) : (
-                  <div className="mx-auto w-full max-w-[780px] space-y-8">
-                    {messages.map((message) => message.role === "user" ? (
-                      <div key={message.id} className="flex justify-end">
-                        <div className="max-w-[86%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f] sm:max-w-[78%]">
-                          {message.content}
-                        </div>
+                  )}
+                  {sending && (
+                    <div className="mt-12 flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Grutto AI onderzoekt en verwerkt je Grutto-context…
+                    </div>
+                  )}
+                </div>
+
+                <footer className="shrink-0 bg-white px-4 pb-4 pt-2">
+                  <div className="mx-auto w-full max-w-[860px]">
+                    {attachments.length > 0 && (
+                      <div className="mb-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-2xl border bg-background/80 p-2">
+                        {attachments.map((attachment) => (
+                          <div key={attachment.id} className="flex max-w-[220px] items-center gap-2 rounded-lg bg-muted px-2 py-1 text-xs">
+                            {attachment.kind === "image" ? <ImageIcon className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
+                            <span className="truncate">{attachment.name}</span>
+                            <button type="button" onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))} aria-label="Bijlage verwijderen">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                    ) : (
-                      <AssistantMessage
-                        key={message.id}
-                        message={message}
-                        onFollowUp={(value) => void send(value)}
-                        onRegenerate={() => void regenerateMessage(message.id)}
-                        starredLinks={starredLinks}
-                        onToggleStar={toggleStar}
+                    )}
+                    <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,image/*,application/pdf,text/*"
+                        className="hidden"
+                        onChange={onFileChange}
                       />
-                    ))}
-                  </div>
-                )}
-                {sending && (
-                  <div className="mt-12 flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Grutto AI onderzoekt en verwerkt je Grutto-context…
-                  </div>
-                )}
-              </div>
-
-              <footer className="shrink-0 bg-white px-4 pb-4 pt-2">
-                <div className="mx-auto w-full max-w-[860px]">
-                {attachments.length > 0 && (
-                  <div className="mb-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-2xl border bg-background/80 p-2">
-                    {attachments.map((attachment) => (
-                      <div key={attachment.id} className="flex max-w-[220px] items-center gap-2 rounded-lg bg-muted px-2 py-1 text-xs">
-                        {attachment.kind === "image" ? <ImageIcon className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
-                        <span className="truncate">{attachment.name}</span>
-                        <button type="button" onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))} aria-label="Bijlage verwijderen">
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                      <div className="flex items-end gap-2">
+                        <Button type="button" size="icon" variant="ghost" className="mb-0 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
+                          <Plus className="h-5 w-5" />
+                        </Button>
+                        <Textarea
+                          ref={inputRef}
+                          value={draft}
+                          onChange={(event) => setDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" && !event.shiftKey) {
+                              event.preventDefault();
+                              void send(draft);
+                            }
+                          }}
+                          placeholder="Vraag Grutto AI iets…"
+                          rows={1}
+                          className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 text-[15px] shadow-none placeholder:text-[#8b8b8b] focus-visible:ring-0"
+                          disabled={sending}
+                        />
+                        <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
+                          {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+                        </Button>
                       </div>
-                    ))}
+                      <div className="px-3 pb-0 pt-1">
+                        <span className="text-[10px] text-[#858585]">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
                   </div>
-                )}
-                <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,image/*,application/pdf,text/*"
-                    className="hidden"
-                    onChange={onFileChange}
-                  />
-                  <div className="flex items-end gap-2">
-                    <Button type="button" size="icon" variant="ghost" className="mb-0 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
-                      <Plus className="h-5 w-5" />
-                    </Button>
-                    <Textarea
-                      ref={inputRef}
-                      value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey) {
-                          event.preventDefault();
-                          void send(draft);
-                        }
-                      }}
-                      placeholder="Vraag Grutto AI iets…"
-                      rows={1}
-                      className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 text-[15px] shadow-none placeholder:text-[#8b8b8b] focus-visible:ring-0"
-                      disabled={sending}
-                    />
-                    <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
-                      {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                  <div className="px-3 pb-0 pt-1">
-                    <span className="text-[10px] text-[#858585]">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
-                  </div>
-                </div>
-                <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
-                </div>
-              </footer>
-
+                </footer>
+              </motion.div>
             </motion.aside>
           </>
         )}
