@@ -393,8 +393,9 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div className="w-full min-w-0">
           {/* Vakkenselector */}
-          <div className="mt-6 mb-6 w-full min-w-0">
-            <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
+          <div className="mt-6 mb-6 flex w-full min-w-0 items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
               <button
                 type="button"
                 aria-pressed={selectedSubjectId === null}
@@ -434,16 +435,10 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                 <p className="whitespace-nowrap px-3 py-1.5 text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
               )}
               </HorizontalScrollFade>
+              </div>
             </div>
 
-          </div>
-
-          {/* Sorting + label */}
-          <div className="flex w-full items-center justify-between mb-4">
-            <h2 className="text-[0.8rem] font-semibold text-muted-foreground">
-              {selectedSubjectId ? "Studiesets" : "Alle Studiesets"}
-            </h2>
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-shrink-0 items-center gap-2 text-sm">
               <span className="text-muted-foreground">Sorteren:</span>
               <select
                 value={sortBy}
