@@ -232,13 +232,13 @@ export default function Dashboard() {
       <div className="w-full">
         <div className="flex items-center justify-between mb-6 flex-shrink-0">
           <PageTitle className="block w-fit text-left text-3xl font-semibold leading-9 tracking-tight text-foreground">{filterTitles[timeFilter]}</PageTitle>
-          <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
+          <div className="mr-24 relative inline-flex min-w-[240px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
             {/* Sliding indicator */}
             <div 
-              className="absolute top-1 bottom-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
               style={{
-                width: 'calc(33.333% - 2px)',
-                left: `calc(${(['dag', 'week', 'maand'] as TimeFilter[]).indexOf(timeFilter)} * 33.333% + 1px)`,
+                width: 'calc(33.333% - 4px)',
+                left: `calc(${(['dag', 'week', 'maand'] as TimeFilter[]).indexOf(timeFilter)} * 33.333% + 2px)`,
               }}
             />
             {(['dag', 'week', 'maand'] as TimeFilter[]).map((filter) => (
