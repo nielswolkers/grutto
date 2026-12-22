@@ -16,15 +16,18 @@
 }
 
 .grutto-ai-overlay-glow {
+  /* Oversized translucent gradient lets the color diffuse beyond the panel instead of reading as a border. */
   background: conic-gradient(
     from var(--grutto-ai-gradient-angle),
-    rgba(34, 197, 94, 0.9),
-    rgba(59, 130, 246, 0.88),
-    rgba(168, 85, 247, 0.72),
-    rgba(34, 197, 94, 0.9)
+    rgba(34, 197, 94, 0.78),
+    rgba(59, 130, 246, 0.74),
+    rgba(168, 85, 247, 0.58),
+    rgba(34, 197, 94, 0.78)
   );
-  filter: blur(13px);
-  animation: grutto-ai-gradient-shift 12s linear infinite;
+  filter: blur(27px) saturate(1.2);
+  opacity: 0.54;
+  will-change: width, height, filter;
+  animation: grutto-ai-gradient-shift 14s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
