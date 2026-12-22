@@ -366,9 +366,9 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               <Sparkles className="w-4 h-4" />
             </Button>
             <Button
-              variant="ghost"
+              variant="default"
               size="sm"
-              className="h-9 flex-shrink-0 gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              className="h-9 flex-shrink-0 gap-2 rounded-full px-3"
               onClick={() => setShowCreateStudySet(true)}
               disabled={subjects.length === 0}
             >
