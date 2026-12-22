@@ -57,7 +57,7 @@ export default function StudySetLiveParticipants({
       ? "kan bewerken"
       : "kan niet bewerken";
 
-  const renderParticipant = (participant: StudySetLiveParticipant, avatarSize: string, stackIndex: number) => {
+  const renderParticipant = (participant: StudySetLiveParticipant, avatarSize: string, stackIndex: number, stackCount: number) => {
     const name = displayName(participant);
     const canEdit = permissionLabel(participant) === "kan bewerken";
     return (
@@ -68,7 +68,10 @@ export default function StudySetLiveParticipants({
             aria-label={"Gedeeld met " + name}
             onClick={(event) => event.stopPropagation()}
             className="relative rounded-full transition-transform hover:z-30 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            style={{ zIndex: stackIndex + 1 }}
+            style={{
+              zIndex: stackIndex + 1,
+              transform: stackCount > 1 ? `translateY(${(stackCount - stackIndex - 1) * 2}px)` : undefined,
+            }}
           >
             <Avatar className={avatarSize + " border-2 border-background bg-white shadow-sm"}>
               {participant.avatar_url && <AvatarImage src={participant.avatar_url} alt={name} className="object-cover" />}
@@ -143,7 +146,7 @@ export default function StudySetLiveParticipants({
       : "absolute right-3 top-3 z-20 flex items-center"
     }>
       <div className={"flex items-center " + (detail ? "-space-x-3" : "-space-x-2")}>
-        {visible.map((participant, index) => renderParticipant(participant, avatarSize, index))}
+        {visible.map((participant, index) => renderParticipant(participant, avatarSize, index, visible.length))}
 
         {hasOverflow && (
           <Popover>
