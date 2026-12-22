@@ -77,7 +77,6 @@ export default function StudySetLiveParticipants({
           </button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className="w-auto min-w-[210px] p-3" onClick={(event) => event.stopPropagation()}>
-          <p className="text-xs text-muted-foreground">Gedeeld met</p>
           <p className="text-sm font-semibold">{name}</p>
           <p className="text-xs text-muted-foreground">
             @{participant.username} ({canEdit ? "kan bewerken" : "kan niet bewerken"})
