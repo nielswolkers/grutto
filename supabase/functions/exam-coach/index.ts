@@ -392,7 +392,7 @@ Deno.serve(async (req) => {
     }
     const officialMarkingSource = resolvedMarkingUrl ? ["alleexamens.nl", "examenblad.nl"].some((host) => new URL(resolvedMarkingUrl).hostname === host || new URL(resolvedMarkingUrl).hostname.endsWith("." + host)) : false;
     const hasEmbeddedModelAnswer = questionSource.kind === "text"
-      && /uitwerking|modelantwoord|antwoordmodel|correcte uitwerking|oplossing stap/i.test(questionSource.text);
+      && /uitwerking|modelantwoord|antwoordmodel|correcte uitwerking|oplossing stap/i.test(String(questionSource.text || ""));
     const hasModelAnswer = Boolean(markingSource) || hasEmbeddedModelAnswer;
     const scoreAllowed = mode === "review" && hasModelAnswer
       && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score))
