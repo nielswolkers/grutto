@@ -995,10 +995,10 @@ export default function Examentraining() {
   };
 
   return (
-    <div className="relative mx-auto max-w-6xl space-y-5 pb-12">
+    <div className="relative w-full pb-12">
       {/* The global Grutto AI launcher lives in DashboardLayout on every page. */}
-      <div className="mb-8 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
-        <PageTitle className="whitespace-nowrap text-center lg:text-left">Examentraining</PageTitle>
+      <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+        <PageTitle className="whitespace-nowrap">Examentraining</PageTitle>
 
         {/* Independent selector styled like Discover; it remains a separate component/page. */}
         <div className="flex justify-center lg:col-start-2">
@@ -1031,6 +1031,7 @@ export default function Examentraining() {
 
       </div>
 
+      <div className="mx-auto w-full max-w-6xl space-y-5">
       <div className="mb-5 flex min-w-0 items-center">
         <div className="inline-flex h-10 w-full min-w-0 items-center gap-1 rounded-full bg-muted p-1">
           <button
@@ -2039,6 +2040,7 @@ function ExamSessionRunner({
           <div className="space-y-3 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin" /><h2 className="text-xl font-semibold">Je examen wordt nagekeken</h2><p className="text-sm text-muted-foreground">Je krijgt nu pas feedback en je eindcijfer wordt berekend.</p></div>
         </div>
       )}
+      </div>
     </div>
   );
 }
