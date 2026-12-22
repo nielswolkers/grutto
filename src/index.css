@@ -15,23 +15,45 @@
   }
 }
 
+@keyframes grutto-ai-glow-breathe {
+  0%, 100% {
+    opacity: 0.48;
+    filter: blur(16px) saturate(1.18);
+  }
+  50% {
+    opacity: 0.76;
+    filter: blur(19px) saturate(1.38);
+  }
+}
+
+.grutto-ai-launcher-glow,
 .grutto-ai-overlay-glow {
-  /* Oversized translucent gradient lets the color diffuse beyond the panel instead of reading as a border. */
   background: conic-gradient(
     from var(--grutto-ai-gradient-angle),
-    rgba(34, 197, 94, 0.84),
-    rgba(20, 184, 166, 0.82),
-    rgba(59, 130, 246, 0.86),
-    rgba(34, 197, 94, 0.84)
+    rgba(34, 197, 94, 0.88),
+    rgba(20, 184, 166, 0.84),
+    rgba(59, 130, 246, 0.9),
+    rgba(34, 197, 94, 0.88)
   );
-  /* A tighter, soft green-blue halo; purple/pink is intentionally removed. */
+  will-change: opacity, filter;
+  animation:
+    grutto-ai-gradient-shift 11s linear infinite,
+    grutto-ai-glow-breathe 4.8s ease-in-out infinite;
+}
+
+.grutto-ai-launcher-glow {
+  filter: blur(8px) saturate(1.2);
+  opacity: 0.56;
+}
+
+.grutto-ai-overlay-glow {
+  /* Keep the same restrained green-blue halo around the expanded panel. */
   filter: blur(16px) saturate(1.22);
   opacity: 0.62;
-  will-change: width, height, filter;
-  animation: grutto-ai-gradient-shift 14s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .grutto-ai-launcher-glow,
   .grutto-ai-overlay-glow {
     animation: none;
   }
