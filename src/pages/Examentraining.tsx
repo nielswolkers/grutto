@@ -1027,7 +1027,7 @@ export default function Examentraining() {
               aria-pressed={trainingMode === "exam"}
               className={"relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors " + (trainingMode === "exam" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              Oefenexamen
+              Examen
             </button>
           </div>
         </div>
@@ -1097,6 +1097,7 @@ export default function Examentraining() {
         </Button>
       </div>
 
+      {trainingMode === "practice" && (
       <div className="grid items-start gap-4 md:grid-cols-[1.35fr_1fr]">
         <Card className="order-1 rounded-2xl border">
           <CardContent className="p-5">
@@ -1152,7 +1153,8 @@ export default function Examentraining() {
               : "Je eerste oefensessie komt hier te staan, inclusief de vragen die je al hebt gemaakt."}</p>}
           </CardContent>
         </Card>
-      </div>
+        </div>
+      )}
 
       {trainingMode === "exam" && (
         <Card className="overflow-hidden rounded-2xl border">
