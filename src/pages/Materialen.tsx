@@ -393,7 +393,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div className="ml-6">
           {/* Vakkenselector */}
-          <div className="mt-6 mb-6 ml-6 w-full min-w-0">
+          <div className="mt-6 mb-6 w-full min-w-0">
             <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
               <button
                 type="button"
