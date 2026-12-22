@@ -231,7 +231,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <div className="w-full">
         <div className="flex items-center justify-between mb-6 flex-shrink-0">
-          <PageTitle>{filterTitles[timeFilter]}</PageTitle>
+          <PageTitle className="block w-fit text-left text-3xl font-semibold leading-9 tracking-tight text-foreground">{filterTitles[timeFilter]}</PageTitle>
           <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
             {/* Sliding indicator */}
             <div 
