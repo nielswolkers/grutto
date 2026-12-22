@@ -53,6 +53,19 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
 
   useEffect(() => {
+    const hidden = ["flashcards", "quiz", "learn", "match", "result"].includes(viewMode);
+    window.dispatchEvent(new CustomEvent("grutto-ai-visibility", {
+      detail: { source: "flashcards", hidden },
+    }));
+  }, [viewMode]);
+
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-visibility", {
+      detail: { source: "flashcards", hidden: false },
+    }));
+  }, []);
+
+  useEffect(() => {
     if (!user || !set) return;
 
     let active = true;
