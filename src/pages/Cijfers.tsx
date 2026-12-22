@@ -162,14 +162,14 @@ export default function Cijfers() {
     }), [year]);
 
   if (connected === null) return (
-    <div className="space-y-5 p-8">
-      <PageTitle className="-ml-6 -mt-6">Cijfers</PageTitle>
+    <div className="space-y-6 p-8">
+      <PageTitle className="-ml-8 -mt-8">Cijfers</PageTitle>
       <p className="text-muted-foreground">Laden…</p>
     </div>
   );
 
   if (!connected || !years.length) return (
-    <div className="mx-auto w-full max-w-[1440px] p-6">
+    <div className="w-full max-w-[1440px] p-6">
       <PageTitle className="-ml-6 -mt-6 mb-6">Cijfers</PageTitle>
       <div className="flex min-h-[70vh] items-center justify-center">
       <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
@@ -191,7 +191,7 @@ export default function Cijfers() {
     setSyncing(false);
   };
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6 p-6">
+    <div className="w-full max-w-[1440px] space-y-6 p-6">
       <PageTitle className="-ml-6 -mt-6">Cijfers</PageTitle>
       <div className="flex items-center justify-between gap-3">
         <HorizontalScrollFade className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
