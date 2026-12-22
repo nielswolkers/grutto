@@ -333,11 +333,46 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
   return (
     <div className="w-full">
-      {((section === "recent" && !selectedStudySetId && !showCreateStudySet) || section === "bestanden") && (
-        <PageTitle className="mb-6">
-          {section === "recent" ? "Flashcards" : "Bestanden"}
-        </PageTitle>
-      )}
+      {section === "recent" && !selectedStudySetId && !showCreateStudySet ? (
+        <div className="mb-6 flex flex-shrink-0 items-start justify-between">
+          <PageTitle>Flashcards</PageTitle>
+          <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              onClick={() => setShowEditSubjects(true)}
+              title="Vakken bewerken of toevoegen"
+              aria-label="Vakken bewerken of toevoegen"
+            >
+              <Pencil className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              onClick={() => setShowImportStudySet(true)}
+              title="Maak flashcards met AI"
+              aria-label="Maak flashcards met AI"
+              disabled={subjects.length === 0}
+            >
+              <Sparkles className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 flex-shrink-0 gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              onClick={() => setShowCreateStudySet(true)}
+              disabled={subjects.length === 0}
+            >
+              <Plus className="w-4 h-4" />
+              Nieuw
+            </Button>
+          </div>
+        </div>
+      ) : section === "bestanden" ? (
+        <PageTitle className="mb-6">Bestanden</PageTitle>
+      ) : null}
       {/* ===== RECENT TAB ===== */}
       {activeTab === "recent" && selectedStudySetId && (
         <StudySetDetail
@@ -357,9 +392,9 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
       {activeTab === "recent" && !selectedStudySetId && !showCreateStudySet && (
         <div className="ml-6">
-          {/* Vakken selector bar + Voeg toe button */}
-          <div className="relative mt-6 mb-6 h-10 w-full min-w-0">
-            <div className="inline-flex h-10 w-fit min-w-0 max-w-[min(70%,calc(100%_-_272px))] items-center gap-1 rounded-full bg-muted p-1">
+          {/* Vakkenselector */}
+          <div className="mt-6 mb-6 ml-6 w-full min-w-0">
+            <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
               <button
                 type="button"
                 aria-pressed={selectedSubjectId === null}
@@ -401,37 +436,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               </HorizontalScrollFade>
             </div>
 
-            <div className="absolute right-24 top-1/2 flex -translate-y-1/2 flex-shrink-0 items-center gap-2" data-testid="flashcards-actions">
-              <Button
-                variant="outline"
-                size="icon"
-                className="rounded-full h-10 w-10"
-                onClick={() => setShowEditSubjects(true)}
-                title="Vakken bewerken of toevoegen"
-                aria-label="Vakken bewerken of toevoegen"
-              >
-                <Pencil className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="rounded-full h-10 w-10"
-                onClick={() => setShowImportStudySet(true)}
-                title="Importeer studieset met AI"
-                aria-label="Importeer studieset met AI"
-                disabled={subjects.length === 0}
-              >
-                <Sparkles className="w-4 h-4" />
-              </Button>
-              <Button
-                className="rounded-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-5"
-                onClick={() => setShowCreateStudySet(true)}
-                disabled={subjects.length === 0}
-              >
-                <Plus className="w-4 h-4" />
-                Nieuw
-              </Button>
-            </div>
           </div>
 
           {/* Sorting + label */}
