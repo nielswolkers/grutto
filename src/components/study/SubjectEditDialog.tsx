@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Plus, Trash2 } from "lucide-react";
+import { DownloadCloud, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { fetchCurrentMagisterSubjects } from "@/lib/magister";
 
 interface Subject {
   id: string;
@@ -26,6 +27,7 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
   const [newSubjectName, setNewSubjectName] = useState("");
   const [newSubjectEmoji, setNewSubjectEmoji] = useState("📚");
   const [addingSubject, setAddingSubject] = useState(false);
+  const [fetchingMagisterSubjects, setFetchingMagisterSubjects] = useState(false);
 
   useEffect(() => {
     const init: Record<string, { name: string; emoji: string }> = {};
@@ -53,6 +55,22 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
     toast.success("Vak verwijderd");
     window.dispatchEvent(new Event("subjects-updated"));
     onChanged();
+  }
+
+  async function fetchSubjectsFromMagister() {
+    setFetchingMagisterSubjects(true);
+    try {
+      const count = await fetchCurrentMagisterSubjects(userId);
+      await onChanged();
+      toast.success("Vakken opgehaald van Magister", {
+        description: `${count} vakken gevonden in de cijfers van het huidige schooljaar.`,
+      });
+    } catch (error) {
+      console.error("Kon vakken uit Magister niet ophalen:", error);
+      toast.error(error instanceof Error ? error.message : "Kon vakken uit Magister niet ophalen.");
+    } finally {
+      setFetchingMagisterSubjects(false);
+    }
   }
 
   async function addSubject() {
@@ -167,7 +185,19 @@ export default function SubjectEditDialog({ open, onClose, subjects, userId, onC
             </div>
           </div>
         </div>
-        <div className="flex justify-end pt-2">
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void fetchSubjectsFromMagister()}
+            disabled={fetchingMagisterSubjects || addingSubject}
+            className="rounded-full gap-2"
+          >
+            {fetchingMagisterSubjects
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : <DownloadCloud className="h-4 w-4" />}
+            {fetchingMagisterSubjects ? "Ophalen..." : "Haal op van Magister"}
+          </Button>
           <Button variant="outline" onClick={onClose} className="rounded-full">
             Sluiten
           </Button>
