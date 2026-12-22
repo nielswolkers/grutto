@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChevronRight, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw, MessageSquare, ArrowUpRight, Share2 } from "lucide-react";
+import { ChevronRight, ChevronDown, CheckCircle2, UserX, Clock3, CalendarDays, RefreshCw, MessageSquare, ArrowUpRight, Share2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
@@ -193,18 +194,44 @@ export default function Cijfers() {
   return (
     <div className="w-full max-w-[1440px] space-y-6 p-6">
       <PageTitle className="-ml-6 -mt-6">Cijfers</PageTitle>
-      <div className="flex items-center justify-between gap-3">
-        <HorizontalScrollFade className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {years.map((y) => (
-            <button key={y.id} onClick={() => setParams({ jaar: String(y.id) })}
-              className={"shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition " + (y.id === year?.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
-              {classOf(y.label)}
-            </button>
-          ))}
-        </HorizontalScrollFade>
-        <button aria-label="Synchroniseren" onClick={sync} disabled={syncing} className="mr-24 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:bg-secondary">
-          <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
-        </button>
+      <div className="flex items-center justify-end">
+        <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center rounded-full border bg-muted p-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 min-w-[76px] justify-between gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                aria-label="Schooljaar selecteren"
+              >
+                <span>{classOf(year.label)}</span>
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[128px] rounded-xl">
+              <DropdownMenuRadioGroup
+                value={String(year.id)}
+                onValueChange={(value) => setParams({ jaar: value })}
+              >
+                {years.map((y) => (
+                  <DropdownMenuRadioItem key={y.id} value={String(y.id)} className="rounded-lg">
+                    {classOf(y.label)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+            aria-label="Synchroniseren"
+            onClick={sync}
+            disabled={syncing}
+          >
+            <RefreshCw className={syncing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+          </Button>
+        </div>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
