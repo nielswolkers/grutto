@@ -1399,6 +1399,17 @@ function ExamSessionRunner({
   onUpdated: (session: SessionRow) => void;
 }) {
   const isFullExam = session.mode === "full";
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-visibility", {
+      detail: { source: "exam-session", hidden: true },
+    }));
+    return () => {
+      window.dispatchEvent(new CustomEvent("grutto-ai-visibility", {
+        detail: { source: "exam-session", hidden: false },
+      }));
+    };
+  }, []);
   const items = session.items || [];
   const initialIndex = Number(session.answers?.__meta?.currentIndex ?? 0);
   const [index, setIndex] = useState(() => Math.max(0, Math.min(Math.max(0, items.length - 1), Number.isFinite(initialIndex) ? initialIndex : 0)));
