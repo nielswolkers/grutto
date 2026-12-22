@@ -236,7 +236,7 @@ export default function Cijfers() {
         </div>
       </div>
 
-      <div className="grid w-full max-w-[1440px] min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="-ml-6 grid w-full max-w-[1440px] min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <h2 className="mb-3 text-xl font-semibold">Gemiddeldes</h2>
