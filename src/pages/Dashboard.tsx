@@ -229,8 +229,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between mb-2">
+      <div className="w-full">
+        <div className="flex items-center justify-between mb-6 flex-shrink-0">
           <PageTitle>{filterTitles[timeFilter]}</PageTitle>
           <div className="mr-24 inline-flex bg-muted rounded-full p-1 border relative" style={{ minWidth: '240px' }}>
             {/* Sliding indicator */}
@@ -249,6 +249,7 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <div className="max-w-7xl mx-auto space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>
             <CardContent className="p-6">
@@ -334,6 +335,7 @@ export default function Dashboard() {
         {accessToken ? <MusicRecommendations deviceId={deviceId || null} onContextChange={(name, type) => setCurrentContext?.(name, type)} /> : (
           <Card><CardContent className="p-6"><div className="text-center py-8"><h3 className="text-xl font-semibold text-foreground mb-2">Aanbevolen studiemuziek</h3><p className="text-sm text-muted-foreground mb-4">Log in met Spotify om gepersonaliseerde muziekaanbevelingen te zien</p><Button onClick={() => window.location.href = '/instellingen'}>Verbind met Spotify</Button></div></CardContent></Card>
         )}
+        </div>
       </div>
     </div>
   );
