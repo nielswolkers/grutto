@@ -465,8 +465,11 @@ export default function Examentraining() {
       && visibleSubjectNames.includes(normalizeExamSubject(String(session.subject || "")))
   ), [sessions, level, visibleSubjectNames]);
 
-  const activeSessionCandidate = sessions.find((session) => session.status === "active"
-    && session.level === level && session.subject === subject);
+  const activeSessionCandidate = sessions
+    .filter((session) => session.status === "active"
+      && session.level === level
+      && normalizeExamSubject(String(session.subject || "")) === normalizeExamSubject(subject))
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())[0];
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", {
@@ -1032,8 +1035,9 @@ export default function Examentraining() {
       </div>
 
       <div className="mx-auto w-full max-w-6xl space-y-5">
-      <div className="mb-5 flex min-w-0 items-center">
-        <div className="inline-flex h-10 w-full min-w-0 items-center gap-1 rounded-full bg-muted p-1">
+      <div className="mb-5 flex min-w-0 items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
           <button
             type="button"
             aria-pressed={selectedSubjectId === null}
@@ -1047,7 +1051,7 @@ export default function Examentraining() {
           >
             Alle vakken
           </button>
-          <HorizontalScrollFade className="flex h-8 min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <HorizontalScrollFade className="flex h-8 w-fit min-w-0 max-w-full shrink gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {subjectRows.map((row) => (
               <button
                 key={row.id}
@@ -1070,7 +1074,27 @@ export default function Examentraining() {
             ))}
             {subjectRows.length === 0 && <span className="px-3 py-1.5 text-sm text-muted-foreground">Geen examenvakken in Magister gevonden.</span>}
           </HorizontalScrollFade>
+          </div>
         </div>
+        <Button
+          variant="default"
+          size="sm"
+          className="h-9 shrink-0 gap-2 rounded-full px-3"
+          disabled={!selectedSubjectId || starting || (!activeSessionCandidate && (catalogLoading || (trainingMode === "exam" ? !fullExamPaper : !catalog)))}
+          onClick={() => {
+            if (!selectedSubjectId || starting) return;
+            if (activeSessionCandidate) {
+              void resumeSession(activeSessionCandidate);
+            } else if (trainingMode === "exam") {
+              if (fullExamPaper) void startSession(fullExamPaper);
+            } else {
+              void startSession();
+            }
+          }}
+        >
+          {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+          Doorgaan
+        </Button>
       </div>
 
       <div className="grid items-start gap-4 md:grid-cols-[1.35fr_1fr]">
