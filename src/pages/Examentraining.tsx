@@ -92,10 +92,10 @@ type ExamReview = {
   score_basis?: "official" | "worked_solution" | "none";
 };
 type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; reviewed_at?: string; currentIndex?: number };
-type SessionAnswers = Record<string, SessionAnswer> & {
-  __meta?: {
+type SessionMetadata = {
     currentIndex?: number;
     durationMinutes?: number;
+    officialTotalMaxPoints?: number | null;
     officialDurationSourceUrl?: string | null;
     normingUrl?: string | null;
     examResult?: {
@@ -108,7 +108,9 @@ type SessionAnswers = Record<string, SessionAnswer> & {
       results: Array<{ id: string; score: number | null; max_points: number | null; feedback: string; confidence: string }>;
     };
     fullscreenExits?: number;
-  };
+};
+type SessionAnswers = Record<string, SessionAnswer & SessionMetadata> & {
+  __meta?: SessionMetadata;
 };
 type SessionRow = {
   id: string;

@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import { selectCompletePapers } from "./catalog.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -383,7 +384,7 @@ Deno.serve(async (req) => {
       } catch (error) { console.error("Exam topics persistence failed:", error); }
     }
 
-    const selectedPapers = papers.filter((paper) => paper.question_url && paper.marking_url).slice(0, 1);
+    const selectedPapers = selectCompletePapers(papers);
     const officialPapers = await Promise.all(selectedPapers.map(async (paper) => ({
       ...paper,
       ...(await resolveOfficialExamDuration(paper)),

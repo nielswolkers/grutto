@@ -11,3 +11,12 @@
 - [x] Live functieaanroepen testen: catalogus (55 examens), opgaven vinden (25), nakijken en uitleg; ontbrekende/ongeldige authenticatie geeft 401, ongeldige invoer 400.
 - [ ] Volledige webflow testen: sessie starten, antwoorden en voortgang opslaan, hervatten.
 - [ ] Actieve status, buildcontrole en concrete testresultaten vastleggen.
+
+## Edge Functions: GitHub-versies
+- [x] scholar-chat inclusief grutto-context.ts, exam-catalog en exam-coach overgenomen/gecontroleerd tegen GitHub app; alle vier waren al identiek. Catalogus daarna gecorrigeerd om alle complete examens te behouden.
+- [x] Alle drie functies expliciet gedeployd; deploymenttool bevestigde succes met bronhashes.
+- [x] Live verificatie: volledige catalogus geeft 55 examens; exam-coach levert een PDF; alle drie weigeren ontbrekende/ongeldige tokens met 401 en ongeldige exameninvoer geeft 400.
+- [x] Contextqueries voor cijfers, flashcards, agenda, studiesessies en examengegevens geven 200. Tijdelijke eigen fixtures bevestigen cijferhistorie, studiesessies, examenantwoorden en de echte grutto-context-readers voor sets/kaarten en agenda; alle fixtures verwijderd.
+- [x] Deno-typecheck en catalogusregressietest geslaagd; drie bestaande sessiemetadatatypefouten hersteld zonder UI-/gedragswijziging; build OK.
+- [ ] AI-nakijken, foto-antwoorden en Grutto AI end-to-end controleren zodra AI-tegoed beschikbaar is (live HTTP 402).
+- [ ] Examendoelen kunnen opslaan/ophalen zodra de ontbrekende bestaande exam_goals-migratie afzonderlijk is toegestaan; geen migraties uitgevoerd voor deze opdracht. Oude Examenblad-roosters zijn deels onbereikbaar, dus officiële duur ontbreekt voor sommige oude examens.
