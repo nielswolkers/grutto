@@ -360,7 +360,7 @@ const Taken = () => {
   return (
     <div className="w-full max-w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
       {/* Header with navigation */}
-      <div className="flex items-start justify-between mb-8 flex-shrink-0">
+      <div className="flex items-start justify-between mb-6 flex-shrink-0">
         <div className="min-w-0">
           <PageTitle>Taken</PageTitle>
           <p className="mt-1 truncate text-sm font-medium capitalize text-muted-foreground">{formatDateHeader()}</p>
