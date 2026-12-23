@@ -44,11 +44,11 @@
   opacity: 0.56;
 }
 
-/* Full-window rectangular edge glow. The stroke tracks the extreme viewport edge,
-   while layered, heavily blurred copies spread a strong wash of colour inward. */
+/* Single continuous edge trace, inset from the viewport so the light stays
+   close to the frame instead of washing across the whole screen. */
 .grutto-ai-enable-border-glow {
   position: fixed;
-  inset: 12px;
+  inset: 28px;
   z-index: 64;
   overflow: visible;
   pointer-events: none;
@@ -64,30 +64,13 @@
 .grutto-ai-border-trace {
   fill: none;
   stroke: url(#grutto-ai-enable-border-gradient);
-  stroke-linecap: round;
+  stroke-width: 18px;
+  stroke-linecap: butt;
   stroke-linejoin: miter;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+  filter: blur(6px) saturate(1.16);
   animation: grutto-ai-border-trace 4.4s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
-}
-
-.grutto-ai-border-trace--wide {
-  stroke-width: 26px;
-  opacity: 0.58;
-  filter: blur(14px) saturate(1.5);
-}
-
-.grutto-ai-border-trace--soft {
-  stroke-width: 13px;
-  opacity: 0.72;
-  filter: blur(7px) saturate(1.32);
-}
-
-.grutto-ai-border-trace--sharp {
-  stroke-width: 4px;
-  opacity: 0.9;
-  filter: blur(2px) saturate(1.18);
-  animation-delay: 0.025s;
 }
 
 @keyframes grutto-ai-border-trace {
