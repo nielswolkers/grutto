@@ -7,10 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Users, X, UserPlus, Play, Pause, Clock, ArrowLeft, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy, BarChart3 } from "lucide-react";
+import { Plus, Users, X, UserPlus, Play, Pause, Clock, ArrowLeft, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Square, Trophy, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -218,7 +217,6 @@ export default function Studie() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editGroupName, setEditGroupName] = useState("");
   const [editGroupBio, setEditGroupBio] = useState("");
-  const [editGroupIsPublic, setEditGroupIsPublic] = useState(false);
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const editAvatarInputRef = useRef<HTMLInputElement>(null);
@@ -1231,7 +1229,7 @@ export default function Studie() {
         .update({ 
           name: editGroupName.trim(),
           bio: editGroupBio.trim() || null,
-          is_public: editGroupIsPublic,
+          is_public: false,
         })
         .eq('id', selectedGroup.id);
 
@@ -1244,7 +1242,7 @@ export default function Studie() {
         ...prev, 
         name: editGroupName.trim(),
         bio: editGroupBio.trim() || null,
-        is_public: editGroupIsPublic,
+        is_public: false,
       } : null);
     } catch (error) {
       toast.error("Kon groep niet bijwerken");
@@ -1341,46 +1339,11 @@ export default function Studie() {
 
           {isOwner && (
             <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
-              <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-                    title="Nodig leden uit"
-                    aria-label="Nodig leden uit"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Leden uitnodigen</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-4 pt-2">
-                    <UserPicker
-                      selected={invitePicked}
-                      onChange={setInvitePicked}
-                      excludeIds={[selectedGroup?.owner_id, ...(selectedGroup?.members?.map((m: any) => m.user_id) || [])].filter(Boolean) as string[]}
-                    />
-                    <div className="flex gap-2">
-                      <Button variant="outline" onClick={() => setInviteDialogOpen(false)} className="flex-1">Annuleren</Button>
-                      <Button onClick={inviteUsersToGroup} disabled={invitePicked.length === 0 || isInviting} className="flex-1">
-                        <UserPlus className="w-4 h-4 mr-2" />
-                        {isInviting ? "Toevoegen..." : `Toevoegen (${invitePicked.length})`}
-                      </Button>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-
               <Dialog open={editDialogOpen} onOpenChange={(open) => {
                 setEditDialogOpen(open);
                 if (open) {
                   setEditGroupName(selectedGroup.name);
                   setEditGroupBio(selectedGroup.bio || "");
-                  setEditGroupIsPublic(selectedGroup.is_public);
                 }
               }}>
                 <DialogTrigger asChild>
@@ -1451,25 +1414,6 @@ export default function Studie() {
                       />
                     </div>
 
-                    {/* Public/Private toggle */}
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label className="flex items-center gap-2">
-                          {editGroupIsPublic ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                          {editGroupIsPublic ? "Openbaar" : "Privé"}
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          {editGroupIsPublic 
-                            ? "Iedereen kan deze groep vinden en lid worden" 
-                            : "Alleen via uitnodiging"}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={editGroupIsPublic}
-                        onCheckedChange={setEditGroupIsPublic}
-                      />
-                    </div>
-
                     <div className="flex gap-2">
                       <Button
                         onClick={saveGroupEdit}
@@ -1507,6 +1451,41 @@ export default function Studie() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    title="Nodig leden uit"
+                    aria-label="Nodig leden uit"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    UITNODIGEN
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Leden uitnodigen</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 pt-2">
+                    <UserPicker
+                      selected={invitePicked}
+                      onChange={setInvitePicked}
+                      excludeIds={[selectedGroup?.owner_id, ...(selectedGroup?.members?.map((m: any) => m.user_id) || [])].filter(Boolean) as string[]}
+                    />
+                    <div className="flex gap-2">
+                      <Button variant="outline" onClick={() => setInviteDialogOpen(false)} className="flex-1">Annuleren</Button>
+                      <Button onClick={inviteUsersToGroup} disabled={invitePicked.length === 0 || isInviting} className="flex-1">
+                        <UserPlus className="w-4 h-4 mr-2" />
+                        {isInviting ? "Toevoegen..." : `Toevoegen (${invitePicked.length})`}
+                      </Button>
                     </div>
                   </div>
                 </DialogContent>
