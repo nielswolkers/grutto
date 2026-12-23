@@ -702,6 +702,7 @@ export default function GlobalGruttoAI() {
         className="fixed right-8 top-6 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
+          key={launcherHidden ? "hidden" : "visible"}
           aria-hidden="true"
           className="grutto-ai-launcher-glow grutto-ai-launcher-glow--arrival pointer-events-none absolute -inset-[2px] rounded-full"
         />
