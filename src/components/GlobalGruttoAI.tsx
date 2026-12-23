@@ -695,14 +695,15 @@ export default function GlobalGruttoAI() {
         aria-hidden={launcherHidden}
         tabIndex={launcherHidden ? -1 : 0}
         onClick={() => setOpen(true)}
-        animate={{ scale: launcherHidden ? 0.001 : 1 }}
-        transition={{ duration: 0.35, ease: "easeInOut" }}
+        initial={{ scale: 0.001, opacity: 0 }}
+        animate={{ scale: launcherHidden ? 0.001 : 1, opacity: launcherHidden ? 0 : 1 }}
+        transition={{ duration: 0.62, ease: [0.18, 1, 0.3, 1] }}
         style={{ transformOrigin: "center center", pointerEvents: launcherHidden ? "none" : "auto" }}
         className="fixed right-8 top-6 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           aria-hidden="true"
-          className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[2px] rounded-full"
+          className="grutto-ai-launcher-glow grutto-ai-launcher-glow--arrival pointer-events-none absolute -inset-[2px] rounded-full"
         />
         <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
           <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
