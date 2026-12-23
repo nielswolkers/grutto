@@ -149,17 +149,14 @@ export default function DashboardLayout() {
                 <stop offset="52%" stopColor="#2dd4bf" />
                 <stop offset="100%" stopColor="#3b82f6" />
               </linearGradient>
-              <filter id="grutto-ai-enable-border-blur" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="3" />
-              </filter>
             </defs>
             <g className="grutto-ai-border-trace grutto-ai-border-trace--soft">
-              <path pathLength="1" d="M50 99 C34 99 1 99 1 82 L1 9 Q1 1 9 1 L50 1" />
-              <path pathLength="1" d="M50 99 C66 99 99 99 99 82 L99 9 Q99 1 91 1 L50 1" />
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L0 100 L0 0 L50 0" />
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L100 100 L100 0 L50 0" />
             </g>
             <g className="grutto-ai-border-trace grutto-ai-border-trace--sharp">
-              <path pathLength="1" d="M50 99 C34 99 1 99 1 82 L1 9 Q1 1 9 1 L50 1" />
-              <path pathLength="1" d="M50 99 C66 99 99 99 99 82 L99 9 Q99 1 91 1 L50 1" />
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L0 100 L0 0 L50 0" />
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L100 100 L100 0 L50 0" />
             </g>
           </svg>
         </div>
