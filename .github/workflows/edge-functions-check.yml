@@ -52,7 +52,7 @@ jobs:
         run: deno check --no-lock supabase/functions/google-calendar-events/index.ts
 
       - name: Test Cloudflare AI transport and document conversion
-        run: deno test --no-lock supabase/functions/_shared/cloudflare-ai_test.ts
+        run: deno test --no-lock --allow-env supabase/functions/_shared/cloudflare-ai_test.ts
 
       - name: Test Examentrainer catalog and official duration parsing
         run: deno test --no-lock supabase/functions/exam-catalog/
