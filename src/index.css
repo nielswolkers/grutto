@@ -48,7 +48,7 @@
    while layered, heavily blurred copies spread a strong wash of colour inward. */
 .grutto-ai-enable-border-glow {
   position: fixed;
-  inset: 0;
+  inset: 12px;
   z-index: 64;
   overflow: visible;
   pointer-events: none;
@@ -72,21 +72,21 @@
 }
 
 .grutto-ai-border-trace--wide {
-  stroke-width: 54px;
-  opacity: 1;
-  filter: blur(52px) saturate(2.35);
+  stroke-width: 26px;
+  opacity: 0.58;
+  filter: blur(14px) saturate(1.5);
 }
 
 .grutto-ai-border-trace--soft {
-  stroke-width: 30px;
-  opacity: 1;
-  filter: blur(34px) saturate(2.1);
+  stroke-width: 13px;
+  opacity: 0.72;
+  filter: blur(7px) saturate(1.32);
 }
 
 .grutto-ai-border-trace--sharp {
-  stroke-width: 7px;
-  opacity: 1;
-  filter: blur(10px) saturate(1.95);
+  stroke-width: 4px;
+  opacity: 0.9;
+  filter: blur(2px) saturate(1.18);
   animation-delay: 0.025s;
 }
 
