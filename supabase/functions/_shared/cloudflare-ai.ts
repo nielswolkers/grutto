@@ -1,6 +1,6 @@
 // Cloudflare is the only model provider. The Lovable key authenticates the connector, not model inference.
 export const CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
-const GATEWAY = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
+const API_BASE = "https://api.cloudflare.com/client/v4";
 export type Usage = { prompt_tokens: number; completion_tokens: number; neurons: number | null };
 export class CloudflareError extends Error {
   constructor(message: string, public status: number, public code: string, public details?: string) { super(message); }
@@ -16,12 +16,13 @@ export function providerError(status: number, raw: string): CloudflareError {
 }
 function config() {
   const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
-  const key = Deno.env.get("LOVABLE_API_KEY");
-  const connection = Deno.env.get("CLOUDFLARE_API_KEY");
+  const token = Deno.env.get("CLOUDFLARE_API_TOKEN");
   const provider = Deno.env.get("GRUTTO_AI_PROVIDER") || "cloudflare";
   if (provider !== "cloudflare") throw new CloudflareError("Grutto AI ondersteunt uitsluitend Cloudflare. Controleer GRUTTO_AI_PROVIDER.", 500, "provider_configuration");
-  if (!account || !/^[a-f0-9]{32}$/i.test(account) || !key || !connection) throw new CloudflareError("De beveiligde Cloudflare-verbinding is niet volledig ingesteld.", 500, "provider_configuration");
-  return { account, headers: { Authorization: `Bearer ${key}`, "X-Connection-Api-Key": connection } };
+  if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token) {
+    throw new CloudflareError("Cloudflare is nog niet volledig ingesteld. Voeg CLOUDFLARE_ACCOUNT_ID en CLOUDFLARE_API_TOKEN toe aan Supabase Edge Function Secrets.", 500, "provider_configuration");
+  }
+  return { account, headers: { Authorization: `Bearer ${token}` } };
 }
 export function compactMessages(messages: any[]): any[] {
   // Lossless JSON whitespace compaction; never drop old turns, tools, ids or factual context.
@@ -38,7 +39,7 @@ export async function cloudflareChat(input: { messages: any[]; tools?: any[]; to
   const { account, headers } = config();
   let response: Response;
   try {
-    response = await fetch(`${GATEWAY}/accounts/${account}/ai/v1/chat/completions`, {
+    response = await fetch(`${API_BASE}/accounts/${account}/ai/v1/chat/completions`, {
       method: "POST", headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ ...input, messages: compactMessages(input.messages), model: CLOUDFLARE_MODEL,
         max_completion_tokens: input.max_completion_tokens || 8192, chat_template_kwargs: { enable_thinking: false },
@@ -77,7 +78,7 @@ export async function documentText(dataUrl: string, name: string): Promise<strin
   form.append("files", new Blob([bytes], { type: match[1] }), name || "bijlage");
   form.append("conversionOptions", JSON.stringify({ output: { format: "text" } }));
   const { account, headers } = config();
-  const response = await fetch(`${GATEWAY}/accounts/${account}/ai/tomarkdown`, { method: "POST", headers, body: form, signal: AbortSignal.timeout(90_000) });
+  const response = await fetch(`${API_BASE}/accounts/${account}/ai/tomarkdown`, { method: "POST", headers, body: form, signal: AbortSignal.timeout(90_000) });
   if (!response.ok) throw providerError(response.status, await response.text());
   const json = await response.json();
   const item = json.result?.[0];
@@ -106,7 +107,7 @@ export async function monitorDailyBudget() {
   const { account, headers } = config();
   let value: { status: string; neurons?: number } = { status: "unavailable" };
   try {
-    const response = await fetch(`${GATEWAY}/graphql`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    const response = await fetch(`${API_BASE}/graphql`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ query: `{ viewer { accounts(filter: {accountTag: "${account}"}) { aiInferenceAdaptiveGroups(limit: 1, filter: {date: "${new Date().toISOString().slice(0, 10)}"}) { sum { totalNeurons } } } } }` }), signal: AbortSignal.timeout(10_000) });
     if (response.ok) {
       const json = await response.json();
