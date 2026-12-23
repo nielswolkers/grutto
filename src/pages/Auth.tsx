@@ -203,7 +203,7 @@ export default function Auth() {
 
     try {
       if (forgotPassword) {
-        const redirectUrl = new URL('/reset-password?flow=recovery', window.location.origin);
+        const redirectUrl = new URL('/auth/confirm', window.location.origin);
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: redirectUrl.toString(),
         });
@@ -235,7 +235,7 @@ export default function Auth() {
           email: email.trim().toLowerCase(),
           password,
           options: {
-            emailRedirectTo: new URL('/auth', window.location.origin).toString(),
+            emailRedirectTo: new URL('/auth/confirm', window.location.origin).toString(),
             data: {
               full_name: fullName,
               username: username.trim().toLowerCase(),
