@@ -1296,6 +1296,11 @@ export default function Studie() {
     const currentTab = (selectedGroup.is_public && !isOwner && activeTab === "members") ? "posts" : activeTab;
     const acceptedMembers = selectedGroup.members?.filter(m => m.status === "accepted") || [];
     const pendingMembers = selectedGroup.members?.filter(m => m.status === "pending") || [];
+    const isCurrentRankingPeriod = rankingPeriod === "dag"
+      ? startOfDay(rankingDate).getTime() === startOfDay(new Date()).getTime()
+      : rankingPeriod === "week"
+        ? startOfWeek(rankingDate, { weekStartsOn: 1 }).getTime() === startOfWeek(new Date(), { weekStartsOn: 1 }).getTime()
+        : startOfMonth(rankingDate).getTime() === startOfMonth(new Date()).getTime();
 
     return (
       <div className="w-full max-w-full min-w-0">
@@ -1548,11 +1553,9 @@ export default function Studie() {
           </div>
         </div>
 
-        <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-            {/* Leave Group button for non-owners */}
-            {!isOwner && (
-              <AlertDialog>
+        {!isOwner && (
+          <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
+            <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="rounded-full text-destructive hover:text-destructive">
                   Verlaat groep
@@ -1588,10 +1591,16 @@ export default function Studie() {
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
-              </AlertDialog>
-            )}
-            {currentTab === "ranking" && (
-              <div className="flex items-center gap-0.5 rounded-lg bg-muted p-1">
+            </AlertDialog>
+          </div>
+        )}
+
+        {/* Tab Contents */}
+
+        {currentTab === 'ranking' && (
+          <div className="space-y-5">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-1">
                 {([
                   { value: "dag", label: "Dag" },
                   { value: "week", label: "Week" },
@@ -1610,26 +1619,36 @@ export default function Studie() {
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Tab Contents */}
-
-        {currentTab === 'ranking' && (
-          <div className="space-y-5">
-            <div className="flex justify-end">
-              <div className="flex items-center gap-2">
+              <div className="ml-auto inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+                <div
+                  aria-hidden={isCurrentRankingPeriod}
+                  className={
+                    "flex h-9 flex-shrink-0 items-center overflow-hidden transition-[width,opacity] duration-300 ease-out " +
+                    (isCurrentRankingPeriod ? "w-0 opacity-0" : "w-[84px] opacity-100")
+                  }
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-[76px] flex-shrink-0 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    onClick={() => setRankingDate(new Date())}
+                    disabled={isCurrentRankingPeriod}
+                    tabIndex={isCurrentRankingPeriod ? -1 : 0}
+                  >
+                    Vandaag
+                  </Button>
+                </div>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className="rounded-full h-9 w-9"
-                  aria-label="Vorige periode"
+                  className="mr-1 h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
                   onClick={() => setRankingDate((date) =>
                     rankingPeriod === "dag" ? subDays(date, 1)
                       : rankingPeriod === "week" ? subWeeks(date, 1)
                         : subMonths(date, 1)
                   )}
+                  aria-label="Vorige periode"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </Button>
@@ -1641,15 +1660,15 @@ export default function Studie() {
                       : format(rankingDate, "MMMM yyyy", { locale: nl })}
                 </span>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className="rounded-full h-9 w-9"
-                  aria-label="Volgende periode"
+                  className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
                   onClick={() => setRankingDate((date) =>
                     rankingPeriod === "dag" ? addDays(date, 1)
                       : rankingPeriod === "week" ? addWeeks(date, 1)
                         : addMonths(date, 1)
                   )}
+                  aria-label="Volgende periode"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </Button>
