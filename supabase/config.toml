@@ -1,7 +1,10 @@
-project_id = "uuxsanahnootzrctnlvh"
+project_id = "xkdzglssefrlzkbnzerd"
 
 [functions.scholar-chat]
 verify_jwt = true
 
 [functions.mcp]
+verify_jwt = false
+
+[functions.username-login]
 verify_jwt = false
