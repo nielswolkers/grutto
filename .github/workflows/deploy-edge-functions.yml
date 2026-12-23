@@ -1,0 +1,53 @@
+name: Deploy Grutto Supabase Edge Functions
+
+on:
+  push:
+    branches:
+      - app
+    paths:
+      - "supabase/functions/scholar-chat/**"
+      - "supabase/functions/exam-coach/**"
+      - "supabase/functions/extract-studyset/**"
+      - ".github/workflows/deploy-edge-functions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grutto-edge-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy three Edge Functions to Supabase
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Checkout app branch
+        uses: actions/checkout@v4
+        with:
+          ref: app
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check deployment credential
+        shell: bash
+        run: |
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::Missing GitHub Actions secret SUPABASE_ACCESS_TOKEN. Add it under Settings > Secrets and variables > Actions, then rerun this workflow."
+            exit 1
+          fi
+
+      - name: Deploy scholar-chat
+        run: supabase functions deploy scholar-chat --project-ref uuxsanahnootzrctnlvh --use-api
+
+      - name: Deploy exam-coach
+        run: supabase functions deploy exam-coach --project-ref uuxsanahnootzrctnlvh --use-api
+
+      - name: Deploy extract-studyset
+        run: supabase functions deploy extract-studyset --project-ref uuxsanahnootzrctnlvh --use-api
