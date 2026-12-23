@@ -44,8 +44,8 @@
   opacity: 0.56;
 }
 
-/* Full-window rectangular border glow. The line stays on the extreme viewport edge;
-   its wide, softened body blooms inward so the light remains clearly visible. */
+/* Full-window rectangular edge glow. The stroke tracks the extreme viewport edge,
+   while layered, heavily blurred copies spread a strong wash of colour inward. */
 .grutto-ai-enable-border-glow {
   position: fixed;
   inset: 0;
@@ -68,19 +68,25 @@
   stroke-linejoin: miter;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: grutto-ai-border-trace 2.8s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
+  animation: grutto-ai-border-trace 4.4s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
+}
+
+.grutto-ai-border-trace--wide {
+  stroke-width: 54px;
+  opacity: 1;
+  filter: blur(52px) saturate(2.35);
 }
 
 .grutto-ai-border-trace--soft {
-  stroke-width: 13px;
-  opacity: 0.96;
-  filter: blur(19px) saturate(1.85);
+  stroke-width: 30px;
+  opacity: 1;
+  filter: blur(34px) saturate(2.1);
 }
 
 .grutto-ai-border-trace--sharp {
-  stroke-width: 4px;
+  stroke-width: 7px;
   opacity: 1;
-  filter: blur(5px) saturate(1.8);
+  filter: blur(10px) saturate(1.95);
   animation-delay: 0.025s;
 }
 
@@ -89,16 +95,24 @@
     stroke-dashoffset: 1;
     opacity: 0;
   }
-  10% {
-    opacity: 0.9;
+  9% {
+    opacity: 0.94;
   }
-  58% {
+  56% {
     stroke-dashoffset: 0;
     opacity: 1;
   }
-  77% {
+  70% {
     stroke-dashoffset: 0;
-    opacity: 0.82;
+    opacity: 0.98;
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 0.72;
+  }
+  90% {
+    stroke-dashoffset: 0;
+    opacity: 0.34;
   }
   100% {
     stroke-dashoffset: 0;
