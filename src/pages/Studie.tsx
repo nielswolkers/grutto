@@ -1475,6 +1475,8 @@ export default function Studie() {
                 </DialogContent>
               </Dialog>
 
+              <div aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
+
               <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
                 <DialogTrigger asChild>
                   <Button
@@ -1486,7 +1488,7 @@ export default function Studie() {
                     aria-label="Nodig leden uit"
                   >
                     <UserPlus className="h-4 w-4" />
-                    UITNODIGEN
+                    Uitnodigen
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
