@@ -29,20 +29,15 @@ export default function PrivacyPolicy() {
           Deze privacyverklaring legt uit welke persoonsgegevens Grutto verwerkt wanneer je de Grutto Study App gebruikt, waarom dat gebeurt en welke keuzes en rechten je hebt.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
-          <p className="font-semibold">Contactgegevens beheerder nog invullen</p>
-          <p className="mt-1">Voor publicatie en Google OAuth-verificatie moet de beheerder van Grutto hieronder zijn officiële naam of organisatienaam, correspondentieadres en een bestaand privacycontactadres invullen. Deze gegevens zijn niet uit de applicatiecode af te leiden en zijn daarom niet verzonnen.</p>
-        </div>
-
         <div className="prose prose-slate mt-10 max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-[#24392b] prose-p:leading-7 prose-li:leading-7 prose-a:text-[#277447]">
           <h2>1. Wie is verantwoordelijk?</h2>
           <p>
             De verwerkingsverantwoordelijke voor Grutto Study App is:
           </p>
           <ul>
-            <li><strong>Naam/organisatie:</strong> [VUL OFFICIËLE NAAM OF ORGANISATIE IN]</li>
-            <li><strong>Correspondentieadres:</strong> [VUL POSTADRES IN]</li>
-            <li><strong>Privacycontact:</strong> [VUL EEN BESTAAND CONTACTE-MAILADRES IN]</li>
+            <li><strong>Naam/organisatie:</strong> Grutto Apps U.A.</li>
+            <li><strong>Correspondentieadres:</strong> Beethovenplein 2, 1077 WM Amsterdam, Nederland</li>
+            <li><strong>Privacycontact:</strong> <a href="mailto:appert318@gmail.com">appert318@gmail.com</a></li>
           </ul>
           <p>
             In deze verklaring betekent “Grutto”, “we” of “wij” de beheerder van de Grutto Study App. Grutto is een digitale studieomgeving voor het organiseren van schoolwerk, cijfers, agenda’s, studiemateriaal en samenwerking.
@@ -138,12 +133,12 @@ export default function PrivacyPolicy() {
             We bewaren account- en studiegegevens zolang dat nodig is om je account en de bijbehorende functies te leveren. Berichten, bestanden, resultaten en andere inhoud blijven beschikbaar zolang ze onderdeel zijn van je account of gedeelde activiteiten, tenzij je ze verwijdert of om verwijdering vraagt. Koppelingsgegevens worden verwijderd wanneer je de betreffende koppeling succesvol verbreekt. Sommige gegevens kunnen langer worden bewaard wanneer dat noodzakelijk is voor beveiliging, geschilafhandeling of een wettelijke verplichting. Technische back-ups kunnen nog tijdelijk gegevens bevatten voordat ze volgens de normale back-upcyclus worden overschreven.
           </p>
           <p>
-            Voor inzage, correctie of verwijdering kun je contact opnemen via het privacycontact bovenaan deze verklaring. Vermeld daarbij het e-mailadres van je Grutto-account en beschrijf je verzoek. We kunnen je vragen je identiteit te bevestigen voordat we gegevens verstrekken of verwijderen.
+            Voor inzage, correctie of verwijdering kun je mailen naar <a href="mailto:appert318@gmail.com">appert318@gmail.com</a>. Vermeld daarbij het e-mailadres van je Grutto-account en beschrijf je verzoek. We kunnen je vragen je identiteit te bevestigen voordat we gegevens verstrekken of verwijderen.
           </p>
 
           <h2>9. Beveiliging</h2>
           <p>
-            Grutto gebruikt HTTPS voor netwerkverbindingen en toegangsbeperkingen om gegevens per account te scheiden. OAuth-tokens worden in de backend opgeslagen en gebruikt voor de betreffende integratie. Geen enkele online dienst kan absolute veiligheid garanderen; houd je wachtwoord geheim en meld vermoedelijke beveiligingsproblemen via het privacycontact.
+            Grutto gebruikt HTTPS voor netwerkverbindingen en toegangsbeperkingen om gegevens per account te scheiden. OAuth-tokens worden in de backend opgeslagen en gebruikt voor de betreffende integratie. Geen enkele online dienst kan absolute veiligheid garanderen; houd je wachtwoord geheim en meld vermoedelijke beveiligingsproblemen via <a href="mailto:appert318@gmail.com">appert318@gmail.com</a>.
           </p>
 
           <h2>10. Jouw privacyrechten</h2>
