@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUp, BookOpen, Copy, FileText, Image as ImageIcon,
@@ -256,7 +256,7 @@ function readWhiteboard() {
   }
 }
 
-const gruttoAiPanelVariants = {
+const gruttoAiPanelVariants: Variants = {
   closed: {
     clipPath: "inset(0 0 calc(100% - 63px) calc(100% - 63px) round 50%)",
     transition: { duration: 0.190464, delay: 0.08, ease: [0.4, 0, 1, 1] },
@@ -267,7 +267,7 @@ const gruttoAiPanelVariants = {
   },
 };
 
-const gruttoAiGlowBoundsVariants = {
+const gruttoAiGlowBoundsVariants: Variants = {
   closed: {
     top: "-7px",
     right: "-7px",
@@ -284,7 +284,7 @@ const gruttoAiGlowBoundsVariants = {
   },
 };
 
-const gruttoAiGlowShapeVariants = {
+const gruttoAiGlowShapeVariants: Variants = {
   closed: {
     clipPath: "inset(0 0 calc(100% - 77px) calc(100% - 77px) round 50%)",
     transition: { duration: 0.190464, delay: 0.08, ease: [0.4, 0, 1, 1] },
@@ -295,7 +295,7 @@ const gruttoAiGlowShapeVariants = {
   },
 };
 
-const gruttoAiContentVariants = {
+const gruttoAiContentVariants: Variants = {
   closed: { opacity: 0, transition: { duration: 0.07, ease: "easeOut" } },
   open: { opacity: 1, transition: { duration: 0.18, delay: 0.14, ease: "easeOut" } },
 };

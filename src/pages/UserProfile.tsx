@@ -130,18 +130,14 @@ export default function UserProfile() {
       setProfile(data);
 
       if (data) {
-        const { count: followers } = await supabase
-          .from("follows")
-          .select("*", { count: 'exact', head: true })
-          .eq("following_id", data.user_id);
+        const { data: followCounts, error: followCountsError } = await supabase.rpc(
+          "get_follow_counts",
+          { p_user_id: data.user_id },
+        );
+        if (followCountsError) throw followCountsError;
 
-        const { count: following } = await supabase
-          .from("follows")
-          .select("*", { count: 'exact', head: true })
-          .eq("follower_id", data.user_id);
-
-        setFollowerCount(followers || 0);
-        setFollowingCount(following || 0);
+        setFollowerCount(Number(followCounts?.[0]?.follower_count || 0));
+        setFollowingCount(Number(followCounts?.[0]?.following_count || 0));
 
         let mayViewPublications = !data.is_private || user?.id === data.user_id;
 

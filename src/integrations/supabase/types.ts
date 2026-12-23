@@ -2066,7 +2066,18 @@ export type Database = {
     }
     Functions: {
       can_edit_study_set: { Args: { p_set_id: string }; Returns: boolean }
+      can_view_profile: {
+        Args: { p_profile_user_id: string }
+        Returns: boolean
+      }
       consume_login_attempt: { Args: { bucket_key: string }; Returns: boolean }
+      get_follow_counts: {
+        Args: { p_user_id: string }
+        Returns: {
+          follower_count: number
+          following_count: number
+        }[]
+      }
       get_study_set_live_participants: {
         Args: { p_set_ids: string[] }
         Returns: {

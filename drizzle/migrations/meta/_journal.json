@@ -43,6 +43,13 @@
       "when": 1794236023423,
       "tag": "0005_magister_grades",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797987992963,
+      "tag": "0006_scope_selected_read_policies",
+      "breakpoints": true
     }
   ]
 }
