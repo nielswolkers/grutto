@@ -95,7 +95,7 @@ export default function DashboardLayout() {
   useMagEffect(() => {
     if (aiEnableAnimationId === 0) return;
     setShowAiEnableBorderGlow(true);
-    const timeout = window.setTimeout(() => setShowAiEnableBorderGlow(false), 2200);
+    const timeout = window.setTimeout(() => setShowAiEnableBorderGlow(false), 4600);
     return () => window.clearTimeout(timeout);
   }, [aiEnableAnimationId]);
 
@@ -156,6 +156,10 @@ export default function DashboardLayout() {
                 <stop offset="100%" stopColor="#3b82f6" />
               </linearGradient>
             </defs>
+            <g className="grutto-ai-border-trace grutto-ai-border-trace--wide">
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L0 100 L0 0 L50 0" />
+              <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L100 100 L100 0 L50 0" />
+            </g>
             <g className="grutto-ai-border-trace grutto-ai-border-trace--soft">
               <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L0 100 L0 0 L50 0" />
               <path pathLength="1" vectorEffect="non-scaling-stroke" d="M50 100 L100 100 L100 0 L50 0" />
