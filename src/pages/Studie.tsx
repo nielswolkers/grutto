@@ -965,6 +965,19 @@ export default function Studie() {
     }
   };
 
+  useEffect(() => {
+    if (!user) return;
+
+    const refreshGroupsAfterInvitation = () => {
+      void loadGroups();
+    };
+
+    window.addEventListener("study-group-invitation-accepted", refreshGroupsAfterInvitation);
+    return () => {
+      window.removeEventListener("study-group-invitation-accepted", refreshGroupsAfterInvitation);
+    };
+  }, [user]);
+
   const searchUsers = async (query: string) => {
     if (query.length < 2) {
       setSearchResults([]);
