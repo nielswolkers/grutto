@@ -64,41 +64,42 @@
 .grutto-ai-border-trace {
   fill: none;
   stroke: url(#grutto-ai-enable-border-gradient);
-  stroke-width: 18px;
+  stroke-width: 24px;
   stroke-linecap: butt;
   stroke-linejoin: miter;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  filter: blur(6px) saturate(1.16);
+  /* Grow the lit stroke from its starting point; do not slide a dash along the path. */
+  stroke-dasharray: 0 1;
+  stroke-dashoffset: 0;
+  filter: blur(8px) saturate(1.6) brightness(1.12);
   animation: grutto-ai-border-trace 4.4s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
 }
 
 @keyframes grutto-ai-border-trace {
   0% {
-    stroke-dashoffset: 1;
+    stroke-dasharray: 0 1;
     opacity: 0;
   }
   9% {
-    opacity: 0.94;
+    opacity: 1;
   }
   56% {
-    stroke-dashoffset: 0;
+    stroke-dasharray: 1 0;
     opacity: 1;
   }
   70% {
-    stroke-dashoffset: 0;
+    stroke-dasharray: 1 0;
     opacity: 0.98;
   }
   80% {
-    stroke-dashoffset: 0;
+    stroke-dasharray: 1 0;
     opacity: 0.72;
   }
   90% {
-    stroke-dashoffset: 0;
+    stroke-dasharray: 1 0;
     opacity: 0.34;
   }
   100% {
-    stroke-dashoffset: 0;
+    stroke-dasharray: 1 0;
     opacity: 0;
   }
 }
