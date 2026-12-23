@@ -79,6 +79,7 @@ interface GroupInvitation {
   group?: {
     id: string;
     name: string;
+    avatar_url: string | null;
   };
   inviter?: {
     full_name: string;
@@ -155,8 +156,11 @@ const Meldingen = () => {
         schema: "public",
         table: "notifications",
         filter: "recipient_id=eq." + user.id,
-      }, () => {
+      }, (payload) => {
         void loadNotifications();
+        if (payload.new && (payload.new as { type?: string }).type === "group_invite") {
+          void loadGroupInvitations();
+        }
       })
       .subscribe();
 
@@ -274,7 +278,7 @@ const Meldingen = () => {
       const groupIds = invitations.map(i => i.group_id);
       const { data: groups } = await supabase
         .from("study_groups")
-        .select("id, name")
+        .select("id, name, avatar_url")
         .in("id", groupIds);
 
       // Load inviter profiles
@@ -621,15 +625,29 @@ const Meldingen = () => {
     if (!user) return;
 
     try {
-      await supabase
+      const { error: updateError } = await supabase
         .from("group_members")
-        .update({ 
+        .update({
           status: accept ? "accepted" : "declined",
           responded_at: new Date().toISOString()
         })
-        .eq("id", invitation.id);
+        .eq("id", invitation.id)
+        .eq("user_id", user.id);
+      if (updateError) throw updateError;
 
-      // Send notification to the inviter about the response
+      // Clear the unread invitation notification after responding.
+      const { error: deleteNotificationError } = await supabase
+        .from("notifications")
+        .delete()
+        .eq("recipient_id", user.id)
+        .eq("sender_id", invitation.invited_by)
+        .eq("type", "group_invite")
+        .eq("group_id", invitation.group_id);
+      if (deleteNotificationError) {
+        console.warn("Could not clear group invitation notification:", deleteNotificationError);
+      }
+
+      // Let the inviter know whether the invitation was accepted or declined.
       const { data: responderProfile } = await supabase
         .from("profiles")
         .select("full_name, display_name")
@@ -639,15 +657,22 @@ const Meldingen = () => {
       const responderName = responderProfile?.display_name || responderProfile?.full_name || "Iemand";
       const statusMessage = accept ? "geaccepteerd" : "afgewezen";
 
-      await supabase.from("notifications").insert({
+      const { error: responseNotificationError } = await supabase.from("notifications").insert({
         recipient_id: invitation.invited_by,
         sender_id: user.id,
-        type: 'group_response',
+        type: "group_response",
         message: `${responderName} heeft je uitnodiging voor de groep "${invitation.group?.name}" ${statusMessage}.`,
       });
+      if (responseNotificationError) {
+        console.warn("Could not notify the inviter about the response:", responseNotificationError);
+      }
 
       toast.success(accept ? "Uitnodiging geaccepteerd" : "Uitnodiging afgewezen");
-      loadGroupInvitations();
+      await loadGroupInvitations();
+      if (accept) {
+        // The group is now available in the user's study-group overview.
+        window.dispatchEvent(new Event("study-group-invitation-accepted"));
+      }
     } catch (error) {
       console.error("Error responding to group invitation:", error);
       toast.error("Kon niet reageren op uitnodiging");
@@ -808,56 +833,70 @@ const Meldingen = () => {
           ))}
 
           {/* Group Invitations */}
-          {groupInvitations.map((invitation) => (
-            <div key={invitation.id} className="rounded-2xl border bg-card border-border p-5">
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <p className="text-[15px] flex-1">
-                  <span className="font-semibold">
-                    {invitation.inviter?.display_name || invitation.inviter?.full_name}
-                  </span>
-                  {' '}heeft u uitgenodigd voor de studiegroep "{invitation.group?.name}".
+          {groupInvitations.map((invitation) => {
+            const inviterName = invitation.inviter?.display_name
+              || invitation.inviter?.full_name
+              || invitation.inviter?.username
+              || "Iemand";
+            return (
+              <div key={invitation.id} className="rounded-2xl border bg-card border-border p-5">
+                <p className="text-[15px] mb-3">
+                  {invitation.inviter?.username ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/profiel/${invitation.inviter!.username}`)}
+                      className="font-semibold hover:underline"
+                    >
+                      {inviterName}
+                    </button>
+                  ) : (
+                    <span className="font-semibold">{inviterName}</span>
+                  )}
+                  {" "}heeft je uitgenodigd voor dit studiegroepje.
                 </p>
-                <Button 
-                  size="sm" 
-                  variant="secondary" 
-                  className="rounded-full px-4 h-8 text-xs bg-muted hover:bg-muted/80 shrink-0"
-                  onClick={() => respondToGroupInvitation(invitation, false)}
-                >
-                  Wis
-                </Button>
-              </div>
 
-              <div className="bg-secondary/50 rounded-xl p-4 mb-3">
-                <div className="flex items-center gap-3">
-                  <Users className="w-5 h-5 text-muted-foreground shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm">{invitation.group?.name}</p>
+                <div className="w-full rounded-xl bg-secondary/50 p-4 mb-4">
+                  <div className="flex items-center gap-3">
+                    {invitation.group?.avatar_url ? (
+                      <img
+                        src={invitation.group.avatar_url}
+                        alt=""
+                        className="h-11 w-11 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Users className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{invitation.group?.name || "Studiegroepje"}</p>
+                      <p className="text-xs text-muted-foreground">Studiegroepje · Uitnodiging</p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex gap-2 mb-3">
-                <Button 
-                  size="sm" 
-                  variant="outline" 
-                  className="rounded-full h-9"
-                  onClick={() => respondToGroupInvitation(invitation, true)}
-                >
-                  <Check className="w-4 h-4 mr-2" />
-                  Bevestig
-                </Button>
-                <Button 
-                  size="sm" 
-                  variant="outline" 
-                  className="rounded-full h-9 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10"
-                  onClick={() => respondToGroupInvitation(invitation, false)}
-                >
-                  <X className="w-4 h-4 mr-2" />
-                  Weiger
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    className="rounded-full h-9"
+                    onClick={() => respondToGroupInvitation(invitation, true)}
+                  >
+                    <Check className="w-4 h-4 mr-2" />
+                    Accepteren
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full h-9 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10"
+                    onClick={() => respondToGroupInvitation(invitation, false)}
+                  >
+                    <X className="w-4 h-4 mr-2" />
+                    Weigeren
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Group Join Requests (for group owners) */}
           {groupJoinRequests.map((request) => (
@@ -944,7 +983,7 @@ const Meldingen = () => {
           })}
 
           {/* Regular Notifications */}
-          {notifications.filter((notification) => notification.type !== 'follow_request').map((notification) => {
+          {notifications.filter((notification) => !['follow_request', 'group_invite'].includes(notification.type)).map((notification) => {
             const isDeleteNotification = notification.type === 'file_deleted' || notification.type === 'folder_deleted';
             const isShareNotification = ['file_share', 'file_shared', 'studyset_share', 'grade_share'].includes(notification.type);
             const senderFullName =
