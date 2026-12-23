@@ -21,7 +21,6 @@ import {
   UserPlus, 
   Trash2, 
   Camera, 
-  Globe,
   Bell
 } from "lucide-react";
 import { 
@@ -45,7 +44,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
@@ -102,7 +100,6 @@ export default function CommunityPage() {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [editGroupName, setEditGroupName] = useState("");
   const [editGroupBio, setEditGroupBio] = useState("");
-  const [editGroupIsPublic, setEditGroupIsPublic] = useState(true);
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
@@ -168,7 +165,6 @@ export default function CommunityPage() {
       setGroup(groupData);
       setEditGroupName(groupData.name);
       setEditGroupBio(groupData.bio || "");
-      setEditGroupIsPublic(groupData.is_public ?? true);
 
       // Check membership
       if (user) {
@@ -367,7 +363,7 @@ export default function CommunityPage() {
         .update({ 
           name: editGroupName.trim(),
           bio: editGroupBio.trim() || null,
-          is_public: editGroupIsPublic,
+          is_public: false,
         })
         .eq('id', group.id);
 
@@ -633,17 +629,6 @@ export default function CommunityPage() {
                       onChange={(e) => setEditGroupBio(e.target.value)}
                       className="mt-1"
                       rows={3}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      {editGroupIsPublic ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                      <Label>Openbare community</Label>
-                    </div>
-                    <Switch
-                      checked={editGroupIsPublic}
-                      onCheckedChange={setEditGroupIsPublic}
                     />
                   </div>
 
