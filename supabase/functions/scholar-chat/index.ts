@@ -292,15 +292,21 @@ async function listStudySets(userId: string, searchTerm = "", includeCards = tru
 
 async function getStudySet(userId: string, setId: string) {
   const db = makeDb(userId);
-  const { data: set } = await db.from("study_sets").select("*").eq("id", setId).maybeSingle();
+  const { data: set, error: setError } = await db.from("study_sets")
+    .select("id, owner_id, title, description, emoji, subject_id")
+    .eq("id", setId).maybeSingle();
+  if (setError) return { error: "Studieset kon niet worden opgehaald: " + setError.message };
   if (!set) return { error: "Niet gevonden" };
   if (set.owner_id !== userId) {
-    const { data: libraryEntry } = await db.from("study_set_library")
+    const { data: libraryEntry, error: libraryError } = await db.from("study_set_library")
       .select("set_id").eq("user_id", userId).eq("set_id", setId).maybeSingle();
+    if (libraryError) return { error: "Toegang tot de gedeelde studieset kon niet worden gecontroleerd." };
     if (!libraryEntry) return { error: "Geen toegang tot deze studieset" };
   }
-  const { data: cards } = await db.from("study_cards").select("id, term, definition, position").eq("set_id", setId).order("position");
-  return { id: set.id, title: set.title, description: set.description, emoji: set.emoji, subject_id: set.subject_id, cards: cards ?? [] };
+  const { data: cards, error: cardsError } = await db.from("study_cards")
+    .select("id, term, definition, position").eq("set_id", setId).order("position").limit(5000);
+  if (cardsError) return { error: "Flashcards konden niet worden opgehaald: " + cardsError.message };
+  return { id: set.id, title: set.title, description: set.description, emoji: set.emoji, subject_id: set.subject_id, cards: cards ?? [], cards_truncated: (cards?.length || 0) >= 5000 };
 }
 
 async function resolveSubjectId(db: any, userId: string, subject: string | null | undefined): Promise<string | null> {
@@ -336,7 +342,11 @@ async function createStudySetTool(userId: string, args: any) {
   })).filter((r: any) => r.term && r.definition);
   if (rows.length) {
     const { error: cErr } = await db.from("study_cards").insert(rows);
-    if (cErr) return { error: cErr.message };
+    if (cErr) {
+      // Do not leave an empty, apparently successful study set behind.
+      await db.from("study_sets").delete().eq("id", set.id).eq("owner_id", userId);
+      return { error: "De studieset is aangemaakt, maar de flashcards konden niet worden opgeslagen: " + cErr.message };
+    }
   }
   return { id: set.id, title: set.title, emoji: set.emoji, subject_id: subjectId, card_count: rows.length, action: "created" as const };
 }
@@ -345,39 +355,58 @@ async function updateStudySetTool(userId: string, args: any) {
   const db = makeDb(userId);
   const setId = args.set_id || args.id;
   if (!setId) return { error: "set_id ontbreekt" };
-  const { data: existing } = await db.from("study_sets").select("owner_id").eq("id", setId).maybeSingle();
+  const { data: existing, error: existingError } = await db.from("study_sets")
+    .select("owner_id").eq("id", setId).maybeSingle();
+  if (existingError) return { error: "Studieset kon niet worden gecontroleerd: " + existingError.message };
   if (!existing || existing.owner_id !== userId) return { error: "Geen toegang" };
+
   const upd: any = {};
-  if (args.title) upd.title = args.title;
-  if (args.description !== undefined) upd.description = args.description;
-  if (args.emoji) upd.emoji = args.emoji;
+  if (args.title) upd.title = String(args.title).slice(0, 160);
+  if (args.description !== undefined) upd.description = String(args.description).slice(0, 2000);
+  if (args.emoji) upd.emoji = String(args.emoji).slice(0, 16);
   if (args.subject || args.subject_id || args.subject_name) {
     const subjectId = await resolveSubjectId(db, userId, args.subject ?? args.subject_id ?? args.subject_name);
-    if (subjectId) upd.subject_id = subjectId;
+    if (!subjectId) return { error: "Het opgegeven vak kon niet worden gevonden of aangemaakt." };
+    upd.subject_id = subjectId;
   }
-  if (Object.keys(upd).length) await db.from("study_sets").update(upd).eq("id", setId);
+  if (Object.keys(upd).length) {
+    const { error } = await db.from("study_sets").update(upd).eq("id", setId).eq("owner_id", userId);
+    if (error) return { error: "De studieset kon niet worden bijgewerkt: " + error.message };
+  }
 
-  // Card operations
   if (Array.isArray(args.replace_cards)) {
-    await db.from("study_cards").delete().eq("set_id", setId);
+    const { error: deleteError } = await db.from("study_cards").delete().eq("set_id", setId);
+    if (deleteError) return { error: "Bestaande flashcards konden niet worden vervangen: " + deleteError.message };
     const rows = args.replace_cards.slice(0, 1000).map((c: any, i: number) => ({
       set_id: setId, term: String(c.term ?? "").slice(0, 1000),
       definition: String(c.definition ?? "").slice(0, 4000), position: i,
-    })).filter((r: any) => r.term && r.definition);
-    if (rows.length) await db.from("study_cards").insert(rows);
+    })).filter((row: any) => row.term && row.definition);
+    if (rows.length) {
+      const { error: insertError } = await db.from("study_cards").insert(rows);
+      if (insertError) return { error: "De oude kaarten zijn verwijderd, maar de nieuwe kaarten konden niet worden opgeslagen: " + insertError.message };
+    }
   } else if (Array.isArray(args.add_cards) && args.add_cards.length) {
-    const { data: maxRow } = await db.from("study_cards").select("position").eq("set_id", setId).order("position", { ascending: false }).limit(1);
+    const { data: maxRow, error: maxError } = await db.from("study_cards")
+      .select("position").eq("set_id", setId).order("position", { ascending: false }).limit(1);
+    if (maxError) return { error: "De bestaande kaartposities konden niet worden gelezen: " + maxError.message };
     let pos = (maxRow?.[0]?.position ?? -1) + 1;
-    const rows = args.add_cards.map((c: any) => ({
+    const rows = args.add_cards.slice(0, 1000).map((c: any) => ({
       set_id: setId, term: String(c.term ?? "").slice(0, 1000),
       definition: String(c.definition ?? "").slice(0, 4000), position: pos++,
-    })).filter((r: any) => r.term && r.definition);
-    if (rows.length) await db.from("study_cards").insert(rows);
+    })).filter((row: any) => row.term && row.definition);
+    if (rows.length) {
+      const { error: insertError } = await db.from("study_cards").insert(rows);
+      if (insertError) return { error: "Nieuwe flashcards konden niet worden toegevoegd: " + insertError.message };
+    }
   }
   if (Array.isArray(args.delete_card_ids) && args.delete_card_ids.length) {
-    await db.from("study_cards").delete().eq("set_id", setId).in("id", args.delete_card_ids);
+    const { error: deleteError } = await db.from("study_cards")
+      .delete().eq("set_id", setId).in("id", args.delete_card_ids);
+    if (deleteError) return { error: "De geselecteerde flashcards konden niet worden verwijderd: " + deleteError.message };
   }
-  const { data: set } = await db.from("study_sets").select("id, title, emoji, subject_id").eq("id", setId).single();
+  const { data: set, error: setError } = await db.from("study_sets")
+    .select("id, title, emoji, subject_id").eq("id", setId).eq("owner_id", userId).single();
+  if (setError || !set) return { error: "De bijgewerkte studieset kon niet opnieuw worden geladen." };
   return { ...set, action: "updated" as const };
 }
 
@@ -403,7 +432,7 @@ TOOLS:
 - list_notifications: eigen meldingen.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
 - Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan alle kaartfronten en -antwoorden teruggeven; get_study_set haalt één volledige set op.
-- list_calendar_events leest niet alleen de lokale Grutto-agenda, maar ook taken die aan de agenda zijn toegevoegd, ICS/Zermelo/Outlook-feeds en de gekoppelde Google Calendar.
+- list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar wordt bewust nog niet in Grutto AI-context ingelezen.
 - list_exam_sessions bevat de echte sessie-items en opgeslagen antwoorden; list_exam_progress bevat de nagekeken domeinvoortgang. Gebruik beide waar de vraag over examenvoortgang of eerdere oefeningen gaat.
 
 ROUTING:
@@ -481,7 +510,7 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "list_tasks", description: "Haal taken van de gebruiker op, optioneel gefilterd.", parameters: { type: "object", properties: { completed: { type: "boolean" }, due_from: { type: "string", description: "YYYY-MM-DD" }, due_to: { type: "string", description: "YYYY-MM-DD" } } } } },
   { type: "function", function: { name: "create_task", description: "Maak een taak aan.", parameters: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, due_date: { type: "string", description: "YYYY-MM-DD" }, due_time: { type: "string", description: "HH:MM" }, priority: { type: "string", enum: ["low","medium","high"] } }, required: ["title","due_date"] } } },
   { type: "function", function: { name: "complete_task", description: "Markeer een taak als voltooid (of heropen met completed=false).", parameters: { type: "object", properties: { task_id: { type: "string" }, completed: { type: "boolean" } }, required: ["task_id"] } } },
-  { type: "function", function: { name: "list_calendar_events", description: "Lees de volledige relevante agenda: Grutto-afspraken, taakdeadlines, ICS/Zermelo/Outlook feeds en gekoppelde Google Calendar. Standaard meerdere jaren geschiedenis en toekomst; geef from/to voor een kleinere periode.", parameters: { type: "object", properties: { from: { type: "string", description: "ISO datum/tijd" }, to: { type: "string", description: "ISO datum/tijd" } } } } },
+  { type: "function", function: { name: "list_calendar_events", description: "Lees de relevante agenda: Grutto-afspraken, taakdeadlines en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar is momenteel niet opgenomen in AI-context. Standaard meerdere jaren geschiedenis en toekomst; geef from/to voor een kleinere periode.", parameters: { type: "object", properties: { from: { type: "string", description: "ISO datum/tijd" }, to: { type: "string", description: "ISO datum/tijd" } } } } },
   { type: "function", function: { name: "create_calendar_event", description: "Maak een agenda-afspraak.", parameters: { type: "object", properties: { title: { type: "string" }, start_time: { type: "string", description: "ISO 8601 met tijdzone" }, end_time: { type: "string", description: "ISO 8601 met tijdzone" }, description: { type: "string" }, location: { type: "string" }, all_day: { type: "boolean" }, event_type: { type: "string" } }, required: ["title","start_time","end_time"] } } },
   { type: "function", function: { name: "list_notes", description: "Haal notities op, optioneel met zoekterm of map.", parameters: { type: "object", properties: { search: { type: "string" }, folder_name: { type: "string" } } } } },
   { type: "function", function: { name: "create_note", description: "Maak een notitie.", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string" }, folder_name: { type: "string" }, is_pinned: { type: "boolean" } }, required: ["title"] } } },
@@ -1052,8 +1081,15 @@ Deno.serve(async (req) => {
         convo.push({ role: "assistant", content: msg.content ?? "", tool_calls: toolCalls });
         for (const call of toolCalls) {
           let args: any = {};
-          try { args = JSON.parse(call.function?.arguments ?? "{}"); } catch { /* noop */ }
-          const result = await runTool(call.function?.name, args, userId, whiteboard, examContext);
+          let result: any;
+          try {
+            args = JSON.parse(call.function?.arguments ?? "{}");
+            result = await runTool(call.function?.name, args, userId, whiteboard, examContext);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Onbekende fout";
+            console.error(JSON.stringify({ event: "grutto_ai_tool_error", tool: call.function?.name || "unknown", message: message.slice(0, 300) }));
+            result = { error: "Deze Grutto-gegevens of actie konden niet worden verwerkt. " + message.slice(0, 300) };
+          }
           if (call.function?.name === "start_exam_practice" && (result as any)?.app_action?.type === "start_exam_practice") {
             appActions.push((result as any).app_action);
           }
