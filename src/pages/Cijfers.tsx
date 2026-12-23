@@ -163,15 +163,15 @@ export default function Cijfers() {
     }), [year]);
 
   if (connected === null) return (
-    <div className="space-y-6 p-8">
-      <PageTitle className="-ml-8 -mt-8">Cijfers</PageTitle>
+    <div className="w-full max-w-full space-y-6">
+      <PageTitle>Cijfers</PageTitle>
       <p className="text-muted-foreground">Laden…</p>
     </div>
   );
 
   if (!connected || !years.length) return (
-    <div className="w-full max-w-[1440px] p-6">
-      <PageTitle className="-ml-6 -mt-6 mb-6">Cijfers</PageTitle>
+    <div className="w-full max-w-full space-y-6">
+      <PageTitle>Cijfers</PageTitle>
       <div className="flex min-h-[70vh] items-center justify-center">
       <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
         <p className="text-lg font-medium">Magister is nog niet gekoppeld aan Grutto. Verbind met Magister om je cijfers weer te geven.</p>
@@ -192,10 +192,10 @@ export default function Cijfers() {
     setSyncing(false);
   };
   return (
-    <div className="w-full max-w-full space-y-6 p-6">
-      <div className="-mt-6 -mr-6 flex items-start justify-between">
+    <div className="w-full max-w-full space-y-6">
+      <div className="flex items-start justify-between">
         <div className="min-w-0">
-          <PageTitle className="-ml-6">Cijfers</PageTitle>
+          <PageTitle>Cijfers</PageTitle>
         </div>
         <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
           <DropdownMenu>
@@ -236,7 +236,7 @@ export default function Cijfers() {
         </div>
       </div>
 
-      <div className="-ml-6 grid w-full max-w-[1440px] min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid w-full max-w-full min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <h2 className="mb-3 text-xl font-semibold">Gemiddeldes</h2>
