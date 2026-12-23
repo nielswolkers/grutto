@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock } from "lucide-react";
+import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useGruttoPlus } from "@/contexts/GruttoPlusContext";
 import { getStoredAccessToken, logout as spotifyLogout, refreshAccessToken, redirectToSpotifyAuth } from "@/auth/spotifyAuth";
@@ -55,6 +55,25 @@ const Account = () => {
   // Spotify state
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [spotifyUser, setSpotifyUser] = useState<any>(null);
+
+  // Grutto AI preference
+  const [gruttoAiEnabled, setGruttoAiEnabled] = useState(() => {
+    try {
+      return localStorage.getItem("grutto_ai_enabled") !== "false";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleGruttoAiToggle = (enabled: boolean) => {
+    setGruttoAiEnabled(enabled);
+    try {
+      localStorage.setItem("grutto_ai_enabled", String(enabled));
+    } catch (error) {
+      console.error("Grutto AI-voorkeur kon niet worden opgeslagen:", error);
+    }
+    window.dispatchEvent(new CustomEvent("grutto-ai-enabled-change", { detail: { enabled } }));
+  };
 
   useEffect(() => {
     if (user) {
@@ -632,6 +651,23 @@ const Account = () => {
           <CardTitle className="text-xl font-semibold">Acties</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border min-h-14 px-4 py-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <Bot className="w-4 h-4 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Grutto AI inschakelen</p>
+                <p className="text-xs text-muted-foreground">
+                  {gruttoAiEnabled ? "De Grutto AI-knop en het AI-venster zijn zichtbaar." : "Grutto AI is volledig uitgeschakeld en niet zichtbaar."}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={gruttoAiEnabled}
+              onCheckedChange={handleGruttoAiToggle}
+              aria-label="Grutto AI inschakelen"
+            />
+          </div>
+
           <div className="flex items-center justify-between rounded-xl border border-border h-12 px-4">
             <div className="flex items-center gap-3">
               <Sparkles className="w-4 h-4" />
