@@ -1,3 +1,5 @@
 - Upcoming-test classification lives in a pure helper; imported calendars are loaded independently of Agenda's visible date range so Home includes every source.
 - Item detail back controls use browser history with an in-app fallback; internal activity views preserve their parent state.
 - Share notification destinations are resolved centrally, including existing studieset URLs stored in notification messages.
+- Grutto model calls use the shared Cloudflare-only transport through the linked Cloudflare connector; preserve every tool and scope check. The Lovable key authenticates the connector, never a fallback model.
+- Images use lazy browser-only OCR; documents use server-side Cloudflare text conversion before GLM. Explicitly surface recognition uncertainty; never claim complete visual interpretation.

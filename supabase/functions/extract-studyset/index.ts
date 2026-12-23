@@ -1,5 +1,6 @@
-// Extracts a study set (title, emoji, flashcards) from an uploaded
-// document/image using Lovable AI Gateway (Gemini multimodal).
+// Generates flashcards using GLM from documents or locally recognized image text.
+import { cloudflareChat, textOnlyMessages, providerErrorResponse } from "../_shared/cloudflare-ai.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -9,16 +10,16 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { fileBase64, mimeType, fileName } = await req.json();
+    const verifier = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data: auth, error: authError } = await verifier.auth.getUser(req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "");
+    if (authError || !auth.user) return new Response(JSON.stringify({ error: "Log in om een studieset te importeren." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const { fileBase64, mimeType, fileName, extractedText } = await req.json();
     if (!fileBase64 || !mimeType) {
       return new Response(JSON.stringify({ error: "Missing fileBase64 or mimeType" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
 
     const prompt = `Je krijgt een document of afbeelding met studiemateriaal${fileName ? ` (bestand: ${fileName})` : ""}.
 Genereer een Nederlandse studieset (flashcards) op basis van de inhoud.
@@ -29,36 +30,12 @@ Genereer een Nederlandse studieset (flashcards) op basis van de inhoud.
 Antwoord UITSLUITEND met JSON in dit formaat:
 {"title":"...","description":"...","emoji":"📚","cards":[{"term":"...","definition":"..."}]}`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: prompt },
-              { type: "image_url", image_url: { url: `data:${mimeType};base64,${fileBase64}` } },
-            ],
-          },
-        ],
-        response_format: { type: "json_object" },
-      }),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      return new Response(JSON.stringify({ error: "AI gateway error", details: text }), {
-        status: res.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const data = await res.json();
+    const source = typeof extractedText === "string" && extractedText.trim()
+      ? { type: "text", text: "Herkende bijlagetekst; controleer onzekerheden en verzin geen inhoud:\n" + extractedText }
+      : { type: "file", file: { filename: fileName || "bijlage", file_data: `data:${mimeType};base64,${fileBase64}` } };
+    const data = await cloudflareChat({ messages: await textOnlyMessages([
+      { role: "user", content: [{ type: "text", text: prompt }, source] },
+    ]) });
     const content = data?.choices?.[0]?.message?.content ?? "{}";
     let parsed;
     try {
@@ -72,7 +49,9 @@ Antwoord UITSLUITEND met JSON in dit formaat:
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    const providerResponse = providerErrorResponse(err, corsHeaders);
+    if (providerResponse) return providerResponse;
+    return new Response(JSON.stringify({ error: "Importeren kon niet worden voltooid." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

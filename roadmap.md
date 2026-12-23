@@ -20,3 +20,10 @@
 - [x] Deno-typecheck en catalogusregressietest geslaagd; drie bestaande sessiemetadatatypefouten hersteld zonder UI-/gedragswijziging; build OK.
 - [ ] AI-nakijken, foto-antwoorden en Grutto AI end-to-end controleren zodra AI-tegoed beschikbaar is (live HTTP 402).
 - [ ] Examendoelen kunnen opslaan/ophalen zodra de ontbrekende bestaande exam_goals-migratie afzonderlijk is toegestaan; geen migraties uitgevoerd voor deze opdracht. Oude Examenblad-roosters zijn deels onbereikbaar, dus officiële duur ontbreekt voor sommige oude examens.
+
+## Cloudflare Grutto AI migration
+- [ ] Replace scholar-chat model transport with Cloudflare GLM only, preserving tools, context and authentication.
+- [ ] Verify JSON, normal/long conversations, multiple tool rounds and data actions in Grutto.
+- [ ] Add token/neuron monitoring and tested provider/quota error handling.
+- [ ] Add approved text recognition for photo/PDF inputs and verify compatibility before activating the migration.
+- [ ] Deploy compatible changes, run regression/type/build checks and report actual results.

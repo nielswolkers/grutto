@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { recognizeImageText } from "@/lib/imageTextRecognition";
 import gruttoIcon from "@/assets/grutto-icon.png";
 
 async function getScholarFunctionError(error: any): Promise<string> {
@@ -18,8 +19,6 @@ async function getScholarFunctionError(error: any): Promise<string> {
     try {
       const body = await response.clone().json();
       if (body?.error) {
-        if (response.status === 402) return "Grutto AI heeft momenteel geen AI-tegoed (HTTP 402). De Edge Function werkt, maar de AI-provider weigert het verzoek. Vul AI-tegoed aan of configureer een eigen AI-provider.";
-        if (response.status === 429) return "Grutto AI is tijdelijk te vaak aangeroepen (HTTP 429). Probeer het straks opnieuw.";
         return String(body.error);
       }
     } catch { /* Response body was not JSON. */ }
@@ -171,6 +170,9 @@ async function buildAttachment(file: File): Promise<Attachment | null> {
     size: file.size,
     dataUrl,
   };
+  if (kind === "image") {
+    attachment.text = await recognizeImageText(dataUrl);
+  }
   if (TEXT_MIMES.includes(file.type) || TEXT_EXT.includes(extOf(file.name))) {
     try {
       attachment.text = await readText(file);
@@ -419,7 +421,10 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   }, [open]);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
-    const built = await Promise.all(Array.from(files).map(buildAttachment));
+    const built = await Promise.all(Array.from(files).map(async (file) => {
+      try { return await buildAttachment(file); }
+      catch (error: any) { toast.error(error?.message || "De bijlage kon niet worden gelezen."); return null; }
+    }));
     const valid = built.filter(Boolean) as Attachment[];
     if (valid.length) setAttachments((current) => [...current, ...valid]);
   }, []);
@@ -546,7 +551,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         .insert({
           thread_id: threadId,
           role: "assistant",
-          parts: { text: payload.intro || "", payload, search: data?.search } as any,
+          parts: { text: payload.intro || "", payload, search: data?.search, ai_usage: data?.ai_usage } as any,
         })
         .select("id")
         .single();

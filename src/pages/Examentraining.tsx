@@ -23,6 +23,7 @@ import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "
 import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { FormulaText } from "@/components/FormulaText";
+import { recognizeImageText } from "@/lib/imageTextRecognition";
 import { PageTitle } from "@/components/PageTitle";
 
 type GruttoAiPracticeAction = { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string; prepared?: boolean };
@@ -1517,6 +1518,7 @@ function ExamSessionRunner({
     const nextReviewAttempts = previousAttempts + 1;
     setChecking(true);
     try {
+      const photoText = answerImageDataUrl ? await recognizeImageText(answerImageDataUrl) : undefined;
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
           mode: "review",
@@ -1527,6 +1529,7 @@ function ExamSessionRunner({
           topic: item.domain,
           student_answer: answer,
           student_answer_image: answerImageDataUrl || undefined,
+          student_answer_image_text: photoText,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");

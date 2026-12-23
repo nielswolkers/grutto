@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Upload } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createStudySet } from "@/lib/studySets";
+import { recognizeImageText } from "@/lib/imageTextRecognition";
 import { toast } from "sonner";
 
 interface SubjectOption { id: string; name: string; emoji: string; }
@@ -39,8 +40,9 @@ export default function ImportStudySetDialog({ open, onClose, subjects, defaultS
     setLoading(true);
     try {
       const base64 = await fileToBase64(file);
+      const extractedText = file.type.startsWith("image/") ? await recognizeImageText(file) : undefined;
       const { data, error } = await supabase.functions.invoke("extract-studyset", {
-        body: { fileBase64: base64, mimeType: file.type, fileName: file.name },
+        body: { fileBase64: base64, mimeType: file.type, fileName: file.name, extractedText },
       });
       if (error) throw error;
       if (!data?.cards || !Array.isArray(data.cards) || data.cards.length === 0) {
