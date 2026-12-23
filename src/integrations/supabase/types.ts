@@ -2116,6 +2116,10 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
+      is_username_available: {
+        Args: { p_username: string }
+        Returns: boolean
+      }
       is_study_set_group_share_owner: {
         Args: { p_group_share_id: string }
         Returns: boolean
