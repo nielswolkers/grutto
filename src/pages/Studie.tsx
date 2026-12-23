@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Users, X, UserPlus, Play, Pause, Clock, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy, BarChart3 } from "lucide-react";
+import { Plus, Users, X, UserPlus, Play, Pause, Clock, ArrowLeft, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Lock, Globe, Square, Trophy, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -35,7 +35,6 @@ interface StudyGroup {
   bio: string | null;
   owner_id: string;
   avatar_url: string | null;
-  banner_url: string | null;
   is_public: boolean;
   created_at: string;
   members?: GroupMember[];
@@ -223,9 +222,7 @@ export default function Studie() {
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const editAvatarInputRef = useRef<HTMLInputElement>(null);
-  const editBannerInputRef = useRef<HTMLInputElement>(null);
   const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
-  const [uploadingGroupBanner, setUploadingGroupBanner] = useState(false);
 
   // Invite dialog
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -861,7 +858,7 @@ export default function Studie() {
       const [ownedResult, memberResult, adminResult] = await Promise.all([
         supabase
           .from("study_groups")
-          .select("id, name, bio, owner_id, avatar_url, banner_url, is_public, created_at")
+          .select("id, name, bio, owner_id, avatar_url, is_public, created_at")
           .eq("owner_id", user.id),
         supabase
           .from("group_members")
@@ -887,7 +884,7 @@ export default function Studie() {
       if (relatedGroupIds.length > 0) {
         const { data, error } = await supabase
           .from("study_groups")
-          .select("id, name, bio, owner_id, avatar_url, banner_url, is_public, created_at")
+          .select("id, name, bio, owner_id, avatar_url, is_public, created_at")
           .in("id", relatedGroupIds);
         if (error) throw error;
         joinedGroups = (data || []).map((group) => ({
@@ -1224,48 +1221,6 @@ export default function Studie() {
     }
   };
 
-  const handleEditGroupBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedGroup) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error("Alleen afbeeldingen zijn toegestaan");
-      return;
-    }
-
-    setUploadingGroupBanner(true);
-    try {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `${user!.id}/group-banners/${selectedGroup.id}-${Date.now()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('user-files')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: urlData } = supabase.storage
-        .from('user-files')
-        .getPublicUrl(filePath);
-
-      const { error: updateError } = await supabase
-        .from('study_groups')
-        .update({ banner_url: urlData.publicUrl })
-        .eq('id', selectedGroup.id);
-
-      if (updateError) throw updateError;
-
-      toast.success("Groepsbanner bijgewerkt");
-      loadGroups();
-      setSelectedGroup(prev => prev ? { ...prev, banner_url: urlData.publicUrl } : null);
-    } catch (error) {
-      console.error("Banner upload error:", error);
-      toast.error("Kon groepsbanner niet uploaden");
-    } finally {
-      setUploadingGroupBanner(false);
-    }
-  };
-
   const saveGroupEdit = async () => {
     if (!selectedGroup || !editGroupName.trim()) return;
 
@@ -1346,62 +1301,57 @@ export default function Studie() {
 
     return (
       <div className="w-full max-w-full min-w-0">
-        {/* Group Banner */}
-        <div className="relative h-48 rounded-2xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
-          {selectedGroup.banner_url && (
-            <img
-              src={selectedGroup.banner_url}
-              alt="Group banner"
-              className="w-full h-full object-cover"
-            />
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSelectedGroup(null)}
-            className="absolute top-3 left-3 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background/90"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </Button>
-        </div>
-
-        {/* Avatar positioned exactly halfway on banner (decreased by 10%) */}
-        <div className="relative flex justify-start px-8" style={{ marginTop: '-3.9375rem', zIndex: 10 }}>
-          <div className="relative inline-block">
-            <Avatar className="border-4 border-background shadow-xl ring-4 ring-background bg-background" style={{ width: '7.875rem', height: '7.875rem' }}>
-              {selectedGroup.avatar_url ? (
-                <AvatarImage src={selectedGroup.avatar_url} className="object-cover" />
-              ) : null}
-              <AvatarFallback className="bg-background text-primary text-3xl">
-                <Users className="w-10 h-10" />
-              </AvatarFallback>
-            </Avatar>
-            {unreadGroupIds.has(selectedGroup.id) && (
-              <span className="absolute right-1 top-1 h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
-            )}
-          </div>
-        </div>
-
-        {/* Group Title and Actions */}
-        <div className="flex items-start justify-between mb-4 mt-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-bold text-foreground">{selectedGroup.name}</h1>
-              {/* Only show verified badge for PUBLIC groups */}
-              {selectedGroup.is_public && verifiedGroupIds.includes(selectedGroup.id) && <VerifiedBadge />}
+        <div className="mb-6 flex w-full min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSelectedGroup(null)}
+                className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                title="Terug"
+                aria-label="Terug"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
             </div>
-            <p className="text-muted-foreground">
-              {acceptedMembers.length + 1} leden
-            </p>
+
+            <div className="relative shrink-0">
+              <Avatar className="h-11 w-11 border-2 border-background bg-background shadow-sm">
+                {selectedGroup.avatar_url ? (
+                  <AvatarImage src={selectedGroup.avatar_url} className="object-cover" />
+                ) : null}
+                <AvatarFallback className="bg-background text-primary">
+                  <Users className="h-5 w-5" />
+                </AvatarFallback>
+              </Avatar>
+              {unreadGroupIds.has(selectedGroup.id) && (
+                <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-red-500 ring-2 ring-background" />
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate whitespace-nowrap text-3xl font-bold text-foreground" title={selectedGroup.name}>{selectedGroup.name}</h1>
+                {selectedGroup.is_public && verifiedGroupIds.includes(selectedGroup.id) && <VerifiedBadge />}
+              </div>
+              <p className="text-muted-foreground">{acceptedMembers.length + 1} leden</p>
+            </div>
           </div>
 
           {isOwner && (
-            <div className="flex items-center gap-2">
+            <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
               <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" className="rounded-full gap-2">
-                    <UserPlus className="w-4 h-4" />
-                    Nodig leden uit
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    title="Nodig leden uit"
+                    aria-label="Nodig leden uit"
+                  >
+                    <UserPlus className="h-4 w-4" />
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
@@ -1434,8 +1384,15 @@ export default function Studie() {
                 }
               }}>
                 <DialogTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full">
-                    <Settings className="w-5 h-5" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                    title="Groepinstellingen"
+                    aria-label="Groepinstellingen"
+                  >
+                    <Settings className="h-4 w-4" />
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
@@ -1473,31 +1430,6 @@ export default function Studie() {
                           className="hidden"
                         />
                       </div>
-                    </div>
-
-                    {/* Banner editing */}
-                    <div className="space-y-2">
-                      <Label>Banner afbeelding</Label>
-                      <Button
-                        variant="outline"
-                        className="w-full gap-2"
-                        onClick={() => editBannerInputRef.current?.click()}
-                        disabled={uploadingGroupBanner}
-                      >
-                        {uploadingGroupBanner ? (
-                          <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                        ) : (
-                          <Camera className="w-4 h-4" />
-                        )}
-                        Banner wijzigen
-                      </Button>
-                      <input
-                        ref={editBannerInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleEditGroupBannerUpload}
-                        className="hidden"
-                      />
                     </div>
 
                     <div className="space-y-2">
@@ -1581,6 +1513,8 @@ export default function Studie() {
               </Dialog>
             </div>
           )}
+        </div>
+
         </div>
 
         {/* Tabs - styled like Dag/Week/Maand selector */}
