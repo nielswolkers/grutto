@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,9 @@ interface Props {
 export function UserPicker({ selected, onChange, excludeIds = [], mutualOnly = true }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickedUser[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchRequestRef = useRef(0);
   const [myId, setMyId] = useState<string | null>(null);
   const [mutualIds, setMutualIds] = useState<Set<string>>(new Set());
   const [followsLoaded, setFollowsLoaded] = useState(false);
@@ -104,27 +107,71 @@ export function UserPicker({ selected, onChange, excludeIds = [], mutualOnly = t
     selected.some((s) => s.id === id);
 
   useEffect(() => {
-    if (!followsLoaded || query.trim().length < 2) {
+    const normalizedQuery = query.trim();
+    const requestId = ++searchRequestRef.current;
+
+    if (!followsLoaded || normalizedQuery.length < 2) {
       setResults([]);
+      setIsSearching(false);
+      setSearchError(null);
       return;
     }
+
     const t = setTimeout(async () => {
-      const q = query.trim().toLowerCase().replace(/[%,()]/g, "");
-      const { data } = await supabase
-        .from("profiles")
-        .select("user_id, username, display_name, full_name, avatar_url")
-        .or(`username.ilike.%${q}%,display_name.ilike.%${q}%,full_name.ilike.%${q}%`)
-        .limit(50);
-      setResults((data || [])
-        .filter((p: any) => !mutualOnly || mutualIds.has(p.user_id))
-        .map((p: any) => ({
-          id: p.user_id,
-          username: p.username,
-          name: p.display_name || p.full_name || p.username,
-          avatar_url: p.avatar_url,
-        })));
+      setIsSearching(true);
+      setSearchError(null);
+
+      try {
+        let data;
+        let error;
+
+        if (!mutualOnly) {
+          // Group invitations may include users who are not mutual connections.
+          // The RPC returns only the small set of profile fields needed by this picker.
+          const result = await supabase.rpc("search_profiles_for_group_invite", {
+            p_query: normalizedQuery,
+            p_limit: 50,
+          });
+          data = result.data;
+          error = result.error;
+        } else {
+          const q = normalizedQuery.replace(/[%,()]/g, "");
+          const result = await supabase
+            .from("profiles")
+            .select("user_id, username, display_name, full_name, avatar_url")
+            .or(`username.ilike.%${q}%,display_name.ilike.%${q}%,full_name.ilike.%${q}%`)
+            .limit(50);
+          data = result.data;
+          error = result.error;
+        }
+
+        if (error) throw error;
+
+        const mapped = (data || [])
+          .filter((profile) => !mutualOnly || mutualIds.has(profile.user_id))
+          .map((profile) => ({
+            id: profile.user_id,
+            username: profile.username || "",
+            name: profile.display_name || profile.full_name || profile.username || "Grutto-gebruiker",
+            avatar_url: profile.avatar_url,
+          }));
+
+        if (requestId === searchRequestRef.current) setResults(mapped);
+      } catch (error) {
+        console.error("User search failed:", error);
+        if (requestId === searchRequestRef.current) {
+          setResults([]);
+          setSearchError("Gebruikers zoeken is mislukt. Probeer het opnieuw.");
+        }
+      } finally {
+        if (requestId === searchRequestRef.current) setIsSearching(false);
+      }
     }, 250);
-    return () => clearTimeout(t);
+
+    return () => {
+      clearTimeout(t);
+      if (searchRequestRef.current === requestId) searchRequestRef.current += 1;
+    };
   }, [query, mutualIds, followsLoaded, mutualOnly]);
 
   const add = (u: PickedUser) => { onChange([...selected, u]); setQuery(""); setResults([]); };
@@ -167,7 +214,13 @@ export function UserPicker({ selected, onChange, excludeIds = [], mutualOnly = t
           )}
         </div>
       )}
-      {query.trim().length >= 2 && followsLoaded && visibleResults.length === 0 && (
+      {query.trim().length >= 2 && isSearching && visibleResults.length === 0 && (
+        <p className="text-sm text-muted-foreground">Zoeken...</p>
+      )}
+      {query.trim().length >= 2 && searchError && (
+        <p role="alert" className="text-sm text-destructive">{searchError}</p>
+      )}
+      {query.trim().length >= 2 && followsLoaded && !isSearching && !searchError && visibleResults.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {mutualOnly ? "Geen wederzijdse volgers gevonden" : "Geen gebruikers gevonden"}
         </p>
