@@ -1,15 +1,29 @@
 project_id = "xkdzglssefrlzkbnzerd"
 
-[functions.scholar-chat]
+# All currently deployed standalone Edge Functions.
+# Keep JWT verification enabled; these functions expect an authenticated app user.
+[functions.fetch-ics]
 verify_jwt = true
 
-[functions.mcp]
-verify_jwt = false
+[functions.scholar-chat]
+verify_jwt = true
 
 [functions.exam-catalog]
 verify_jwt = true
 
 [functions.exam-coach]
+verify_jwt = true
+
+[functions.extract-studyset]
+verify_jwt = true
+
+[functions.username-login]
+verify_jwt = true
+
+[functions.google-calendar-callback]
+verify_jwt = true
+
+[functions.google-calendar-events]
 verify_jwt = true
 
 [auth.email.template.recovery]
