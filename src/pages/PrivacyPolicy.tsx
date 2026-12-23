@@ -1,0 +1,173 @@
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import gruttoLogo from "@/assets/grutto-logo.png";
+
+const updated = "23 december 2026";
+
+export default function PrivacyPolicy() {
+  return (
+    <main className="min-h-screen bg-[#f7faf7] text-[#26352a]">
+      <header className="border-b border-[#e5ece6] bg-white">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+          <Link to="/" className="flex items-center gap-3">
+            <img src={gruttoLogo} alt="Grutto" className="h-8 w-auto object-contain" />
+            <span className="text-sm font-semibold">Grutto</span>
+          </Link>
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#53715b] hover:text-[#1f6b3b]">
+            <ArrowLeft className="h-4 w-4" /> Terug naar startpagina
+          </Link>
+        </div>
+      </header>
+
+      <article className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
+        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-[#d6e8d9] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#367549]">
+          <ShieldCheck className="h-4 w-4" /> Privacy en gegevensbescherming
+        </div>
+        <h1 className="text-4xl font-semibold tracking-tight text-[#1d3525] sm:text-5xl">Privacyverklaring</h1>
+        <p className="mt-4 text-sm text-[#829087]">Laatst bijgewerkt: {updated}</p>
+        <p className="mt-7 text-lg leading-8 text-[#5d6e62]">
+          Deze privacyverklaring legt uit welke persoonsgegevens Grutto verwerkt wanneer je de Grutto Study App gebruikt, waarom dat gebeurt en welke keuzes en rechten je hebt.
+        </p>
+
+        <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
+          <p className="font-semibold">Contactgegevens beheerder nog invullen</p>
+          <p className="mt-1">Voor publicatie en Google OAuth-verificatie moet de beheerder van Grutto hieronder zijn officiële naam of organisatienaam, correspondentieadres en een bestaand privacycontactadres invullen. Deze gegevens zijn niet uit de applicatiecode af te leiden en zijn daarom niet verzonnen.</p>
+        </div>
+
+        <div className="prose prose-slate mt-10 max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-[#24392b] prose-p:leading-7 prose-li:leading-7 prose-a:text-[#277447]">
+          <h2>1. Wie is verantwoordelijk?</h2>
+          <p>
+            De verwerkingsverantwoordelijke voor Grutto Study App is:
+          </p>
+          <ul>
+            <li><strong>Naam/organisatie:</strong> [VUL OFFICIËLE NAAM OF ORGANISATIE IN]</li>
+            <li><strong>Correspondentieadres:</strong> [VUL POSTADRES IN]</li>
+            <li><strong>Privacycontact:</strong> [VUL EEN BESTAAND CONTACTE-MAILADRES IN]</li>
+          </ul>
+          <p>
+            In deze verklaring betekent “Grutto”, “we” of “wij” de beheerder van de Grutto Study App. Grutto is een digitale studieomgeving voor het organiseren van schoolwerk, cijfers, agenda’s, studiemateriaal en samenwerking.
+          </p>
+
+          <h2>2. Welke gegevens verwerken we?</h2>
+          <p>Afhankelijk van de functies die je gebruikt, kunnen we de volgende categorieën gegevens verwerken:</p>
+          <ul>
+            <li><strong>Account- en profielgegevens:</strong> e-mailadres, account-ID, gebruikersnaam, naam, weergavenaam, eventueel schoolnaam, profielfoto en je keuze voor een openbaar of privéprofiel.</li>
+            <li><strong>School- en studiegegevens:</strong> vakken, cijfers en resultaten, schooljaren, examendoelen en voortgang, taken, deadlines, studie-uren, notities, studiesets, flashcards en whiteboards die je zelf toevoegt of importeert.</li>
+            <li><strong>Bestanden:</strong> bestanden en afbeeldingen die je uploadt, plus de bestandsnaam en gegevens die nodig zijn om het bestand op te slaan en weer te geven.</li>
+            <li><strong>Sociale gegevens:</strong> gevolgde accounts, volgers, lidmaatschap van studiegroepen, groepsberichten, gedeelde studiesets, posts en meldingen.</li>
+            <li><strong>Agenda-informatie:</strong> afspraken die je in Grutto maakt, deadlines en gegevens uit agenda’s die je zelf koppelt via een ICS-feed of een andere beschikbare integratie.</li>
+            <li><strong>Technische gegevens:</strong> sessie- en authenticatiegegevens, instellingen die in je browser worden bewaard en technische informatie die nodig is om de dienst, beveiliging en foutopsporing te laten werken.</li>
+          </ul>
+          <p>Je bepaalt zelf welke inhoud je toevoegt en, waar de functie dat ondersteunt, met wie je die deelt. Plaats geen wachtwoorden, bijzondere persoonsgegevens of andere zeer gevoelige informatie in notities, bestanden, groepsberichten of AI-prompts.</p>
+
+          <h2>3. Gegevens uit gekoppelde diensten</h2>
+          <h3>Google Agenda</h3>
+          <p>
+            Als je Google Agenda zelf koppelt, vraagt Grutto via Google OAuth om de volgende rechten:
+          </p>
+          <ul>
+            <li><code>https://www.googleapis.com/auth/calendar.readonly</code>: de agenda’s en afspraken kunnen lezen; Grutto kan hiermee geen afspraken aanmaken, wijzigen of verwijderen in Google Agenda.</li>
+            <li><code>https://www.googleapis.com/auth/userinfo.email</code> en <code>https://www.googleapis.com/auth/userinfo.profile</code>: je Google-e-mailadres en basisprofielgegevens ophalen om de koppeling te identificeren.</li>
+          </ul>
+          <p>
+            Grutto haalt agenda-overzichten en afspraakgegevens op om ze in de Grutto-agenda te tonen. De opgehaalde afspraakgegevens die Grutto in de agenda gebruikt omvatten onder meer titel, begin- en eindtijd, of een afspraak de hele dag duurt en de naam en kleur van de agenda. De koppeling bewaart het Google-e-mailadres en de naam, samen met een OAuth-toegangstoken en vernieuwingstoken, in de Grutto-backend. De tokens worden uitsluitend gebruikt om de koppeling in stand te houden en de gevraagde agenda-informatie bij Google op te halen.
+          </p>
+          <p>
+            <strong>Google Agenda-afspraken worden niet opgenomen in prompts aan Grutto AI en worden niet doorgestuurd naar de AI-gateway.</strong> Grutto gebruikt Google API-gegevens niet voor advertenties, verkoop, profilering voor commerciële doeleinden of het trainen, ontwikkelen of verbeteren van algemene AI- of machinelearningmodellen. Google Agenda-gegevens worden alleen gebruikt voor de agenda-functionaliteit die je zelf activeert.
+          </p>
+          <p>
+            Je kunt de koppeling in je Grutto-account ontkoppelen. Bij een geslaagde ontkoppeling verwijdert Grutto de opgeslagen koppeling en tokens uit de actieve database. Je kunt daarnaast de toegang van Grutto intrekken via de beveiligingsinstellingen van je Google-account. Meer informatie: <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>.
+          </p>
+
+          <h3>Spotify</h3>
+          <p>
+            Als je Spotify koppelt, kan Grutto op basis van de door jou verleende Spotify-rechten account- en profielinformatie, e-mailadres, recent afgespeelde muziek, top-items en actuele afspeelstatus ophalen om de Spotify-integratie en spelerfuncties te leveren. OAuth-tokens worden gebruikt om de verbinding te onderhouden. Je kunt Spotify in je account ontkoppelen en de toegang ook bij Spotify intrekken.
+          </p>
+
+          <h3>Magister en andere agenda’s</h3>
+          <p>
+            In de desktop-app kun je Magister koppelen om schooljaren, vakken en cijfers te synchroniseren. De daarvoor benodigde koppelinformatie en geïmporteerde schoolgegevens worden aan je Grutto-account gekoppeld. Je kunt de Magister-koppeling vanuit Grutto verbreken. Voor andere agenda’s kun je, waar beschikbaar, een ICS-adres invoeren. Zo’n adres kan toegang geven tot je agenda en wordt daarom als vertrouwelijke koppelingsinformatie behandeld.
+          </p>
+
+          <h2>4. Grutto AI en externe verwerkers</h2>
+          <p>
+            Grutto AI is een optionele functie. Wanneer je de assistent gebruikt, worden je prompt en relevante gespreksgeschiedenis verwerkt om een antwoord te maken. Afhankelijk van je vraag kan Grutto ook relevante Grutto-informatie meesturen, zoals taken, eigen Grutto-agenda-afspraken, gekoppelde ICS-agenda-informatie, studiesets, flashcards of whiteboard-inhoud. Bestanden of afbeeldingen die je zelf aan een AI-gesprek toevoegt, worden eveneens verwerkt voor dat gesprek.
+          </p>
+          <p>
+            De huidige AI-aanroep loopt via de Lovable AI Gateway en gebruikt het model Google Gemini 2.5 Flash. De gateway en modelaanbieder verwerken de inhoud die nodig is om het antwoord te genereren. De verwerking en eventuele bewaartermijnen bij deze partijen zijn mede afhankelijk van hun actuele voorwaarden en configuratie. De relevante links zijn <a href="https://lovable.dev/privacy" target="_blank" rel="noreferrer">Lovable Privacy Policy</a> en <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Google Gemini API-voorwaarden</a>.
+          </p>
+          <p>
+            Google Agenda-gegevens die via de Google Calendar API zijn verkregen, worden uitdrukkelijk uitgesloten van de AI-context. Grutto gebruikt zulke gegevens niet om algemene AI-modellen te trainen of te verbeteren. De AI-assistent kan wel gegevens verwerken die je zelf in Grutto hebt geplaatst of uit andere agenda-integraties hebt geïmporteerd, voor zover die gegevens nodig zijn om je vraag te beantwoorden.
+          </p>
+
+          <h2>5. Waarom en op welke grondslag gebruiken we gegevens?</h2>
+          <ul>
+            <li><strong>De dienst leveren:</strong> om je account te beheren en functies zoals agenda, cijfers, taken, bestanden, studiesets, groepen en meldingen te laten werken.</li>
+            <li><strong>Door jou gevraagde koppelingen uitvoeren:</strong> om Google Agenda, Spotify, Magister of andere agenda’s te verbinden en de functies te leveren die je activeert.</li>
+            <li><strong>AI-antwoorden leveren:</strong> om een antwoord te maken wanneer je Grutto AI zelf gebruikt.</li>
+            <li><strong>Beveiliging en betrouwbaarheid:</strong> om misbruik te voorkomen, storingen te onderzoeken en de dienst te beveiligen.</li>
+            <li><strong>Wettelijke verplichtingen:</strong> wanneer we gegevens moeten bewaren of verstrekken om aan de wet te voldoen.</li>
+          </ul>
+          <p>
+            Afhankelijk van de verwerking baseren we dit op de uitvoering van de overeenkomst of van een door jou gevraagde functie, jouw toestemming voor optionele koppelingen, ons gerechtvaardigd belang bij een veilige en goed werkende dienst, of een wettelijke verplichting. Wanneer verwerking op toestemming berust, kun je die toestemming intrekken; dat heeft geen terugwerkende kracht.
+          </p>
+
+          <h2>6. Met wie delen we gegevens?</h2>
+          <p>
+            We verkopen je persoonsgegevens niet. We delen gegevens alleen voor zover dat nodig is om de door jou gebruikte functies te leveren, de dienst te beveiligen of aan de wet te voldoen. Dit kan onder meer betekenen:
+          </p>
+          <ul>
+            <li><strong>Supabase:</strong> authenticatie, database, bestandsopslag en serverfuncties van Grutto.</li>
+            <li><strong>Lovable AI Gateway en de betreffende AI-modelaanbieder:</strong> prompts en geselecteerde Grutto-context voor Grutto AI, wanneer je die functie gebruikt.</li>
+            <li><strong>Google:</strong> OAuth en Google Calendar API voor de Google Agenda-koppeling die jij activeert.</li>
+            <li><strong>Spotify:</strong> de Spotify API wanneer je Spotify koppelt.</li>
+            <li><strong>Magister en agenda-aanbieders:</strong> voor synchronisatie die je zelf start of activeert.</li>
+            <li><strong>Onderzoeksdiensten:</strong> Grutto AI kan OpenAlex gebruiken voor wetenschappelijke zoekresultaten en Firecrawl voor webzoekopdrachten. Je vraag en zoektermen kunnen daarvoor worden verwerkt.</li>
+          </ul>
+          <p>
+            Deze dienstverleners verwerken gegevens volgens hun eigen voorwaarden en, waar van toepassing, afspraken voor gegevensverwerking. Als gegevens buiten de Europese Economische Ruimte worden verwerkt, moeten de daarvoor vereiste wettelijke waarborgen worden toegepast.
+          </p>
+
+          <h2>7. Delen met andere Grutto-gebruikers</h2>
+          <p>
+            Afhankelijk van je privacyinstellingen kunnen andere gebruikers bepaalde profielgegevens zien, je volgen, je groepslidmaatschap zien of inhoud bekijken die je in een studiegroep, community of gedeelde studieset plaatst. Deel alleen materiaal dat je met die personen wilt delen. Inhoud die je zelf openbaar maakt of met een groep deelt, kan door leden van die groep worden ingezien.
+          </p>
+
+          <h2>8. Bewaartermijnen en verwijderen</h2>
+          <p>
+            We bewaren account- en studiegegevens zolang dat nodig is om je account en de bijbehorende functies te leveren. Berichten, bestanden, resultaten en andere inhoud blijven beschikbaar zolang ze onderdeel zijn van je account of gedeelde activiteiten, tenzij je ze verwijdert of om verwijdering vraagt. Koppelingsgegevens worden verwijderd wanneer je de betreffende koppeling succesvol verbreekt. Sommige gegevens kunnen langer worden bewaard wanneer dat noodzakelijk is voor beveiliging, geschilafhandeling of een wettelijke verplichting. Technische back-ups kunnen nog tijdelijk gegevens bevatten voordat ze volgens de normale back-upcyclus worden overschreven.
+          </p>
+          <p>
+            Voor inzage, correctie of verwijdering kun je contact opnemen via het privacycontact bovenaan deze verklaring. Vermeld daarbij het e-mailadres van je Grutto-account en beschrijf je verzoek. We kunnen je vragen je identiteit te bevestigen voordat we gegevens verstrekken of verwijderen.
+          </p>
+
+          <h2>9. Beveiliging</h2>
+          <p>
+            Grutto gebruikt HTTPS voor netwerkverbindingen en toegangsbeperkingen om gegevens per account te scheiden. OAuth-tokens worden in de backend opgeslagen en gebruikt voor de betreffende integratie. Geen enkele online dienst kan absolute veiligheid garanderen; houd je wachtwoord geheim en meld vermoedelijke beveiligingsproblemen via het privacycontact.
+          </p>
+
+          <h2>10. Jouw privacyrechten</h2>
+          <p>
+            Onder de AVG kun je, afhankelijk van de omstandigheden, verzoeken om inzage, correctie, verwijdering, beperking van verwerking, overdraagbaarheid van gegevens of bezwaar maken tegen verwerking. Wanneer we gegevens op basis van toestemming verwerken, kun je die toestemming intrekken. Je hebt ook het recht een klacht in te dienen bij de <a href="https://www.autoriteitpersoonsgegevens.nl/" target="_blank" rel="noreferrer">Autoriteit Persoonsgegevens</a>.
+          </p>
+
+          <h2>11. Cookies en lokale opslag</h2>
+          <p>
+            Grutto gebruikt browseropslag voor noodzakelijke sessie- en authenticatiegegevens, voorkeuren en de werking van functies die je activeert. Voorbeelden zijn de weergavevoorkeuren, de status van Grutto AI en technische gegevens van gekoppelde diensten. Verwijdering van browsergegevens kan ervoor zorgen dat je opnieuw moet inloggen of koppelingen opnieuw moet instellen.
+          </p>
+
+          <h2>12. Wijzigingen</h2>
+          <p>
+            We kunnen deze privacyverklaring bijwerken wanneer Grutto verandert of wanneer wet- en regelgeving dat vereist. De datum bovenaan geeft aan wanneer de verklaring voor het laatst is bijgewerkt. Bij wezenlijke wijzigingen in het gebruik van gekoppelde Google-gegevens informeren we je en vragen we waar nodig opnieuw om toestemming voordat we die nieuwe verwerking starten.
+          </p>
+        </div>
+
+        <div className="mt-12 border-t border-[#e2eae3] pt-6 text-sm text-[#7b897f]">
+          <Link to="/" className="inline-flex items-center gap-2 font-semibold text-[#367549] hover:text-[#1f6b3b]">
+            <ArrowLeft className="h-4 w-4" /> Terug naar Grutto
+          </Link>
+        </div>
+      </article>
+    </main>
+  );
+}
