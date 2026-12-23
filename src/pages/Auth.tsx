@@ -146,29 +146,29 @@ export default function Auth() {
   }, [navigate, nextPath, forgotPassword]);
 
   const checkUsernameAvailability = async (usernameToCheck: string): Promise<boolean> => {
-    if (!usernameToCheck || usernameToCheck.length < 3) {
+    const normalizedUsername = usernameToCheck.trim().toLowerCase();
+    if (!normalizedUsername || normalizedUsername.length < 3) {
       setUsernameError('Gebruikersnaam moet minimaal 3 tekens bevatten');
       return false;
     }
 
-    const usernameRegex = /^[a-zA-Z0-9_]+$/;
-    if (!usernameRegex.test(usernameToCheck)) {
+    const usernameRegex = /^[a-z0-9_]+$/;
+    if (!usernameRegex.test(normalizedUsername)) {
       setUsernameError('Alleen letters, cijfers en underscores toegestaan');
       return false;
     }
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('username')
-      .eq('username', usernameToCheck.toLowerCase())
-      .maybeSingle();
+    const { data: isAvailable, error } = await supabase.rpc('is_username_available', {
+      p_username: normalizedUsername,
+    });
 
     if (error) {
-      console.error('Error checking username:', error);
+      console.error('Error checking username availability:', error);
+      setUsernameError('Gebruikersnaam controleren is tijdelijk niet mogelijk. Probeer opnieuw.');
       return false;
     }
 
-    if (data) {
+    if (!isAvailable) {
       setUsernameError('Deze gebruikersnaam is al in gebruik');
       return false;
     }
@@ -232,32 +232,21 @@ export default function Auth() {
 
         // Sign up user
         const { data: authData, error: authError } = await supabase.auth.signUp({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: new URL('/auth', window.location.origin).toString(),
             data: {
               full_name: fullName,
-              username: username.toLowerCase(),
+              username: username.trim().toLowerCase(),
               school_name: schoolName || null,
             },
           },
         });
         if (authError) throw authError;
 
-        // Create profile
-        if (authData.user) {
-          const { error: profileError } = await supabase.from('profiles').insert({
-            user_id: authData.user.id,
-            full_name: fullName,
-            username: username.toLowerCase(),
-            display_name: fullName.split(' ')[0],
-          });
-
-          if (profileError) {
-            console.error('Profile creation error:', profileError);
-          }
-        }
+        // Create the profile only after a session is established. With email confirmation
+        // enabled, the /auth callback will call ensureProfileForUser() after verification.
 
         toast({ title: 'Account aangemaakt!', description: authData.session ? 'Je bent succesvol geregistreerd.' : 'Controleer je e-mail om je account te bevestigen.' });
       }
