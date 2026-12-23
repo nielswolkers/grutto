@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect as useMagEffect } from 'react';
 import { autoSync } from '@/lib/magister';
@@ -26,6 +26,7 @@ export default function DashboardLayout() {
       return true;
     }
   });
+  const gruttoAiEnabledRef = useRef(gruttoAiEnabled);
   const [aiEnableAnimationId, setAiEnableAnimationId] = useState(0);
   const [showAiEnableBorderGlow, setShowAiEnableBorderGlow] = useState(false);
 
@@ -58,12 +59,18 @@ export default function DashboardLayout() {
   }, []);
 
   useMagEffect(() => {
+    const applyPreference = (enabled: boolean, animateEnable: boolean) => {
+      const wasEnabled = gruttoAiEnabledRef.current;
+      if (wasEnabled === enabled) return;
+      gruttoAiEnabledRef.current = enabled;
+      setGruttoAiEnabled(enabled);
+      if (enabled && animateEnable) setAiEnableAnimationId((current) => current + 1);
+      if (!enabled) setShowAiEnableBorderGlow(false);
+    };
+
     const handlePreferenceChange = (event: Event) => {
       const enabled = (event as CustomEvent<{ enabled?: boolean }>).detail?.enabled;
-      if (typeof enabled !== "boolean") return;
-      setGruttoAiEnabled(enabled);
-      if (enabled) setAiEnableAnimationId((current) => current + 1);
-      else setShowAiEnableBorderGlow(false);
+      if (typeof enabled === "boolean") applyPreference(enabled, true);
     };
     const handleStorageChange = (event: StorageEvent) => {
       if (event.key === "grutto_ai_enabled" || event.key === null) {
@@ -73,9 +80,8 @@ export default function DashboardLayout() {
         } catch {
           enabled = true;
         }
-        setGruttoAiEnabled(enabled);
-        if (enabled) setAiEnableAnimationId((current) => current + 1);
-        else setShowAiEnableBorderGlow(false);
+        // Cross-tab preference sync changes visibility, but does not replay the activation effect.
+        applyPreference(enabled, false);
       }
     };
     window.addEventListener("grutto-ai-enabled-change", handlePreferenceChange);
@@ -101,7 +107,7 @@ export default function DashboardLayout() {
       </main>
 
       {/* One shared Grutto AI launcher and assistant panel on every protected page. */}
-      {gruttoAiEnabled && <GlobalGruttoAI />}
+      {gruttoAiEnabled && <GlobalGruttoAI activationKey={aiEnableAnimationId} />}
 
       {/* Playback Bar */}
       {shouldShowPlaybar && !isExpanded && (
