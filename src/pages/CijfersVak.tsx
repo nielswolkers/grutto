@@ -21,7 +21,7 @@ export default function CijfersVak() {
   const average = year?.course_averages.find((a) => a.course === name)?.average;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
+    <div className="w-full max-w-full space-y-6">
       <div className="flex items-center gap-3">
         <button onClick={back} aria-label="Terug" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-secondary"><ArrowLeft className="h-5 w-5" /></button>
         <div className="flex-1"><h1 className="text-4xl font-bold">{name}</h1><p className="text-sm text-muted-foreground">{year ? classOf(year.label) : ""} · Gemiddelde {average ?? "—"}</p></div>
