@@ -1337,8 +1337,27 @@ export default function Studie() {
             </div>
           </div>
 
-          {isOwner && (
-            <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
+          <div className="mr-24 flex shrink-0 items-center gap-2">
+            <div className="inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveTab("ranking")}
+                className={"h-9 gap-2 rounded-full px-3 " + (currentTab === "ranking"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}
+                aria-pressed={currentTab === "ranking"}
+                title="Ranglijst"
+                aria-label="Ranglijst"
+              >
+                <Trophy className="h-4 w-4" />
+                Ranglijst
+              </Button>
+            </div>
+
+            {isOwner && (
+            <div className="inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
               <Dialog open={editDialogOpen} onOpenChange={(open) => {
                 setEditDialogOpen(open);
                 if (open) {
@@ -1491,7 +1510,8 @@ export default function Studie() {
                 </DialogContent>
               </Dialog>
             </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Tabs - styled like Dag/Week/Maand selector */}
@@ -1500,7 +1520,6 @@ export default function Studie() {
             {[
               // Only show Leden tab for private groups OR if user is admin in public groups
               ...((selectedGroup.is_public && !isOwner) ? [] : [{ value: 'members', label: 'Leden', icon: Users }]),
-              { value: 'ranking', label: 'Ranglijst', icon: Trophy },
               { value: 'posts', label: 'Posts', icon: Newspaper },
             ].map((tab) => (
               <button 
