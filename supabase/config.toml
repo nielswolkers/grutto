@@ -26,6 +26,10 @@ verify_jwt = true
 [functions.google-calendar-events]
 verify_jwt = true
 
+[auth.email.template.confirmation]
+subject = "Bevestig je Grutto-account"
+content_path = "./supabase/templates/confirmation.html"
+
 [auth.email.template.recovery]
 subject = "Stel je nieuwe Grutto-wachtwoord in"
 content_path = "./supabase/templates/recovery.html"
