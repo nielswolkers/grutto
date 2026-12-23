@@ -36,7 +36,9 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     .split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 2);
 
   let includedCards = 0;
-  const maxCardsInContext = 1000;
+  // Keep the full set of first-party flashcards available to the assistant.
+  // The query above caps at 5,000 rows and returns completeness metadata below.
+  const maxCardsInContext = 5000;
   const sets = visible.map((row: any) => {
     const set = row.study_sets;
     const subjectId = row.subject_id ?? (set.owner_id === userId ? set.subject_id : null);
@@ -46,7 +48,7 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
       ...cards.flatMap((card: any) => [card.term, card.definition]),
     ].join(" ").toLocaleLowerCase("nl-NL");
     const matches = !terms.length || terms.some((term) => haystack.includes(term));
-    const selectedCards = includeCards && matches ? cards.slice(0, Math.min(100, Math.max(0, maxCardsInContext - includedCards))) : [];
+    const selectedCards = includeCards && matches ? cards.slice(0, Math.max(0, maxCardsInContext - includedCards)) : [];
     includedCards += selectedCards.length;
     return {
       id: set.id,
