@@ -1,4 +1,4 @@
-name: Deploy Grutto Supabase Edge Functions
+name: Deploy Grutto AI to standalone Supabase
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: grutto-edge-deploy-new-supabase
+  group: grutto-ai-deploy-standalone
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy Grutto Edge Functions to standalone Supabase
+    name: Deploy Cloudflare-backed Grutto AI
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -35,5 +35,12 @@ jobs:
         with:
           version: v2.stable
 
-      - name: Deploy all Grutto Edge Functions
-        run: supabase functions deploy --project-ref xkdzglssefrlzkbnzerd --use-api
+      - name: Deploy core AI and exam catalog functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for function in scholar-chat exam-coach extract-studyset exam-catalog; do
+            echo "::group::Deploying ${function}"
+            supabase functions deploy "${function}" --project-ref xkdzglssefrlzkbnzerd --use-api
+            echo "::endgroup::"
+          done
