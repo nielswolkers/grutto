@@ -136,6 +136,7 @@ const Meldingen = () => {
   const [groupInvitations, setGroupInvitations] = useState<GroupInvitation[]>([]);
   const [groupJoinRequests, setGroupJoinRequests] = useState<GroupJoinRequest[]>([]);
   const [adminRequests, setAdminRequests] = useState<AdminRequest[]>([]);
+  const [groupInvitationError, setGroupInvitationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -261,42 +262,34 @@ const Meldingen = () => {
     if (!user) return;
 
     try {
-      // Only load invitations where I was invited (not my own requests)
-      const { data: invitations } = await supabase
-        .from("group_members")
-        .select("id, group_id, status, invited_by, request_type")
-        .eq("user_id", user.id)
-        .eq("status", "pending")
-        .or("request_type.is.null,request_type.eq.invite");
+      // A single authenticated RPC joins pending invites with group and inviter
+      // details, even before the invitee is an accepted group member.
+      const { data, error } = await supabase.rpc("get_my_pending_study_group_invites");
+      if (error) throw error;
 
-      if (!invitations || invitations.length === 0) {
-        setGroupInvitations([]);
-        return;
-      }
-
-      // Load group details
-      const groupIds = invitations.map(i => i.group_id);
-      const { data: groups } = await supabase
-        .from("study_groups")
-        .select("id, name, avatar_url")
-        .in("id", groupIds);
-
-      // Load inviter profiles
-      const inviterIds = invitations.map(i => i.invited_by);
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("user_id, full_name, display_name, username")
-        .in("user_id", inviterIds);
-
-      const enrichedInvitations = invitations.map(inv => ({
-        ...inv,
-        group: groups?.find(g => g.id === inv.group_id),
-        inviter: profiles?.find(p => p.user_id === inv.invited_by)
+      const invitations: GroupInvitation[] = (data || []).map((row) => ({
+        id: row.invitation_id,
+        group_id: row.group_id,
+        status: "pending",
+        invited_by: row.invited_by,
+        request_type: row.request_type,
+        group: {
+          id: row.group_id,
+          name: row.group_name,
+          avatar_url: row.group_avatar_url,
+        },
+        inviter: {
+          full_name: row.inviter_full_name || "",
+          display_name: row.inviter_display_name,
+          username: row.inviter_username || undefined,
+        },
       }));
 
-      setGroupInvitations(enrichedInvitations);
+      setGroupInvitations(invitations);
+      setGroupInvitationError(null);
     } catch (error) {
       console.error("Failed to load group invitations:", error);
+      setGroupInvitationError("Studiegroepuitnodigingen konden niet worden geladen. Probeer het opnieuw.");
     }
   };
 
@@ -625,57 +618,28 @@ const Meldingen = () => {
     if (!user) return;
 
     try {
-      const { error: updateError } = await supabase
-        .from("group_members")
-        .update({
-          status: accept ? "accepted" : "declined",
-          responded_at: new Date().toISOString()
-        })
-        .eq("id", invitation.id)
-        .eq("user_id", user.id);
-      if (updateError) throw updateError;
-
-      // Clear the unread invitation notification after responding.
-      const { error: deleteNotificationError } = await supabase
-        .from("notifications")
-        .delete()
-        .eq("recipient_id", user.id)
-        .eq("sender_id", invitation.invited_by)
-        .eq("type", "group_invite")
-        .eq("group_id", invitation.group_id);
-      if (deleteNotificationError) {
-        console.warn("Could not clear group invitation notification:", deleteNotificationError);
-      }
-
-      // Let the inviter know whether the invitation was accepted or declined.
-      const { data: responderProfile } = await supabase
-        .from("profiles")
-        .select("full_name, display_name")
-        .eq("user_id", user.id)
-        .single();
-
-      const responderName = responderProfile?.display_name || responderProfile?.full_name || "Iemand";
-      const statusMessage = accept ? "geaccepteerd" : "afgewezen";
-
-      const { error: responseNotificationError } = await supabase.from("notifications").insert({
-        recipient_id: invitation.invited_by,
-        sender_id: user.id,
-        type: "group_response",
-        message: `${responderName} heeft je uitnodiging voor de groep "${invitation.group?.name}" ${statusMessage}.`,
+      // The database function verifies ownership and updates the invitation
+      // atomically, independently of client-side table update policies.
+      const { data, error } = await supabase.rpc("respond_to_study_group_invite", {
+        p_invitation_id: invitation.id,
+        p_accept: accept,
       });
-      if (responseNotificationError) {
-        console.warn("Could not notify the inviter about the response:", responseNotificationError);
+      if (error) throw error;
+
+      const response = Array.isArray(data) ? data[0] : data;
+      if (!response) {
+        throw new Error("De uitnodiging is niet meer beschikbaar.");
       }
 
       toast.success(accept ? "Uitnodiging geaccepteerd" : "Uitnodiging afgewezen");
       await loadGroupInvitations();
+
       if (accept) {
-        // The group is now available in the user's study-group overview.
         window.dispatchEvent(new Event("study-group-invitation-accepted"));
       }
     } catch (error) {
       console.error("Error responding to group invitation:", error);
-      toast.error("Kon niet reageren op uitnodiging");
+      toast.error(error instanceof Error ? error.message : "Kon niet reageren op uitnodiging");
     }
   };
 
@@ -736,7 +700,7 @@ const Meldingen = () => {
 
   if (!user) return null;
 
-  const hasAnyContent = notifications.length > 0 || followRequests.length > 0 || eventInvitations.length > 0 || groupInvitations.length > 0 || groupJoinRequests.length > 0 || adminRequests.length > 0;
+  const hasAnyContent = notifications.length > 0 || followRequests.length > 0 || eventInvitations.length > 0 || groupInvitations.length > 0 || groupJoinRequests.length > 0 || adminRequests.length > 0 || !!groupInvitationError;
 
   return (
     <div className="w-full">
@@ -769,6 +733,21 @@ const Meldingen = () => {
 
       {!loading && (
         <div className="space-y-4">
+          {groupInvitationError && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+              <p className="text-destructive">{groupInvitationError}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 rounded-full"
+                onClick={() => void loadGroupInvitations()}
+              >
+                Opnieuw proberen
+              </Button>
+            </div>
+          )}
+
           {/* Event Invitations */}
           {eventInvitations.map((invitation) => (
             <div key={invitation.id} className="rounded-2xl border bg-card border-border p-5">
