@@ -1038,28 +1038,32 @@ export default function Studie() {
     if (!user || !selectedGroup || invitePicked.length === 0) return;
     setIsInviting(true);
     try {
-      const { error } = await supabase.from("group_members").insert(invitePicked.map((u) => ({
-        group_id: selectedGroup!.id,
+      const { error: membersError } = await supabase.from("group_members").insert(invitePicked.map((u) => ({
+        group_id: selectedGroup.id,
         user_id: u.id,
         invited_by: user.id,
-        status: "accepted",
+        status: "pending",
         request_type: "invite",
       })));
-      if (error) throw error;
-      await supabase.from("notifications").insert(invitePicked.map((u) => ({
+      if (membersError) throw membersError;
+
+      const { error: notificationsError } = await supabase.from("notifications").insert(invitePicked.map((u) => ({
         recipient_id: u.id,
         sender_id: user.id,
-        type: "group_added",
-        message: `Je bent toegevoegd aan de studiegroep "${selectedGroup!.name}"`,
+        type: "group_invite",
+        message: `Je bent uitgenodigd voor de studiegroep "${selectedGroup.name}".`,
+        group_id: selectedGroup.id,
       })));
+      if (notificationsError) throw notificationsError;
+
       rememberUsers(invitePicked);
-      toast.success(`${invitePicked.length} lid/leden toegevoegd`);
+      toast.success(`Uitnodiging verstuurd aan ${invitePicked.length} gebruiker(s)`);
       setInvitePicked([]);
       setInviteDialogOpen(false);
       loadGroups();
     } catch (error) {
       console.error("Invite error:", error);
-      toast.error("Kon gebruiker niet toevoegen");
+      toast.error("Kon de uitnodiging niet versturen");
     } finally {
       setIsInviting(false);
     }
@@ -1137,32 +1141,28 @@ export default function Studie() {
           group_id: group.id,
           user_id: u.user_id,
           invited_by: user.id,
-          status: "accepted",
+          status: "pending",
           request_type: "invite",
         }));
 
         const { error: membersError } = await supabase
           .from("group_members")
           .insert(membersToInsert);
-
-        if (membersError) {
-          console.error("Members insertion error:", membersError);
-        }
+        if (membersError) throw membersError;
 
         const notifications = selectedUsers.map(u => ({
           recipient_id: u.user_id,
           sender_id: user.id,
-          type: "group_added",
-          message: `Je bent toegevoegd aan de studiegroep "${newGroupName.trim()}"`,
+          type: "group_invite",
+          message: `Je bent uitgenodigd voor de studiegroep "${newGroupName.trim()}".`,
+          group_id: group.id,
         }));
 
         const { error: notifError } = await supabase.from("notifications").insert(notifications);
-        if (notifError) {
-          console.error("Notifications error:", notifError);
-        }
+        if (notifError) throw notifError;
       }
 
-      toast.success("Groep aangemaakt!");
+      toast.success(selectedUsers.length > 0 ? "Groep aangemaakt en uitnodigingen verstuurd!" : "Groep aangemaakt!");
       setNewGroupName("");
       setSelectedUsers([]);
       setNewGroupAvatarFile(null);
@@ -1536,13 +1536,14 @@ export default function Studie() {
                     <UserPicker
                       selected={invitePicked}
                       onChange={setInvitePicked}
+                      mutualOnly={false}
                       excludeIds={[selectedGroup?.owner_id, ...(selectedGroup?.members?.map((m: any) => m.user_id) || [])].filter(Boolean) as string[]}
                     />
                     <div className="flex gap-2">
                       <Button variant="outline" onClick={() => setInviteDialogOpen(false)} className="flex-1">Annuleren</Button>
                       <Button onClick={inviteUsersToGroup} disabled={invitePicked.length === 0 || isInviting} className="flex-1">
                         <UserPlus className="w-4 h-4 mr-2" />
-                        {isInviting ? "Toevoegen..." : `Toevoegen (${invitePicked.length})`}
+                        {isInviting ? "Versturen..." : `Uitnodigen (${invitePicked.length})`}
                       </Button>
                     </div>
                   </div>
@@ -1862,6 +1863,7 @@ export default function Studie() {
                 <UserPicker
                   selected={selectedUsers.map((p) => ({ id: p.user_id, username: p.username, name: p.display_name || p.full_name }))}
                   onChange={(us) => setSelectedUsers(us.map((u) => ({ user_id: u.id, username: u.username, full_name: u.name, display_name: u.name })))}
+                  mutualOnly={false}
                 />
               </div>
 
