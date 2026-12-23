@@ -34,6 +34,7 @@ import GoogleCallback from "./pages/GoogleCallback";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
+import AuthConfirm from "./pages/AuthConfirm";
 import OAuthConsent from "./pages/OAuthConsent";
 import SearchResults from "./pages/SearchResults";
 import LandingPage from "./pages/LandingPage";
@@ -77,6 +78,7 @@ function AppRoutes() {
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
       <Route path="/callback" element={<Callback />} />
       <Route path="/callback/google" element={<GoogleCallback />} />
