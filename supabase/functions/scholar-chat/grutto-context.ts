@@ -210,34 +210,9 @@ export async function listCalendarEventsForUser(db: any, userId: string, args: a
   }));
   for (const imported of icsResults) events.push(...imported);
 
-  let googleConnected = false;
-  try {
-    const googleConnection = await db.from("google_calendar_connections")
-      .select("access_token, refresh_token, google_email, google_name")
-      .eq("user_id", userId).maybeSingle();
-    if (googleConnection.error) errors.push("Google Calendar: " + googleConnection.error.message);
-    else if (googleConnection.data?.access_token) {
-      googleConnected = true;
-      const google = await edgeFunctionRequest(supabaseUrl, serviceRole, "google-calendar-events", {
-        access_token: googleConnection.data.access_token,
-        refresh_token: googleConnection.data.refresh_token,
-        time_min: from,
-        time_max: to,
-      });
-      if (google.new_token) {
-        await db.from("google_calendar_connections").update({
-          access_token: google.new_token, updated_at: new Date().toISOString(),
-        }).eq("user_id", userId);
-      }
-      for (const event of google.events || []) events.push({
-        id: event.id, title: event.title, start_time: event.start, end_time: event.end,
-        all_day: event.allDay, calendar_name: event.calendarName, color: event.calendarColor,
-        source: "google",
-      });
-    }
-  } catch (error) {
-    errors.push("Google Calendar: " + (error as Error).message);
-  }
+  // Google Calendar API data is deliberately excluded from AI context.
+  // Google events remain available in the user's Agenda page through its dedicated UI flow.
+
 
   const seen = new Set<string>();
   const unique = events.filter((event) => {
@@ -254,7 +229,7 @@ export async function listCalendarEventsForUser(db: any, userId: string, args: a
       grutto_events: localResult.data?.length || 0,
       task_deadlines: tasksResult.data?.length || 0,
       external_calendar_connections: connectionsResult.data?.length || 0,
-      google_connected: googleConnected,
+      google_calendar_included_in_ai_context: false,
     },
     errors,
     window: { from, to, timezone: "Europe/Amsterdam" },
