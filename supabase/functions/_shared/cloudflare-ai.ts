@@ -1,4 +1,4 @@
-// Cloudflare is the only model provider. The Lovable key authenticates the connector, not model inference.
+// Direct Cloudflare Workers AI REST API. No Lovable AI gateway or connector key is used.
 export const CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 const API_BASE = "https://api.cloudflare.com/client/v4";
 export type Usage = { prompt_tokens: number; completion_tokens: number; neurons: number | null };
