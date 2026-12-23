@@ -2065,6 +2065,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_my_pending_study_group_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          invitation_id: string
+          group_id: string
+          invited_by: string
+          request_type: string | null
+          group_name: string
+          group_avatar_url: string | null
+          inviter_full_name: string | null
+          inviter_display_name: string | null
+          inviter_username: string | null
+        }[]
+      }
+      respond_to_study_group_invite: {
+        Args: { p_accept: boolean; p_invitation_id: string }
+        Returns: {
+          group_id: string
+          group_name: string
+          invited_by: string
+          new_status: string
+        }[]
+      }
       can_edit_study_set: { Args: { p_set_id: string }; Returns: boolean }
       can_view_profile: {
         Args: { p_profile_user_id: string }
