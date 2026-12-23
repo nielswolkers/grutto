@@ -71,10 +71,11 @@
   }
 }
 
-/* Two traces grow from the bottom centre, follow both screen edges and meet at the top. */
+/* Full-window rectangular edge glow: both traces start at the exact bottom midpoint
+   and run along the outermost viewport edges to the top midpoint. */
 .grutto-ai-enable-border-glow {
   position: fixed;
-  inset: 3px;
+  inset: 0;
   z-index: 64;
   overflow: visible;
   pointer-events: none;
@@ -91,19 +92,21 @@
   fill: none;
   stroke: url(#grutto-ai-enable-border-gradient);
   stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-linejoin: miter;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: grutto-ai-border-trace 2.1s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
 }
 
 .grutto-ai-border-trace--soft {
-  stroke-width: 2.8;
-  filter: url(#grutto-ai-enable-border-blur);
+  stroke-width: 3px;
+  opacity: 0.62;
+  filter: blur(6.5px) saturate(1.22);
 }
 
 .grutto-ai-border-trace--sharp {
-  stroke-width: 1.15;
+  stroke-width: 1.2px;
+  filter: blur(1.2px) saturate(1.22);
   animation-delay: 0.025s;
 }
 
