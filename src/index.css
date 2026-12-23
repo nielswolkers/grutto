@@ -44,35 +44,8 @@
   opacity: 0.56;
 }
 
-/* A one-time luminous swell accompanies the launcher's scale-in. */
-.grutto-ai-launcher-glow--arrival {
-  animation:
-    grutto-ai-gradient-shift 11s linear infinite,
-    grutto-ai-glow-breathe 4.8s ease-in-out infinite,
-    grutto-ai-launcher-arrival 1.7s cubic-bezier(0.18, 1, 0.3, 1) both;
-}
-
-@keyframes grutto-ai-launcher-arrival {
-  0% {
-    transform: scale(0.72);
-    filter: blur(9px) saturate(2.1) brightness(1.5);
-  }
-  36% {
-    transform: scale(1.62);
-    filter: blur(7px) saturate(1.95) brightness(1.4);
-  }
-  72% {
-    transform: scale(1.16);
-    filter: blur(4px) saturate(1.5) brightness(1.14);
-  }
-  100% {
-    transform: scale(1);
-    filter: blur(2.5px) saturate(1.2) brightness(1);
-  }
-}
-
-/* Full-window rectangular edge glow: both traces start at the exact bottom midpoint
-   and run along the outermost viewport edges to the top midpoint. */
+/* Full-window rectangular border glow. The line stays on the extreme viewport edge;
+   its wide, softened body blooms inward so the light remains clearly visible. */
 .grutto-ai-enable-border-glow {
   position: fixed;
   inset: 0;
@@ -95,18 +68,19 @@
   stroke-linejoin: miter;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: grutto-ai-border-trace 2.1s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
+  animation: grutto-ai-border-trace 2.8s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
 }
 
 .grutto-ai-border-trace--soft {
-  stroke-width: 3px;
-  opacity: 0.62;
-  filter: blur(6.5px) saturate(1.22);
+  stroke-width: 13px;
+  opacity: 0.96;
+  filter: blur(19px) saturate(1.85);
 }
 
 .grutto-ai-border-trace--sharp {
-  stroke-width: 1.2px;
-  filter: blur(1.2px) saturate(1.22);
+  stroke-width: 4px;
+  opacity: 1;
+  filter: blur(5px) saturate(1.8);
   animation-delay: 0.025s;
 }
 
@@ -115,16 +89,16 @@
     stroke-dashoffset: 1;
     opacity: 0;
   }
-  12% {
-    opacity: 0.82;
+  10% {
+    opacity: 0.9;
   }
-  62% {
+  58% {
     stroke-dashoffset: 0;
     opacity: 1;
   }
-  80% {
+  77% {
     stroke-dashoffset: 0;
-    opacity: 0.66;
+    opacity: 0.82;
   }
   100% {
     stroke-dashoffset: 0;
@@ -143,7 +117,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .grutto-ai-launcher-glow,
-  .grutto-ai-launcher-glow--arrival,
   .grutto-ai-overlay-glow-source {
     animation: none !important;
   }
