@@ -56,6 +56,14 @@ export default function PrivacyPolicy() {
           <p>Je bepaalt zelf welke inhoud je toevoegt en, waar de functie dat ondersteunt, met wie je die deelt. Plaats geen wachtwoorden, bijzondere persoonsgegevens of andere zeer gevoelige informatie in notities, bestanden, groepsberichten of AI-prompts.</p>
 
           <h2>3. Gegevens uit gekoppelde diensten</h2>
+          <h3>Inloggen met Google</h3>
+          <p>
+            Je kunt ook een Grutto-account aanmaken of inloggen met je Google-account. Als je hiervoor kiest, gebruikt Grutto Google voor het verifiëren van je identiteit. De aanmelding vraagt uitsluitend de basisidentiteitsgegevens <code>openid</code>, <code>email</code> en <code>profile</code>, zoals je Google-e-mailadres, naam en eventueel profielfoto. Deze gegevens worden gebruikt om je Grutto-account aan te maken of aan te melden en je Grutto-profiel in te richten.
+          </p>
+          <p>
+            Google-inloggen geeft Grutto op zichzelf geen toegang tot je Google Agenda, contacten, bestanden of andere Google-diensten. Toegang tot Google Agenda is een afzonderlijke, optionele koppeling waarvoor je apart toestemming geeft via de Google Agenda-knop in je account. Je kunt Google-toegang beheren of intrekken via de beveiligingsinstellingen van je Google-account.
+          </p>
+
           <h3>Google Agenda</h3>
           <p>
             Als je Google Agenda zelf koppelt, vraagt Grutto via Google OAuth om de volgende rechten:
