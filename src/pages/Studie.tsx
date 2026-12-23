@@ -1515,8 +1515,6 @@ export default function Studie() {
           )}
         </div>
 
-        </div>
-
         {/* Tabs - styled like Dag/Week/Maand selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex bg-muted rounded-lg p-1 gap-0.5">
