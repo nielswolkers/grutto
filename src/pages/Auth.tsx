@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -255,6 +255,10 @@ export default function Auth() {
               }
             </Button>
           </div>
+          <p className="mt-6 border-t pt-4 text-center text-xs text-muted-foreground">
+            Door Grutto te gebruiken, ga je akkoord met ons{" "}
+            <Link to="/privacy" className="font-medium text-primary underline-offset-4 hover:underline">privacybeleid</Link>.
+          </p>
         </CardContent>
       </Card>
     </div>
