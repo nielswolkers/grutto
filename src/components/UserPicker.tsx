@@ -49,9 +49,10 @@ interface Props {
   selected: PickedUser[];
   onChange: (users: PickedUser[]) => void;
   excludeIds?: string[];
+  mutualOnly?: boolean;
 }
 
-export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
+export function UserPicker({ selected, onChange, excludeIds = [], mutualOnly = true }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickedUser[]>([]);
   const [myId, setMyId] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    const loadMutualFollows = async () => {
+    const loadPickerContext = async () => {
       const { data: sessionData } = await supabase.auth.getSession();
       const id = sessionData.session?.user.id ?? null;
       if (!id) {
@@ -72,14 +73,17 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         return;
       }
 
-      const [followingResult, followerResult] = await Promise.all([
-        supabase.from("follows").select("following_id").eq("follower_id", id),
-        supabase.from("follows").select("follower_id").eq("following_id", id),
-      ]);
-      const followingIds = new Set((followingResult.data || []).map((row) => row.following_id));
-      const mutual = new Set((followerResult.data || [])
-        .map((row) => row.follower_id)
-        .filter((otherId) => followingIds.has(otherId)));
+      let mutual = new Set<string>();
+      if (mutualOnly) {
+        const [followingResult, followerResult] = await Promise.all([
+          supabase.from("follows").select("following_id").eq("follower_id", id),
+          supabase.from("follows").select("follower_id").eq("following_id", id),
+        ]);
+        const followingIds = new Set((followingResult.data || []).map((row) => row.following_id));
+        mutual = new Set((followerResult.data || [])
+          .map((row) => row.follower_id)
+          .filter((otherId) => followingIds.has(otherId)));
+      }
 
       if (!cancelled) {
         setMyId(id);
@@ -88,12 +92,16 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
       }
     };
 
-    loadMutualFollows();
+    setFollowsLoaded(false);
+    loadPickerContext();
     return () => { cancelled = true; };
-  }, []);
+  }, [mutualOnly]);
 
   const hidden = (id: string) =>
-    id === myId || !mutualIds.has(id) || excludeIds.includes(id) || selected.some((s) => s.id === id);
+    id === myId ||
+    (mutualOnly && !mutualIds.has(id)) ||
+    excludeIds.includes(id) ||
+    selected.some((s) => s.id === id);
 
   useEffect(() => {
     if (!followsLoaded || query.trim().length < 2) {
@@ -108,7 +116,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         .or(`username.ilike.%${q}%,display_name.ilike.%${q}%,full_name.ilike.%${q}%`)
         .limit(50);
       setResults((data || [])
-        .filter((p: any) => mutualIds.has(p.user_id))
+        .filter((p: any) => !mutualOnly || mutualIds.has(p.user_id))
         .map((p: any) => ({
           id: p.user_id,
           username: p.username,
@@ -117,7 +125,7 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         })));
     }, 250);
     return () => clearTimeout(t);
-  }, [query, mutualIds, followsLoaded]);
+  }, [query, mutualIds, followsLoaded, mutualOnly]);
 
   const add = (u: PickedUser) => { onChange([...selected, u]); setQuery(""); setResults([]); };
   const recents = getRecentUsers().filter((u) => !hidden(u.id));
@@ -127,7 +135,12 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
     <div className="space-y-4">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Zoek onder wederzijdse volgers" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
+        <Input
+          placeholder={mutualOnly ? "Zoek onder wederzijdse volgers" : "Zoek iedereen op Grutto"}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="pl-9"
+        />
       </div>
 
       {query === "" && recents.length > 0 && (
@@ -155,7 +168,9 @@ export function UserPicker({ selected, onChange, excludeIds = [] }: Props) {
         </div>
       )}
       {query.trim().length >= 2 && followsLoaded && visibleResults.length === 0 && (
-        <p className="text-sm text-muted-foreground">Geen wederzijdse volgers gevonden</p>
+        <p className="text-sm text-muted-foreground">
+          {mutualOnly ? "Geen wederzijdse volgers gevonden" : "Geen gebruikers gevonden"}
+        </p>
       )}
 
       {selected.length > 0 && (
