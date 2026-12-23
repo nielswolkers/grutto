@@ -60,7 +60,7 @@ async function ensureProfileForUser(user: User) {
       user_id: user.id,
       full_name: fullName,
       username,
-      display_name: fullName.split(/\\s+/)[0] || 'Grutto gebruiker',
+      display_name: fullName.split(/\s+/)[0] || 'Grutto gebruiker',
       avatar_url: metadata.avatar_url || metadata.picture || null,
     });
 
@@ -116,7 +116,7 @@ export default function Auth() {
           handledUserId.current = null;
           toast({
             title: 'Profiel aanmaken mislukt',
-            description: 'Je Google-account is herkend, maar je Grutto-profiel kon niet worden klaargezet. Probeer het opnieuw.',
+            description: 'Je account is herkend, maar je Grutto-profiel kon niet worden klaargezet. Probeer het opnieuw.',
             variant: 'destructive',
           });
         }
@@ -184,6 +184,7 @@ export default function Auth() {
         provider: 'google',
         options: {
           redirectTo: `${window.location.origin}/auth`,
+          scopes: 'openid email profile',
           queryParams: { prompt: 'select_account' },
         },
       });
