@@ -1,0 +1,22 @@
+
+GRANT EXECUTE ON FUNCTION public.can_edit_study_set(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.can_view_profile(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_follow_counts(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_pending_study_group_invites() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_study_set_live_participants(uuid[]) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.has_live_study_set_group_access(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_group_member(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_group_owner(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_study_set_group_share_owner(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_study_set_owner(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.match_or_create_shared_subject(uuid, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.normalize_shared_subject_name(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.notify_study_group_post() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.respond_to_follow_request(uuid, boolean) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.respond_to_study_group_invite(uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_study_set_live_edit(uuid, uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.search_profiles_for_group_invite(text, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.share_study_set_to_group(uuid, uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.shared_subject_name_distance(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_direct_live_study_set_library() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_group_member_live_study_sets() TO anon, authenticated;
