@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Users, X, UserPlus, Play, Pause, Clock, ArrowLeft, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Newspaper, Square, Trophy, BarChart3 } from "lucide-react";
+import { Plus, Users, X, UserPlus, Play, Pause, Clock, ArrowLeft, ChevronLeft, ChevronRight, Settings, Trash2, Camera, FolderOpen, Square, Trophy, BarChart3, House, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -1338,13 +1338,29 @@ export default function Studie() {
           </div>
 
           <div className="mr-24 flex shrink-0 items-center gap-2">
-            <div className="inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+            <div className="inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
+              {(!selectedGroup.is_public || isOwner) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setActiveTab("members")}
+                  className={"h-9 w-9 rounded-full " + (currentTab === "members"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}
+                  aria-pressed={currentTab === "members"}
+                  title="Overzicht"
+                  aria-label="Overzicht"
+                >
+                  <House className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setActiveTab("ranking")}
-                className={"h-9 gap-2 rounded-full px-3 " + (currentTab === "ranking"
+                className={"h-9 w-9 rounded-full " + (currentTab === "ranking"
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}
                 aria-pressed={currentTab === "ranking"}
@@ -1352,7 +1368,23 @@ export default function Studie() {
                 aria-label="Ranglijst"
               >
                 <Trophy className="h-4 w-4" />
-                Ranglijst
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setActiveTab("posts")}
+                className={"relative h-9 w-9 rounded-full " + (currentTab === "posts"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}
+                aria-pressed={currentTab === "posts"}
+                title="Posts"
+                aria-label="Posts"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {unreadGroupIds.has(selectedGroup.id) && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-muted" />
+                )}
               </Button>
             </div>
 
@@ -1516,32 +1548,7 @@ export default function Studie() {
           </div>
         </div>
 
-        {/* Tabs - styled like Dag/Week/Maand selector */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div className="flex bg-muted rounded-lg p-1 gap-0.5">
-            {[
-              // Only show Leden tab for private groups OR if user is admin in public groups
-              ...((selectedGroup.is_public && !isOwner) ? [] : [{ value: 'members', label: 'Leden', icon: Users }]),
-              { value: 'posts', label: 'Posts', icon: Newspaper },
-            ].map((tab) => (
-              <button 
-                key={tab.value} 
-                onClick={() => setActiveTab(tab.value)} 
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${
-                  currentTab === tab.value 
-                    ? 'bg-background text-foreground shadow-sm' 
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <tab.icon className="w-4 h-4" />
-                {tab.label}
-                {tab.value === "posts" && unreadGroupIds.has(selectedGroup.id) && (
-                  <span className="ml-0.5 h-2 w-2 rounded-full bg-red-500" />
-                )}
-              </button>
-            ))}
-          </div>
-          
+        <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
           <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
             {/* Leave Group button for non-owners */}
             {!isOwner && (
