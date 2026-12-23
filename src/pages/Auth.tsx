@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +15,71 @@ function safeNext(raw: string | null): string | null {
   return raw;
 }
 
+async function ensureProfileForUser(user: User) {
+  const { data: existingProfile, error: profileLookupError } = await supabase
+    .from('profiles')
+    .select('user_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (profileLookupError) throw profileLookupError;
+  if (existingProfile) return;
+
+  const metadata = user.user_metadata || {};
+  const email = user.email || '';
+  const fullName = String(
+    metadata.full_name || metadata.name || metadata.given_name ||
+    email.split('@')[0] || 'Grutto gebruiker'
+  ).trim();
+  const rawUsername = String(
+    metadata.username || metadata.user_name || metadata.preferred_username ||
+    email.split('@')[0] || ''
+  );
+  const sanitizedUsername = rawUsername.toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/_+/g, '_')
+    .slice(0, 24);
+  const baseUsername = sanitizedUsername.length >= 3
+    ? sanitizedUsername
+    : `grutto_${user.id.replace(/-/g, '').slice(0, 8)}`;
+
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const suffix = attempt === 0 ? '' : `_${attempt + 1}`;
+    const username = `${baseUsername.slice(0, 30 - suffix.length)}${suffix}`;
+    const { data: usernameOwner, error: usernameError } = await supabase
+      .from('profiles')
+      .select('user_id')
+      .eq('username', username)
+      .maybeSingle();
+
+    if (usernameError) throw usernameError;
+    if (usernameOwner) continue;
+
+    const { error: insertError } = await supabase.from('profiles').insert({
+      user_id: user.id,
+      full_name: fullName,
+      username,
+      display_name: fullName.split(/\\s+/)[0] || 'Grutto gebruiker',
+      avatar_url: metadata.avatar_url || metadata.picture || null,
+    });
+
+    if (!insertError) return;
+
+    // A concurrent login may have created this profile between the lookup and insert.
+    const { data: concurrentProfile } = await supabase
+      .from('profiles')
+      .select('user_id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (concurrentProfile) return;
+
+    if ((insertError as { code?: string }).code !== '23505') throw insertError;
+  }
+
+  throw new Error('Er kon geen unieke Grutto-gebruikersnaam worden aangemaakt.');
+}
+
 export default function Auth() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -24,28 +91,58 @@ export default function Auth() {
   const [username, setUsername] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [usernameError, setUsernameError] = useState('');
   const [forgotPassword, setForgotPassword] = useState(searchParams.get('reset') === '1');
   const [resetSent, setResetSent] = useState(false);
 
+  const handledUserId = useRef<string | null>(null);
+
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user && !forgotPassword) {
-        if (nextPath) window.location.href = nextPath;
-        else navigate('/dashboard');
-      }
+    let active = true;
+
+    const continueWithUser = (user: User | null) => {
+      if (!user || forgotPassword || handledUserId.current === user.id) return;
+      handledUserId.current = user.id;
+
+      void (async () => {
+        try {
+          await ensureProfileForUser(user);
+          if (!active) return;
+          if (nextPath) window.location.href = nextPath;
+          else navigate('/dashboard');
+        } catch (error) {
+          console.error('Could not prepare Grutto profile after sign-in:', error);
+          handledUserId.current = null;
+          toast({
+            title: 'Profiel aanmaken mislukt',
+            description: 'Je Google-account is herkend, maar je Grutto-profiel kon niet worden klaargezet. Probeer het opnieuw.',
+            variant: 'destructive',
+          });
+        }
+      })();
     };
-    checkUser();
+
+    void supabase.auth.getUser().then(({ data: { user } }) => {
+      if (active) continueWithUser(user);
+    });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && !forgotPassword && event !== 'PASSWORD_RECOVERY') {
-        if (nextPath) window.location.href = nextPath;
-        else navigate('/dashboard');
+      if (event === 'SIGNED_OUT') {
+        handledUserId.current = null;
+        return;
+      }
+      if (session && event !== 'PASSWORD_RECOVERY') {
+        queueMicrotask(() => {
+          if (active) continueWithUser(session.user);
+        });
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [navigate, nextPath, forgotPassword]);
 
   const checkUsernameAvailability = async (usernameToCheck: string): Promise<boolean> => {
@@ -78,6 +175,25 @@ export default function Auth() {
 
     setUsernameError('');
     return true;
+  };
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) throw error;
+    } catch (error: unknown) {
+      console.error('Google sign-in failed:', error);
+      const message = error instanceof Error ? error.message : 'Google-inloggen is niet gelukt.';
+      toast({ title: 'Google-inloggen mislukt', description: message, variant: 'destructive' });
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -238,6 +354,34 @@ export default function Auth() {
               {loading ? 'Laden...' : forgotPassword ? 'E-mail voor nieuw wachtwoord versturen' : isLogin ? 'Inloggen' : 'Registreren'}
             </Button>
           </form>}
+          {!forgotPassword && (
+            <div className="mt-5 space-y-3">
+              <div className="relative flex items-center">
+                <div className="h-px flex-1 bg-border" />
+                <span className="px-3 text-xs font-medium text-muted-foreground">OF</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGoogleSignIn}
+                disabled={googleLoading || loading}
+                className="h-11 w-full border-[#747775] bg-white font-medium text-[#1f1f1f] shadow-none hover:bg-[#f7f8f8] hover:text-[#1f1f1f]"
+              >
+                {googleLoading ? (
+                  <Loader2 className="mr-3 h-4 w-4 animate-spin" />
+                ) : (
+                  <svg className="mr-3 h-5 w-5 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.01 13.22l7.98 6.19C11.91 13.72 17.45 9.5 24 9.5z" />
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.85 46.98 31.7 46.98 24.55z" />
+                    <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19z" />
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.89 2.3-8.18 2.3-6.55 0-12.09-4.22-14.01-10.03l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                  </svg>
+                )}
+                {googleLoading ? 'Verbinden met Google…' : 'Doorgaan met Google'}
+              </Button>
+            </div>
+          )}
           {isLogin && !forgotPassword && <Button variant="link" className="w-full mt-2" onClick={() => { setForgotPassword(true); setEmail(''); }}>Wachtwoord vergeten?</Button>}
           <div className="mt-4 text-center">
             <Button variant="link"
