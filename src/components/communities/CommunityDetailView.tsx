@@ -6,14 +6,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { GroupPosts } from "@/components/studie/GroupPosts";
 import { GroupMaterials } from "@/components/studie/GroupMaterials";
-import { Users, ChevronLeft, Newspaper, FolderOpen, Lock, Settings, UserPlus, Trash2, Camera, Globe } from "lucide-react";
+import { Users, ChevronLeft, Newspaper, FolderOpen, Lock, Settings, UserPlus, Trash2, Camera } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { UserPicker, PickedUser, rememberUsers } from "@/components/UserPicker";
@@ -151,7 +150,6 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [editGroupName, setEditGroupName] = useState(group.name);
   const [editGroupBio, setEditGroupBio] = useState(group.bio || "");
-  const [editGroupIsPublic, setEditGroupIsPublic] = useState(group.is_public ?? true);
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
@@ -371,7 +369,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
         .update({ 
           name: editGroupName.trim(),
           bio: editGroupBio.trim() || null,
-          is_public: editGroupIsPublic,
+          is_public: false,
         })
         .eq('id', fullGroup.id);
 
@@ -539,7 +537,6 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
                 if (open) {
                   setEditGroupName(fullGroup.name);
                   setEditGroupBio(fullGroup.bio || "");
-                  setEditGroupIsPublic(fullGroup.is_public ?? true);
                 }
               }}>
                 <DialogTrigger asChild>
@@ -623,24 +620,6 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
                         onChange={(e) => setEditGroupBio(e.target.value)}
                         placeholder="Beschrijf de groep..."
                         rows={3}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label className="flex items-center gap-2">
-                          {editGroupIsPublic ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                          {editGroupIsPublic ? "Openbaar" : "Privé"}
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          {editGroupIsPublic 
-                            ? "Iedereen kan deze groep vinden en lid worden" 
-                            : "Alleen via uitnodiging"}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={editGroupIsPublic}
-                        onCheckedChange={setEditGroupIsPublic}
                       />
                     </div>
 
