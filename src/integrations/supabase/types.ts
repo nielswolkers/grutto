@@ -2123,6 +2123,16 @@ export type Database = {
         Args: { p_accept: boolean; p_request_id: string }
         Returns: undefined
       }
+      search_profiles_for_group_invite: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: {
+          avatar_url: string | null
+          display_name: string | null
+          full_name: string | null
+          user_id: string
+          username: string
+        }[]
+      }
       revoke_study_set_live_edit: {
         Args: { p_set_id: string; p_user_id: string }
         Returns: undefined
