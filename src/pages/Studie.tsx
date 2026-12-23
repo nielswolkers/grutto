@@ -1389,7 +1389,6 @@ export default function Studie() {
               <h1 className="text-3xl font-bold text-foreground">{selectedGroup.name}</h1>
               {/* Only show verified badge for PUBLIC groups */}
               {selectedGroup.is_public && verifiedGroupIds.includes(selectedGroup.id) && <VerifiedBadge />}
-              {!selectedGroup.is_public && <Lock className="w-5 h-5 text-muted-foreground" />}
             </div>
             <p className="text-muted-foreground">
               {acceptedMembers.length + 1} leden
@@ -2114,7 +2113,6 @@ export default function Studie() {
                     <div>
                       <h3 className="font-semibold text-foreground flex items-center gap-1">
                         {group.name}
-                        <Lock className="w-3.5 h-3.5 text-muted-foreground" />
                       </h3>
                       <p className="text-sm text-muted-foreground">
                         {(group.members?.filter(m => m.status === "accepted").length || 0) + 1} leden
