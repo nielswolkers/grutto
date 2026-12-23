@@ -44,6 +44,91 @@
   opacity: 0.56;
 }
 
+/* A one-time luminous swell accompanies the launcher's scale-in. */
+.grutto-ai-launcher-glow--arrival {
+  animation:
+    grutto-ai-gradient-shift 11s linear infinite,
+    grutto-ai-glow-breathe 4.8s ease-in-out infinite,
+    grutto-ai-launcher-arrival 1.7s cubic-bezier(0.18, 1, 0.3, 1) both;
+}
+
+@keyframes grutto-ai-launcher-arrival {
+  0% {
+    transform: scale(0.72);
+    filter: blur(9px) saturate(2.1) brightness(1.5);
+  }
+  36% {
+    transform: scale(1.62);
+    filter: blur(7px) saturate(1.95) brightness(1.4);
+  }
+  72% {
+    transform: scale(1.16);
+    filter: blur(4px) saturate(1.5) brightness(1.14);
+  }
+  100% {
+    transform: scale(1);
+    filter: blur(2.5px) saturate(1.2) brightness(1);
+  }
+}
+
+/* Two traces grow from the bottom centre, follow both screen edges and meet at the top. */
+.grutto-ai-enable-border-glow {
+  position: fixed;
+  inset: 3px;
+  z-index: 64;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.grutto-ai-enable-border-glow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.grutto-ai-border-trace {
+  fill: none;
+  stroke: url(#grutto-ai-enable-border-gradient);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: grutto-ai-border-trace 2.1s cubic-bezier(0.18, 0.72, 0.24, 1) forwards;
+}
+
+.grutto-ai-border-trace--soft {
+  stroke-width: 2.8;
+  filter: url(#grutto-ai-enable-border-blur);
+}
+
+.grutto-ai-border-trace--sharp {
+  stroke-width: 1.15;
+  animation-delay: 0.025s;
+}
+
+@keyframes grutto-ai-border-trace {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.82;
+  }
+  62% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 0.66;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
 .grutto-ai-overlay-glow {
   /* Keep the same soft halo; the inner source now follows the panel's exact shape morph. */
   filter: blur(6.5px) saturate(1.22);
@@ -55,8 +140,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .grutto-ai-launcher-glow,
+  .grutto-ai-launcher-glow--arrival,
   .grutto-ai-overlay-glow-source {
-    animation: none;
+    animation: none !important;
+  }
+  .grutto-ai-enable-border-glow {
+    display: none;
   }
 }
 
