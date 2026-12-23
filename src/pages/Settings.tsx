@@ -7,31 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
 import { PageTitle } from "@/components/PageTitle";
-import { Switch } from "@/components/ui/switch";
 
 export default function Settings() {
   const navigate = useNavigate();
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [spotifyUser, setSpotifyUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [gruttoAiEnabled, setGruttoAiEnabled] = useState(() => {
-    try {
-      return localStorage.getItem("grutto_ai_enabled") !== "false";
-    } catch {
-      return true;
-    }
-  });
-
-  const handleGruttoAiToggle = (enabled: boolean) => {
-    setGruttoAiEnabled(enabled);
-    try {
-      localStorage.setItem("grutto_ai_enabled", String(enabled));
-    } catch (error) {
-      console.error("Grutto AI-voorkeur kon niet worden opgeslagen:", error);
-    }
-    window.dispatchEvent(new CustomEvent("grutto-ai-enabled-change", { detail: { enabled } }));
-  };
-
   useEffect(() => {
     const checkSpotifyConnection = async () => {
       // First check localStorage
@@ -157,30 +138,6 @@ export default function Settings() {
         <PageTitle>Instellingen</PageTitle>
       </div>
       <div className="mx-auto max-w-4xl space-y-6 px-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Grutto AI</CardTitle>
-            <CardDescription>
-              Schakel de zwevende Grutto AI-knop en het AI-venster op alle pagina's in of uit.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Grutto AI inschakelen</p>
-                <p className="text-xs text-muted-foreground">
-                  {gruttoAiEnabled ? "De Grutto AI-knop is zichtbaar." : "Grutto AI is volledig uitgeschakeld en niet zichtbaar."}
-                </p>
-              </div>
-              <Switch
-                checked={gruttoAiEnabled}
-                onCheckedChange={handleGruttoAiToggle}
-                aria-label="Grutto AI inschakelen"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Spotify Integration Card */}
         <Card>
           <CardHeader>
