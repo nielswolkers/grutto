@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 const CLIENT_ID = "551498588751-aiuojj5bprqmhi3g4545mu2d3mri7v5r.apps.googleusercontent.com";
-const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") || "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";
+const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET");
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -20,6 +20,13 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Authorization code is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!CLIENT_SECRET) {
+      return new Response(
+        JSON.stringify({ error: "Google OAuth server secret is not configured" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
