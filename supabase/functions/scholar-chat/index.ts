@@ -13,6 +13,11 @@ const CORS = {
 };
 
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+const CLOUDFLARE_ACCOUNT_ID = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
+const CLOUDFLARE_API_TOKEN = Deno.env.get("CLOUDFLARE_API_TOKEN");
+const CONFIGURED_AI_PROVIDER = (Deno.env.get("GRUTTO_AI_PROVIDER") || "").trim().toLowerCase();
+const AI_PROVIDER = CONFIGURED_AI_PROVIDER ||
+  (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN ? "cloudflare" : "lovable");
 const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -954,7 +959,15 @@ function summarizeAutoContext(value: any) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-  if (!LOVABLE_API_KEY) return new Response(JSON.stringify({ error: "Missing LOVABLE_API_KEY" }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
+  if (AI_PROVIDER === "cloudflare" && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
+    return new Response(JSON.stringify({ error: "Cloudflare AI is selected but CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN is missing." }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
+  }
+  if (AI_PROVIDER === "lovable" && !LOVABLE_API_KEY) {
+    return new Response(JSON.stringify({ error: "Missing LOVABLE_API_KEY (or configure Cloudflare Workers AI secrets)." }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
+  }
+  if (AI_PROVIDER !== "cloudflare" && AI_PROVIDER !== "lovable") {
+    return new Response(JSON.stringify({ error: "Invalid GRUTTO_AI_PROVIDER. Use 'cloudflare' or 'lovable'." }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
+  }
 
   try {
     const body = await req.json();
@@ -1027,17 +1040,24 @@ Deno.serve(async (req) => {
     const MAX_ROUNDS = 7;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const isLastRound = round === MAX_ROUNDS - 1;
-      const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const cloudflareSelected = AI_PROVIDER === "cloudflare";
+      const aiEndpoint = cloudflareSelected
+        ? `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`
+        : "https://ai.gateway.lovable.dev/v1/chat/completions";
+      const aiToken = cloudflareSelected ? CLOUDFLARE_API_TOKEN : LOVABLE_API_KEY;
+      const aiModel = cloudflareSelected ? "@cf/zai-org/glm-4.7-flash" : "google/gemini-2.5-flash";
+      const aiRes = await fetch(aiEndpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${LOVABLE_API_KEY}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${aiToken}` },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
+          model: aiModel,
           messages: convo,
           tools: isLastRound ? undefined : TOOLS,
           tool_choice: isLastRound ? undefined : (round === 0 && forceExamPractice
             ? { type: "function", function: { name: "start_exam_practice" } }
             : "auto"),
           ...(isLastRound ? { response_format: { type: "json_object" } } : {}),
+          ...(cloudflareSelected ? { user: userId } : {}),
           stream: false,
         }),
       });
