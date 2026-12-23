@@ -42,6 +42,9 @@ jobs:
       - name: Check ICS calendar dependency
         run: deno check --no-lock supabase/functions/fetch-ics/index.ts
 
+      - name: Check Google Calendar callback
+        run: deno check --no-lock supabase/functions/google-calendar-callback/index.ts
+
       - name: Check Google Calendar dependency
         run: deno check --no-lock supabase/functions/google-calendar-events/index.ts
 
