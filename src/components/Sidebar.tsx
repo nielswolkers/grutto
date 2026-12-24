@@ -224,6 +224,10 @@ export function Sidebar() {
   ) || location.pathname === '/meldingen' || location.pathname === '/account'
     || location.pathname === '/zoeken' || location.pathname === '/instellingen';
 
+  useEffect(() => {
+    setMobileMoreOpen(false);
+  }, [location.pathname]);
+
   const handleReorder = (newVisibleOrder: string[]) => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
     let visibleIndex = 0;
