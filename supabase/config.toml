@@ -8,3 +8,8 @@ verify_jwt = false
 
 [functions.username-login]
 verify_jwt = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
