@@ -5,6 +5,10 @@ import {
   ArrowRight, ArrowUp, BookOpen, Copy, FileText, History, Image as ImageIcon,
   Loader2, Maximize2, Minimize2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
+import {
+  ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend,
+  LineChart, Line, BarChart, Bar,
+} from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -67,6 +71,25 @@ type ResultItem = {
   kind?: "press_release" | "blog" | null;
 };
 type StudySetRef = { id: string; title: string; emoji?: string; action: "created" | "updated" };
+type DataCard = {
+  type: "grade";
+  title: string;
+  value: string;
+  subtitle: string;
+  details: Array<{ label: string; value: string }>;
+  href?: string;
+};
+type AiChart = {
+  type: "line" | "bar";
+  title: string;
+  subtitle?: string;
+  x_key: string;
+  x_label?: string;
+  y_min?: number;
+  y_max?: number;
+  series: Array<{ data_key: string; label: string }>;
+  data: Array<Record<string, string | number | null>>;
+};
 type AppAction = { type: "start_exam_practice"; level?: "HAVO" | "VWO"; subject?: string; topic?: string; section?: string };
 type AssistantPayload = {
   intro?: string;
@@ -74,6 +97,8 @@ type AssistantPayload = {
   comparison?: string;
   followUps?: string[];
   study_sets?: StudySetRef[];
+  data_cards?: DataCard[];
+  charts?: AiChart[];
   app_action?: AppAction | null;
 };
 type Message = {
@@ -194,7 +219,7 @@ function stripUiMarkup(value: unknown): string {
 }
 
 function parsePayload(content: string, payload?: AssistantPayload): AssistantPayload {
-  if (payload && (payload.results?.length || payload.study_sets?.length || payload.app_action || payload.intro || payload.comparison)) return payload;
+  if (payload && (payload.results?.length || payload.study_sets?.length || payload.data_cards?.length || payload.charts?.length || payload.app_action || payload.intro || payload.comparison)) return payload;
   const cleaned = content || "";
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
@@ -207,13 +232,15 @@ function parsePayload(content: string, payload?: AssistantPayload): AssistantPay
         comparison: stripUiMarkup(parsed.comparison),
         followUps: Array.isArray(parsed.followUps) ? parsed.followUps.map(stripUiMarkup).filter(Boolean) : [],
         study_sets: Array.isArray(parsed.study_sets) ? parsed.study_sets : [],
+        data_cards: Array.isArray(parsed.data_cards) ? parsed.data_cards : [],
+        charts: Array.isArray(parsed.charts) ? parsed.charts : [],
         app_action: parsed.app_action?.type === "start_exam_practice" ? parsed.app_action : null,
       };
     } catch {
       // Render a plain-text answer instead.
     }
   }
-  return payload || { intro: stripUiMarkup(content), results: [], comparison: "", followUps: [], study_sets: [], app_action: null };
+  return payload || { intro: stripUiMarkup(content), results: [], comparison: "", followUps: [], study_sets: [], data_cards: [], charts: [], app_action: null };
 }
 
 function ensureProtocol(value: string) {
@@ -614,6 +641,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         comparison: stripUiMarkup(data?.comparison || ""),
         followUps: Array.isArray(data?.followUps) ? data.followUps.map(stripUiMarkup).filter(Boolean) : [],
         study_sets: Array.isArray(data?.study_sets) ? data.study_sets : [],
+        data_cards: Array.isArray(data?.data_cards) ? data.data_cards : [],
+        charts: Array.isArray(data?.charts) ? data.charts : [],
         app_action: data?.app_action?.type === "start_exam_practice" ? data.app_action : null,
       };
       if (data?.search?.log?.some((entry: any) => entry.tool === "save_exam_goals")) {
@@ -1098,6 +1127,44 @@ function AssistantMessage({
       {(payload.intro || message.content) && (
         <p className="whitespace-pre-wrap text-base leading-relaxed text-[#1f1f1f]">{stripUiMarkup(payload.intro || message.content)}</p>
       )}
+      {payload.data_cards?.length ? (
+        <div className="space-y-2">
+          {payload.data_cards.map((card, index) => (
+            <a
+              key={card.title + "-" + index}
+              href={card.href || "/cijfers"}
+              className="block rounded-2xl border bg-card p-4 shadow-sm transition hover:border-primary/40 hover:bg-muted/30"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{card.title}</p>
+                  <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight text-foreground">{card.value}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{card.subtitle}</p>
+                </div>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <FileText className="h-4 w-4" />
+                </div>
+              </div>
+              {card.details?.length ? (
+                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t pt-3">
+                  {card.details.map((detail, detailIndex) => (
+                    <div key={detail.label + "-" + detailIndex} className="min-w-0">
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{detail.label}</p>
+                      <p className="mt-0.5 truncate text-xs font-medium text-foreground">{detail.value}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <p className="mt-3 flex items-center justify-end gap-1 text-xs font-medium text-muted-foreground">Bekijk cijfers <ArrowRight className="h-3.5 w-3.5" /></p>
+            </a>
+          ))}
+        </div>
+      ) : null}
+      {payload.charts?.length ? (
+        <div className="space-y-3">
+          {payload.charts.map((chart, index) => <GruttoAIChart key={chart.title + "-" + index} chart={chart} />)}
+        </div>
+      ) : null}
       <div className="space-y-3">
         {results.map((result, index) => (
           <ResearchResultCard
@@ -1139,6 +1206,60 @@ function AssistantMessage({
       ) : null}
       <MessageActions content={payload.intro || message.content || payload.comparison || ""} onRegenerate={onRegenerate} onRate={saveRating} />
     </div>
+  );
+}
+
+function GruttoAIChart({ chart }: { chart: AiChart }) {
+  const seriesColors = ["#2563eb", "#0d9488", "#9333ea", "#ea580c", "#db2777", "#65a30d"];
+  const axisStyle = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
+  const commonAxis = (
+    <>
+      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+      <XAxis dataKey={chart.x_key} tick={axisStyle} tickLine={false} axisLine={false} minTickGap={18} />
+      <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={34} domain={[chart.y_min ?? "auto", chart.y_max ?? "auto"]} />
+      <Tooltip
+        contentStyle={{ borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))", fontSize: 12 }}
+        labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
+      />
+    </>
+  );
+
+  return (
+    <section className="min-w-0 rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
+      <div className="mb-3">
+        <h3 className="text-sm font-semibold text-foreground">{chart.title}</h3>
+        {chart.subtitle ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{chart.subtitle}</p> : null}
+      </div>
+      <div className="h-[230px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          {chart.type === "line" ? (
+            <LineChart data={chart.data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+              {commonAxis}
+              {chart.series.length > 1 ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null}
+              {chart.series.map((series, index) => (
+                <Line
+                  key={series.data_key}
+                  type="monotone"
+                  dataKey={series.data_key}
+                  name={series.label}
+                  stroke={seriesColors[index % seriesColors.length]}
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                  connectNulls={false}
+                />
+              ))}
+            </LineChart>
+          ) : (
+            <BarChart data={chart.data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+              {commonAxis}
+              <Bar dataKey={chart.series[0]?.data_key || "value"} name={chart.series[0]?.label || "Waarde"} fill="#2563eb" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+      {chart.x_label ? <p className="mt-1 text-center text-[10px] text-muted-foreground">{chart.x_label}</p> : null}
+    </section>
   );
 }
 
