@@ -1526,6 +1526,7 @@ function ExamSessionRunner({
           marking_url: item.markingUrl,
           question_number: item.number,
           question_title: item.title,
+          question_max_points: item.maxPoints,
           topic: item.domain,
           student_answer: answer,
           student_answer_image: answerImageDataUrl || undefined,
@@ -1637,9 +1638,11 @@ function ExamSessionRunner({
           marking_url: item.markingUrl,
           question_number: item.number,
           question_title: item.title,
+          question_max_points: item.maxPoints,
           topic: item.domain,
           student_answer: answer,
           student_question: studentQuestion,
+          previous_review: review,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Je vraag kon niet worden beantwoord.");
