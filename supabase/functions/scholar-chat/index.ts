@@ -1405,7 +1405,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   if (path.startsWith("/studiesets") || path.startsWith("/studieset/") || /\b(studiesets?|flashcards?|flashcard|kaartjes|leerkaarten)\b/.test(text)) {
     const setId = path.startsWith("/studieset/") ? path.split("/").filter(Boolean)[1] : "";
     if (setId && /^[0-9a-f-]{30,}$/i.test(setId)) add("get_study_set", { set_id: setId });
-    else add("list_study_sets", { include_cards: true });
+    else add("list_study_sets", { include_cards: !isStudySetCreationPrompt(text) });
   }
   if (path.startsWith("/agenda") || /\b(agenda|planning|afspraken|deadlines|wat staat er gepland|wat heb ik gepland)\b/.test(text)) {
     add("list_calendar_events");
@@ -1590,6 +1590,7 @@ Deno.serve(async (req) => {
     const seenLinks = new Set<string>();
     const searchLog: Array<{ tool: string; args: any; count: number }> = [];
     const studySetActions: any[] = [];
+    const studySetErrors: string[] = [];
     const appActions: any[] = [];
 
     // Load server-maintained behavior rules and semantic/keyword knowledge before answering.
@@ -1698,8 +1699,12 @@ Deno.serve(async (req) => {
             const key = (r.link || r.title || "").toString().toLowerCase();
             if (key && !seenLinks.has(key)) { seenLinks.add(key); allResults.push(r); }
           }
-          if ((call.function?.name === "create_study_set" || call.function?.name === "update_study_set") && (result as any)?.id) {
-            studySetActions.push({ id: (result as any).id, title: (result as any).title, emoji: (result as any).emoji, action: (result as any).action });
+          if (call.function?.name === "create_study_set" || call.function?.name === "update_study_set") {
+            if ((result as any)?.id) {
+              studySetActions.push({ id: (result as any).id, title: (result as any).title, emoji: (result as any).emoji, action: (result as any).action });
+            } else if ((result as any)?.error) {
+              studySetErrors.push(String((result as any).error));
+            }
           }
           searchLog.push({ tool: call.function?.name, args, count: items.length });
           const extraFields = Object.fromEntries(
@@ -1792,13 +1797,17 @@ Deno.serve(async (req) => {
         .map(({ _weight, ...rest }: any) => rest);
 
       // Merge tool-tracked study set actions
-      const incomingSets = Array.isArray(payload.study_sets) ? payload.study_sets : [];
       const mergedSets: any[] = [];
       const seenSet = new Set<string>();
-      for (const s of [...studySetActions, ...incomingSets]) {
+      for (const s of studySetActions) {
         if (s?.id && !seenSet.has(s.id)) { seenSet.add(s.id); mergedSets.push({ id: s.id, title: s.title, emoji: s.emoji || "📚", action: s.action || "created" }); }
       }
       payload.study_sets = mergedSets;
+      if (studySetErrors.length && !mergedSets.length) {
+        payload.intro = "Ik kon de studieset niet opslaan: " + studySetErrors.join("; ");
+      } else if (studySetErrors.length) {
+        payload.comparison = [payload.comparison, "Niet alle gevraagde wijzigingen zijn gelukt: " + studySetErrors.join("; ")].filter(Boolean).join("\n\n");
+      }
 
       return new Response(JSON.stringify({ ...payload, ai_usage: requestUsage, search: { rounds: searchLog.length, log: searchLog, totalCandidates: allResults.length } }),
         { headers: { ...CORS, "Content-Type": "application/json" } });
