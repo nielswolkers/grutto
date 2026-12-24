@@ -784,7 +784,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         animate={{ scale: launcherHidden ? 0.001 : 1, opacity: launcherHidden ? 0 : 1 }}
         transition={{ duration: 0.62, ease: [0.18, 1, 0.3, 1] }}
         style={{ transformOrigin: "center center", pointerEvents: launcherHidden ? "none" : "auto" }}
-        className="fixed right-8 top-6 z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="fixed right-8 top-6 max-sm:right-[calc(env(safe-area-inset-right)+12px)] max-sm:top-[calc(env(safe-area-inset-top)+12px)] z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           aria-hidden="true"
@@ -812,7 +812,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
               role="dialog"
               aria-modal="true"
               aria-label="Grutto AI"
-              className="pointer-events-none fixed bottom-4 right-8 top-6 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-3 max-sm:left-3 max-sm:right-8 max-sm:top-6 max-sm:w-auto max-sm:min-w-0"
+              className="pointer-events-none fixed bottom-4 right-8 top-6 z-[71] w-[min(36vw,520px)] min-w-[340px] max-w-[calc(100vw-2rem)] max-sm:bottom-[calc(env(safe-area-inset-bottom)+8px)] max-sm:left-3 max-sm:right-3 max-sm:top-[calc(env(safe-area-inset-top)+8px)] max-sm:w-auto max-sm:min-w-0"
               initial="closed"
               animate="open"
               exit="closed"
