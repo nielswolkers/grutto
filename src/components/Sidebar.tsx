@@ -1,9 +1,10 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
   Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
-  ClipboardCheck, Minus, Pencil, Check, type LucideIcon,
+  ClipboardCheck, Minus, Pencil, Check, MoreHorizontal, Search, Settings, type LucideIcon,
 } from 'lucide-react';
-import { Reorder, useDragControls } from 'framer-motion';
+import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { NavLink } from './NavLink';
 import gruttoLogo from '@/assets/grutto-logo.png';
 import gruttoIcon from '@/assets/grutto-icon.png';
@@ -42,6 +43,11 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'examentrainer', to: '/examentraining', label: 'Examentrainer', Icon: ClipboardCheck },
   { id: 'communities', to: '/communities', label: 'Communities', Icon: Users, plusOnly: true },
   { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles, plusOnly: true },
+];
+
+const MOBILE_EXTRA_ITEMS: SidebarMenuItem[] = [
+  { id: 'search', to: '/zoeken', label: 'Zoeken', Icon: Search },
+  { id: 'settings', to: '/instellingen', label: 'Instellingen', Icon: Settings },
 ];
 
 function SidebarReorderItem({
@@ -176,7 +182,9 @@ function SidebarReorderItem({
 }
 
 export function Sidebar() {
+  const location = useLocation();
   const { isCollapsed, setIsCollapsed } = useSidebarState();
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const { enabled: plusEnabled } = useGruttoPlus();
   const { user } = useAuth();
   const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
@@ -204,6 +212,17 @@ export function Sidebar() {
         && (!item.pinnedOnly || activeOrder.includes(item.id))),
     [activeOrder, plusEnabled],
   );
+
+  // The mobile bar follows the same persisted order and Plus visibility as desktop.
+  const mobileItems = visibleItems.length > 0
+    ? visibleItems
+    : SIDEBAR_ITEMS.filter((item) => (!item.plusOnly || plusEnabled) && !item.pinnedOnly);
+  const mobilePrimaryItems = mobileItems.slice(0, 4);
+  const mobileMoreItems = mobileItems.slice(4);
+  const mobileMoreActive = mobileMoreItems.some((item) =>
+    location.pathname === item.to || location.pathname.startsWith(item.to + '/')
+  ) || location.pathname === '/meldingen' || location.pathname === '/account'
+    || location.pathname === '/zoeken' || location.pathname === '/instellingen';
 
   const handleReorder = (newVisibleOrder: string[]) => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
@@ -318,6 +337,7 @@ export function Sidebar() {
   const iconOpacity = 1 - textOpacity;
 
   return (
+    <>
     <aside
       className="hidden md:flex h-screen sticky top-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar cursor-ew-resize select-none"
       style={{
@@ -454,5 +474,115 @@ export function Sidebar() {
         </NavLink>
       </div>
     </aside>
+
+    {/* Native-feeling mobile navigation. The first four pinned destinations stay visible;
+        every other pinned route remains reachable from the animated More sheet. */}
+    <nav
+      aria-label="Hoofdnavigatie"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t border-[#e6e9e6] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.07)] backdrop-blur-xl md:hidden"
+    >
+      <div className="mx-auto flex h-[64px] max-w-xl items-stretch justify-around px-1">
+        {mobilePrimaryItems.map((item) => {
+          const Icon = item.Icon;
+          return (
+            <NavLink
+              key={item.id}
+              to={item.to}
+              onClick={() => setMobileMoreOpen(false)}
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-[#747b75] transition-colors active:bg-[#f1f5f1]"
+              activeClassName="text-[#16834b]"
+              aria-label={item.label}
+            >
+              <span className="relative flex h-6 items-center justify-center">
+                <Icon className="h-[21px] w-[21px]" strokeWidth={2.1} />
+                {item.id === 'study' && unreadGroupIds.size > 0 && (
+                  <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+                )}
+                {item.id === 'home' && <span className="sr-only">Startpagina</span>}
+              </span>
+              <span className="max-w-full truncate leading-3">{item.label}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen((open) => !open)}
+          aria-label="Meer navigatie-opties"
+          aria-expanded={mobileMoreOpen}
+          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors active:bg-[#f1f5f1] " + (mobileMoreOpen || mobileMoreActive ? "text-[#16834b]" : "text-[#747b75]")}
+        >
+          <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2.1} />
+          <span className="leading-3">Meer</span>
+        </button>
+      </div>
+    </nav>
+
+    <AnimatePresence>
+      {mobileMoreOpen && (
+        <>
+          <motion.button
+            type="button"
+            aria-label="Sluit menu"
+            className="fixed inset-0 z-[70] bg-black/20 backdrop-blur-[2px] md:hidden"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setMobileMoreOpen(false)}
+          />
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Meer pagina's"
+            className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[71] max-h-[min(70vh,620px)] overflow-y-auto rounded-[28px] border border-white/80 bg-white p-3 shadow-[0_18px_60px_rgba(15,23,42,0.22)] md:hidden"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 18, scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+          >
+            <div className="mb-2 flex items-center justify-between px-2 py-1">
+              <h2 className="text-sm font-semibold text-[#202820]">Meer in Grutto</h2>
+              <button type="button" onClick={() => setMobileMoreOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Sluiten">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[...mobileMoreItems, ...MOBILE_EXTRA_ITEMS].map((item) => {
+                const Icon = item.Icon;
+                return (
+                  <NavLink
+                    key={item.id}
+                    to={item.to}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee] active:bg-[#e6f0e7]"
+                    activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="max-w-full truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+              <NavLink
+                to="/meldingen"
+                onClick={() => setMobileMoreOpen(false)}
+                className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
+                activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+              >
+                <span className="relative"><Bell className="h-5 w-5" /><NotificationBadge collapsed /></span>
+                <span>Meldingen</span>
+              </NavLink>
+              <NavLink
+                to="/account"
+                onClick={() => setMobileMoreOpen(false)}
+                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
+                activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+              >
+                <User className="h-5 w-5" />
+                <span>Account</span>
+              </NavLink>
+            </div>
+          </motion.section>
+        </>
+      )}
+    </AnimatePresence>
+    </>
   );
 }
