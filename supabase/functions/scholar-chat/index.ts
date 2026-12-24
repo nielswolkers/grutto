@@ -967,7 +967,7 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
   const area = String(args.area || "");
   const search = String(args.search || "").replace(/[,%()]/g, "").trim().slice(0, 100);
   const limit = Math.max(1, Math.min(100, Number(args.limit) || 40));
-  const result = async (name: string, query: any) => {
+  const result = async (name: string, query: any): Promise<any> => {
     const { data, error } = await query;
     return error
       ? { error: { area: name, message: error.message }, data: [] }
@@ -1157,11 +1157,11 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
     const groupIds = [...new Set([...ownedGroups.data.map((r: any) => r.id), ...memberships.data.map((r: any) => r.group_id)].filter(Boolean))];
     const groupShares = groupIds.length
       ? await result("study_set_group_shares", db.from("study_set_group_shares").select("id, set_id, group_id, shared_by_user_id, shared_at").in("group_id", groupIds).limit(limit))
-      : { data: [], count: 0 };
+      : { data: [], count: 0, limit, possibly_truncated: false, error: null };
     const setIds = [...new Set([...direct.data.map((r: any) => r.set_id), ...groupShares.data.map((r: any) => r.set_id)].filter(Boolean))];
     const sets = setIds.length
       ? await result("shared_study_sets", db.from("study_sets").select("id, owner_id, title, description, emoji, subject_id, created_at, updated_at").in("id", setIds).limit(limit))
-      : { data: [], count: 0 };
+      : { data: [], count: 0, limit, possibly_truncated: false, error: null };
     return { area, direct_shares: direct.data, group_shares: groupShares.data, sets: sets.data,
       snapshots: direct.data.filter((row: any) => row.share_mode === "snapshot").map((row: any) => ({ set_id: row.set_id, snapshot: row.snapshot })),
       count: { direct: direct.count, group: groupShares.count, sets: sets.count },
@@ -1170,7 +1170,7 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
   }
 
   if (area === "study_data") {
-    const [grades, sessions, examProgress, examSessions, studySets] = await Promise.all([
+    const [grades, sessions, examProgress, examSessions, studySets]: any[] = await Promise.all([
       runPersonalTool("list_grades", { subject: search || undefined }, userId, null, null),
       runPersonalTool("list_study_sessions", { subject: search || undefined }, userId, null, null),
       runPersonalTool("list_exam_progress", { subject: search || undefined }, userId, null, null),
