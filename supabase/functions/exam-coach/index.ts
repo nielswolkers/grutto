@@ -495,7 +495,7 @@ Deno.serve(async (req) => {
         ...(mode === "explain" && onlineSources.length
           ? ["Aanvullende online bronnen: " + onlineSources.map((source) => source.title + " — " + source.url).join("; ")]
           : []),
-      ].filter(Boolean).join("\\n"),
+      ].filter(Boolean).join("\n"),
       source_url: questionUrl,
       marking_url: resolvedMarkingUrl || null,
     });
