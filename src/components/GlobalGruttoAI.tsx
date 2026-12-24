@@ -3,7 +3,7 @@ import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUp, BookOpen, Copy, FileText, Image as ImageIcon,
-  Loader2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
+  Loader2, Maximize2, Minimize2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -312,6 +312,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [composerLines, setComposerLines] = useState(1);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [starred, setStarred] = useState<StarredRow[]>([]);
@@ -320,6 +321,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     page: pageName(location.pathname),
   });
   const scrollRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resizeComposerTextarea = useCallback((element: HTMLTextAreaElement | null) => {
@@ -330,18 +332,30 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     const verticalPadding =
       (Number.parseFloat(styles.paddingTop) || 0) +
       (Number.parseFloat(styles.paddingBottom) || 0);
-    const maxHeight = lineHeight * 5 + verticalPadding;
+    const collapsedMaxHeight = lineHeight * 5 + verticalPadding;
+    const panelHeight = panelRef.current?.clientHeight || Math.max(0, window.innerHeight - 40);
+    // Keep the entire rounded composer within half the chat panel when expanded.
+    const expandedMaxHeight = Math.max(collapsedMaxHeight, panelHeight * 0.5 - 16);
+    const maxHeight = composerExpanded ? expandedMaxHeight : collapsedMaxHeight;
     const measuredHeight = element.scrollHeight;
     const nextHeight = Math.min(measuredHeight, maxHeight);
+    element.style.maxHeight = `${maxHeight}px`;
     element.style.height = `${Math.max(lineHeight + verticalPadding, nextHeight)}px`;
     element.style.overflowY = measuredHeight > maxHeight + 1 ? "auto" : "hidden";
-    setComposerLines(Math.max(1, Math.min(5, Math.ceil((nextHeight - verticalPadding) / lineHeight))));
-  }, []);
+    setComposerLines(Math.max(1, Math.ceil((measuredHeight - verticalPadding) / lineHeight)));
+  }, [composerExpanded]);
   const starredLinks = useMemo(() => new Set(starred.map((row) => row.link)), [starred]);
 
   useLayoutEffect(() => {
     resizeComposerTextarea(inputRef.current);
-  }, [draft, resizeComposerTextarea]);
+  }, [draft, composerExpanded, resizeComposerTextarea]);
+
+  useEffect(() => {
+    if (!open || !composerExpanded) return;
+    const remeasure = () => resizeComposerTextarea(inputRef.current);
+    window.addEventListener("resize", remeasure);
+    return () => window.removeEventListener("resize", remeasure);
+  }, [open, composerExpanded, resizeComposerTextarea]);
 
   useEffect(() => {
     setPageContext({ pathname: location.pathname, page: pageName(location.pathname) });
@@ -462,6 +476,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     setActiveId(null);
     setMessages([]);
     setDraft("");
+    setComposerExpanded(false);
     setAttachments([]);
   };
 
@@ -487,6 +502,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
 
     setSending(true);
     setDraft("");
+    setComposerExpanded(false);
     const sentAttachments = attachments;
     setAttachments([]);
     const names = sentAttachments.map((attachment) => attachment.name);
@@ -769,6 +785,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                 />
               </motion.div>
               <motion.div
+                ref={panelRef}
                 className="pointer-events-auto absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] ring-1 ring-black/5 shadow-[0_24px_80px_rgba(15,23,42,0.18)]" style={{ transformOrigin: "100% 0%" }}
                 variants={gruttoAiPanelVariants}
               >
@@ -887,9 +904,22 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                           }}
                           placeholder="Vraag Grutto AI iets…"
                           rows={1}
-                          className="!max-h-[132px] !min-h-[36px] min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-1.5 text-[15px] leading-6 shadow-none outline-none placeholder:text-[#8b8b8b] focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                          className="!min-h-[36px] min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-1.5 text-[15px] leading-6 shadow-none outline-none transition-[height] duration-300 ease-out placeholder:text-[#8b8b8b] focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
                           disabled={sending}
                         />
+                        {(composerLines >= 5 || composerExpanded) && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="mb-0 h-8 w-8 shrink-0 self-end rounded-full text-[#555555] hover:bg-[#f1f1f1]"
+                            onClick={() => setComposerExpanded((current) => !current)}
+                            aria-label={composerExpanded ? "Verklein invoerveld" : "Vergroot invoerveld"}
+                            title={composerExpanded ? "Verklein invoerveld" : "Vergroot invoerveld"}
+                          >
+                            {composerExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                          </Button>
+                        )}
                         <Button size="icon" className="mb-0 h-9 w-9 min-h-9 min-w-9 shrink-0 self-end rounded-full p-0 bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
                           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                         </Button>
