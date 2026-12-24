@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, ArrowUp, BookOpen, Copy, FileText, Image as ImageIcon,
+  ArrowRight, ArrowUp, BookOpen, Copy, FileText, History, Image as ImageIcon,
   Loader2, Maximize2, Minimize2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -91,6 +91,7 @@ type StarredRow = {
   favicon: string | null;
   source: string;
 };
+type Thread = { id: string; title: string; updated_at: string };
 type PageContext = {
   pathname: string;
   page: string;
@@ -313,6 +314,9 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [draft, setDraft] = useState("");
   const [composerLines, setComposerLines] = useState(1);
   const [composerExpanded, setComposerExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [starred, setStarred] = useState<StarredRow[]>([]);
@@ -392,6 +396,38 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     window.addEventListener("grutto-ai-context", handleContext);
     return () => window.removeEventListener("grutto-ai-context", handleContext);
   }, [location.pathname]);
+
+  const loadThreads = useCallback(async () => {
+    if (!user) return;
+    setHistoryLoading(true);
+    const { data, error } = await supabase
+      .from("scholar_threads")
+      .select("id, title, updated_at")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false })
+      .limit(40);
+    if (error) {
+      toast.error("Je gespreksgeschiedenis kon niet worden geladen.");
+    } else {
+      setThreads((data || []) as Thread[]);
+    }
+    setHistoryLoading(false);
+  }, [user]);
+
+  const toggleHistory = () => {
+    const nextOpen = !historyOpen;
+    setHistoryOpen(nextOpen);
+    if (nextOpen) void loadThreads();
+  };
+
+  const openThread = (thread: Thread) => {
+    setActiveId(thread.id);
+    setMessages([]);
+    setDraft("");
+    setComposerExpanded(false);
+    setAttachments([]);
+    setHistoryOpen(false);
+  };
 
   const loadStarred = useCallback(async () => {
     if (!user) return;
@@ -600,6 +636,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
       }
       await supabase.from("scholar_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId).eq("user_id", user.id);
       void loadStarred();
+      void loadThreads();
     } catch (error: any) {
       const message = error?.message || "Er ging iets mis. Probeer het opnieuw.";
       toast.error(message);
@@ -792,18 +829,63 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                 <motion.div className="flex h-full min-h-0 flex-col" variants={gruttoAiContentVariants}>
                 <header className="flex h-[76px] shrink-0 items-center justify-between px-6">
                   <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => void shareConversation()} disabled={messages.length === 0} aria-label="Deel volledig gesprek" title="Deel volledig gesprek">
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)} aria-label="Sluiten">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex h-10 items-center gap-0.5 rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={toggleHistory} aria-label="Gespreksgeschiedenis" title="Geschiedenis" aria-expanded={historyOpen}>
+                        <History className="h-4 w-4" />
+                      </Button>
+                      {messages.length > 0 && (
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => void shareConversation()} aria-label="Deel volledig gesprek" title="Deel gesprek">
+                          <Share2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full bg-[#dedede] text-[#333333] shadow-sm hover:bg-[#d2d2d2] hover:text-[#222222]" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border border-[#e7e7e7] bg-white text-[#555555] hover:bg-[#f1f1f1] hover:text-[#222222]" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
                       <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </header>
+
+                <AnimatePresence>
+                  {historyOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -7, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -5, scale: 0.985 }}
+                      transition={{ duration: 0.16, ease: "easeOut" }}
+                      role="dialog"
+                      aria-label="Gespreksgeschiedenis"
+                      className="absolute left-5 top-[68px] z-30 w-[min(292px,calc(100%-2.5rem))] overflow-hidden rounded-2xl border border-[#e5e5e5] bg-white shadow-[0_12px_36px_rgba(15,23,42,0.16)]"
+                    >
+                      <div className="border-b border-[#eeeeee] px-4 py-3 text-sm font-semibold">Recente gesprekken</div>
+                      <div className="max-h-[min(52vh,360px)] overflow-y-auto p-1.5">
+                        {historyLoading ? (
+                          <div className="flex items-center justify-center gap-2 px-3 py-6 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Geschiedenis laden…</div>
+                        ) : threads.length === 0 ? (
+                          <p className="px-3 py-6 text-center text-xs text-muted-foreground">Nog geen eerdere gesprekken.</p>
+                        ) : (
+                          threads.map((thread) => (
+                            <button
+                              key={thread.id}
+                              type="button"
+                              onClick={() => openThread(thread)}
+                              className={
+                                "flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-[#f3f3f3] " +
+                                (activeId === thread.id ? "bg-[#eeeeee]" : "")
+                              }
+                            >
+                              <span className="min-w-0 flex-1 truncate font-medium">{thread.title || "Nieuw gesprek"}</span>
+                              <span className="ml-3 shrink-0 text-[10px] text-muted-foreground">{new Date(thread.updated_at).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-7 text-[#1f1f1f]">
                   {messages.length === 0 ? (
@@ -888,7 +970,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                         className="hidden"
                         onChange={onFileChange}
                       />
-                      <div className="flex min-w-0 items-end gap-2">
+                      <div className="relative flex min-w-0 items-end gap-2">
                         <Button type="button" size="icon" variant="ghost" className="mb-0 h-9 w-9 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
                           <Plus className="h-5 w-5" />
                         </Button>
@@ -912,7 +994,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="mb-0 h-8 w-8 shrink-0 self-end rounded-full text-[#555555] hover:bg-[#f1f1f1]"
+                            className="absolute right-0 top-0 z-10 h-8 w-8 rounded-full bg-white/90 p-0 text-[#555555] shadow-sm ring-1 ring-black/5 backdrop-blur-sm hover:bg-[#f1f1f1]"
                             onClick={() => setComposerExpanded((current) => !current)}
                             aria-label={composerExpanded ? "Verklein invoerveld" : "Vergroot invoerveld"}
                             title={composerExpanded ? "Verklein invoerveld" : "Vergroot invoerveld"}
