@@ -1077,10 +1077,18 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       result("group_messages", db.from("group_messages").select("id, group_id, sender_id, content, file_id, task_id, created_at, image_url, file_name, video_url, is_pinned, study_set_id")
         .in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
       result("polls", db.from("polls").select("id, group_id, created_by, question, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
-      result("group_admin_requests", db.from("group_admin_requests").select("id, group_id, requester_id, target_admin_id, status, created_at, responded_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("group_admin_requests", db.from("group_admin_requests")
+        .select("id, group_id, requester_id, target_admin_id, status, created_at, responded_at")
+        .or("requester_id.eq." + userId + ",target_admin_id.eq." + userId)
+        .order("created_at", { ascending: false }).limit(limit)),
       result("group_first_visits", db.from("group_first_visits").select("id, group_id, visited_at").eq("user_id", userId).in("group_id", groupIds).order("visited_at", { ascending: false }).limit(limit)),
       result("story_views", db.from("story_views").select("id, story_id, viewed_at").eq("user_id", userId).order("viewed_at", { ascending: false }).limit(limit)),
     ]);
+    // Requests are private to the requester and target admin; group membership alone is not enough.
+    const ownedOrAssignedAdminRequests = await result("group_admin_requests", db.from("group_admin_requests")
+      .select("id, group_id, requester_id, target_admin_id, status, created_at, responded_at")
+      .or("requester_id.eq." + userId + ",target_admin_id.eq." + userId)
+      .order("created_at", { ascending: false }).limit(limit));
     const messageIds = messages.data.map((row: any) => row.id).filter(Boolean);
     const pollIds = polls.data.map((row: any) => row.id).filter(Boolean);
     const [comments, reactions, options, votes] = await Promise.all([
@@ -1093,12 +1101,12 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       area, groups: groups.data, memberships: memberships.data, admins: admins.data,
       materials: materials.data, stories: stories.data, messages: messages.data.map((row: any) => ({ ...row, content: String(row.content || "").slice(0, 4000) })),
       comments: comments.data, reactions: reactions.data, polls: polls.data, poll_options: options.data, poll_votes: votes.data,
-      admin_requests: adminRequests.data, first_visits: firstVisits.data, story_views_by_user: storyViews.data,
+      admin_requests: ownedOrAssignedAdminRequests.data, first_visits: firstVisits.data, story_views_by_user: storyViews.data,
       count: { groups: groups.count, messages: messages.count, materials: materials.count, stories: stories.count, polls: polls.count,
-        admin_requests: adminRequests.count, first_visits: firstVisits.count, story_views_by_user: storyViews.count },
-      possibly_truncated: [groups,admins,materials,stories,messages,polls,comments,reactions,options,votes,adminRequests,firstVisits,storyViews].some((x: any) => x.possibly_truncated),
+        admin_requests: ownedOrAssignedAdminRequests.count, first_visits: firstVisits.count, story_views_by_user: storyViews.count },
+      possibly_truncated: [groups,admins,materials,stories,messages,polls,comments,reactions,options,votes,ownedOrAssignedAdminRequests,firstVisits,storyViews].some((x: any) => x.possibly_truncated),
       errors: [owned.error, memberships.error, groups.error, admins.error, materials.error, stories.error, messages.error, polls.error,
-        adminRequests.error, firstVisits.error, storyViews.error].filter(Boolean),
+        ownedOrAssignedAdminRequests.error, firstVisits.error, storyViews.error].filter(Boolean),
     };
   }
 
