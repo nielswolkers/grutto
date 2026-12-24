@@ -717,13 +717,24 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   }
   if (name === "list_study_sessions") {
     let q = db.from("study_sessions").select("id, subject_name, started_at, ended_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at, is_pomodoro")
-      .eq("user_id", userId).order("started_at", { ascending: false }).limit(1000);
+      .eq("user_id", userId).order("started_at", { ascending: false });
     if (args.from) q = q.gte("started_at", args.from);
     if (args.to) q = q.lte("started_at", args.to);
     if (args.subject) q = q.ilike("subject_name", "%" + String(args.subject).slice(0, 80) + "%");
     if (args.pomodoro_only === true) q = q.eq("is_pomodoro", true);
-    const { data, error } = await q;
-    return error ? { error: error.message } : { data: data || [] };
+    const pageSize = 1000;
+    const maximumRows = 20000;
+    const rows: any[] = [];
+    let queryError: string | null = null;
+    for (let offset = 0; offset < maximumRows; offset += pageSize) {
+      const { data, error } = await q.range(offset, offset + pageSize - 1);
+      if (error) { queryError = error.message; break; }
+      rows.push(...(data || []));
+      if ((data || []).length < pageSize) break;
+    }
+    return queryError
+      ? { error: queryError }
+      : { data: rows, total_sessions: rows.length, possibly_truncated: rows.length >= maximumRows, page_size: pageSize };
   }
   if (name === "list_files") {
     let q = db.from("files").select("id, filename, file_type, file_size, storage_url, folder_id, is_favorite, upload_date, updated_at")
@@ -837,12 +848,21 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   if (name === "list_exam_sessions") {
     let q = db.from("exam_sessions")
       .select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points")
-      .eq("user_id", userId).order("updated_at", { ascending: false }).limit(200);
+      .eq("user_id", userId).order("updated_at", { ascending: false });
     if (args.subject) q = q.eq("subject", args.subject);
     if (args.status === "active" || args.status === "completed") q = q.eq("status", args.status);
-    const { data, error } = await q;
-    if (error) return { error: error.message };
-    const sessions = (data || []).map((session: any) => {
+    const pageSize = 100;
+    const maximumRows = 2000;
+    const data: any[] = [];
+    let queryError: string | null = null;
+    for (let offset = 0; offset < maximumRows; offset += pageSize) {
+      const { data: page, error } = await q.range(offset, offset + pageSize - 1);
+      if (error) { queryError = error.message; break; }
+      data.push(...(page || []));
+      if ((page || []).length < pageSize) break;
+    }
+    if (queryError) return { error: queryError };
+    const sessions = data.map((session: any) => {
       const items = Array.isArray(session.items) ? session.items : [];
       const answers = session.answers && typeof session.answers === "object" ? session.answers : {};
       const answeredCount = Object.entries(answers).filter(([key, value]: [string, any]) => {
@@ -858,7 +878,7 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
         answers,
       };
     });
-    return { data: sessions, total_sessions: sessions.length };
+    return { data: sessions, total_sessions: sessions.length, possibly_truncated: sessions.length >= maximumRows, page_size: pageSize };
   }
   if (name === "list_notifications") {
     let q = db.from("notifications")
