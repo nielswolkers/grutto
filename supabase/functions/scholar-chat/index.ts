@@ -1069,7 +1069,7 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
     const acceptedIds = memberships.data.filter((row: any) => row.status === "accepted").map((row: any) => row.group_id);
     const groupIds = [...new Set([...owned.data.map((row: any) => row.id), ...acceptedIds].filter(Boolean))];
     if (!groupIds.length) return { area, groups: [], memberships: memberships.data, count: 0, errors: [owned.error, memberships.error].filter(Boolean) };
-    const [groups, admins, materials, stories, messages, polls, adminRequests, firstVisits, storyViews] = await Promise.all([
+    const [groups, admins, materials, stories, messages, polls, firstVisits, storyViews] = await Promise.all([
       result("groups", db.from("study_groups").select("id, name, owner_id, created_at, updated_at, avatar_url, banner_url, bio").in("id", groupIds).limit(limit)),
       result("group_admins", db.from("group_admins").select("group_id, user_id, created_at").in("group_id", groupIds).limit(limit * 5)),
       result("group_materials", db.from("group_materials").select("id, group_id, uploaded_by, filename, file_type, file_size, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
@@ -1077,10 +1077,6 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       result("group_messages", db.from("group_messages").select("id, group_id, sender_id, content, file_id, task_id, created_at, image_url, file_name, video_url, is_pinned, study_set_id")
         .in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
       result("polls", db.from("polls").select("id, group_id, created_by, question, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
-      result("group_admin_requests", db.from("group_admin_requests")
-        .select("id, group_id, requester_id, target_admin_id, status, created_at, responded_at")
-        .or("requester_id.eq." + userId + ",target_admin_id.eq." + userId)
-        .order("created_at", { ascending: false }).limit(limit)),
       result("group_first_visits", db.from("group_first_visits").select("id, group_id, visited_at").eq("user_id", userId).in("group_id", groupIds).order("visited_at", { ascending: false }).limit(limit)),
       result("story_views", db.from("story_views").select("id, story_id, viewed_at").eq("user_id", userId).order("viewed_at", { ascending: false }).limit(limit)),
     ]);
