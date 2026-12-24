@@ -1,5 +1,7 @@
 // Direct Cloudflare Workers AI REST API. No Lovable AI gateway or connector key is used.
 export const CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
+export const CLOUDFLARE_EMBEDDING_MODEL = "@cf/baai/bge-m3";
+const EMBEDDING_DIMENSIONS = 1024;
 const API_BASE = "https://api.cloudflare.com/client/v4";
 export type Usage = { prompt_tokens: number; completion_tokens: number; neurons: number | null };
 export class CloudflareError extends Error {
@@ -34,6 +36,43 @@ export function compactMessages(messages: any[]): any[] {
 export function readUsage(value: any): Usage {
   return { prompt_tokens: Number(value?.prompt_tokens) || 0, completion_tokens: Number(value?.completion_tokens) || 0,
     neurons: typeof value?.neurons === "number" && Number.isFinite(value.neurons) ? value.neurons : null };
+}
+export async function cloudflareEmbeddings(input: string | string[]): Promise<number[][]> {
+  const values = (Array.isArray(input) ? input : [input]).map((value) => String(value || "").trim());
+  if (!values.length || values.some((value) => !value)) {
+    throw new CloudflareError("Lege tekst kan niet worden omgezet naar een kennisbankembedding.", 400, "empty_embedding_input");
+  }
+  if (values.length > 64) throw new CloudflareError("Te veel teksten tegelijk voor de kennisbankindexering.", 400, "embedding_batch_too_large");
+  const { account, headers } = config();
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/accounts/${account}/ai/v1/embeddings`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: CLOUDFLARE_EMBEDDING_MODEL, input: values }),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch {
+    throw new CloudflareError("De meertalige kennisbankzoekdienst reageerde niet op tijd.", 504, "embedding_timeout");
+  }
+  if (!response.ok) {
+    const error = providerError(response.status, await response.text());
+    console.error(JSON.stringify({ event: "cloudflare_embedding_error", status: error.status, code: error.code }));
+    throw error;
+  }
+  const json = await response.json();
+  const rows = json.data ?? json.result?.data ?? json.result?.embeddings;
+  if (!Array.isArray(rows) || rows.length !== values.length) {
+    throw new CloudflareError("Cloudflare gaf geen volledige embedding-uitvoer voor de kennisbank.", 502, "embedding_response_invalid");
+  }
+  return rows.map((row: any) => {
+    const vector = Array.isArray(row) ? row : row.embedding;
+    if (!Array.isArray(vector) || vector.length !== EMBEDDING_DIMENSIONS
+      || vector.some((value: any) => typeof value !== "number" || !Number.isFinite(value))) {
+      throw new CloudflareError("De kennisbankembedding heeft een ongeldige vectorvorm.", 502, "embedding_dimensions_invalid");
+    }
+    return vector as number[];
+  });
 }
 export async function cloudflareChat(input: { messages: any[]; tools?: any[]; tool_choice?: any; max_completion_tokens?: number }) {
   const { account, headers } = config();
