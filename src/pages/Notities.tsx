@@ -309,9 +309,9 @@ export default function Notities() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] -mt-6 -mx-6 relative">
+    <div className="relative -mx-3 -mt-4 flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] min-h-0 md:-mx-6 md:-mt-6 md:h-[calc(100vh-6rem)]">
       {/* Sidebar - Folders & Notes List */}
-      <div className="w-80 border-r border-border flex flex-col bg-muted/30">
+      <div className={cn("min-h-0 w-full shrink-0 flex-col border-r border-border bg-muted/30 md:flex md:w-80", selectedNote ? "hidden" : "flex")}>
         {/* Header */}
         <div className="px-4 pb-4 pt-6 border-b border-border">
           <div className="flex items-center justify-between mb-6">
@@ -431,12 +431,21 @@ export default function Notities() {
       </div>
 
       {/* Note Editor */}
-      <div className="flex-1 flex flex-col bg-background">
+      <div className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background", selectedNote ? "flex" : "hidden md:flex")}>
         {selectedNote ? (
           <>
             {/* Toolbar */}
             <div className="flex items-center justify-between px-4 py-2 border-b border-border">
-              <div className="flex items-center gap-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="mr-1 h-8 w-8 shrink-0 rounded-lg md:hidden"
+                  onClick={() => setSelectedNote(null)}
+                  aria-label="Terug naar notities"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -496,7 +505,7 @@ export default function Notities() {
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 placeholder="Begin met typen..."
-                className="min-h-[calc(100vh-16rem)] border-none shadow-none px-0 resize-none focus-visible:ring-0 placeholder:text-muted-foreground/50 text-base leading-relaxed"
+                className="min-h-[calc(100dvh-14rem)] border-none shadow-none px-0 resize-none focus-visible:ring-0 placeholder:text-muted-foreground/50 text-base leading-relaxed md:min-h-[calc(100vh-16rem)]"
               />
             </div>
           </>
