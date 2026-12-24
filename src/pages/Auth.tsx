@@ -203,7 +203,7 @@ export default function Auth() {
 
     try {
       if (forgotPassword) {
-        const redirectUrl = new URL('/auth/confirm', window.location.origin);
+        const redirectUrl = new URL('/reset-password?flow=recovery', window.location.origin);
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: redirectUrl.toString(),
         });
@@ -213,7 +213,7 @@ export default function Auth() {
       }
       if (isLogin) {
         if (email.trim().includes('@') && !email.trim().startsWith('@')) {
-          const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+          const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
           if (error) throw error;
         } else {
           const { data, error } = await supabase.functions.invoke('username-login', { body: { username: email.trim(), password } });
@@ -235,7 +235,6 @@ export default function Auth() {
           email: email.trim().toLowerCase(),
           password,
           options: {
-            emailRedirectTo: new URL('/auth/confirm', window.location.origin).toString(),
             data: {
               full_name: fullName,
               username: username.trim().toLowerCase(),
@@ -245,10 +244,16 @@ export default function Auth() {
         });
         if (authError) throw authError;
 
-        // Create the profile only after a session is established. With email confirmation
-        // enabled, the /auth callback will call ensureProfileForUser() after verification.
+        // Signup must return a session immediately: the Supabase project is configured
+        // to create active accounts without email confirmation.
+        if (!authData.user || !authData.session) {
+          throw new Error(
+            'Supabase vraagt nog om e-mailbevestiging. Schakel in Supabase bij Authentication → Sign In / Providers → Email de optie Confirm email uit en probeer daarna opnieuw.'
+          );
+        }
 
-        toast({ title: 'Account aangemaakt!', description: authData.session ? 'Je bent succesvol geregistreerd.' : 'Controleer je e-mail om je account te bevestigen.' });
+        // The SIGNED_IN listener above creates the profile before navigating to the app.
+        toast({ title: 'Account aangemaakt!', description: 'Je account is direct actief. Je bent nu ingelogd.' });
       }
     } catch (error: any) {
       let message = error.message;
