@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowRight, Copy, Plus, Send, Trash2, Loader2, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil, RefreshCw, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowRight, Copy, Plus, Send, Trash2, Loader2, X, Star, Paperclip, Image as ImageIcon, FileText, Upload, BookOpen, Pencil, RefreshCw, Share2, ThumbsDown, ThumbsUp, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -174,6 +174,7 @@ export default function Scholar() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -488,7 +489,7 @@ export default function Scholar() {
 
   return (
     <div
-      className="flex h-[calc(100vh-64px)] relative overflow-hidden bg-white text-[#1f1f1f]"
+      className="relative flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] min-h-0 overflow-hidden bg-white text-[#1f1f1f] md:h-[calc(100vh-64px)]"
       onDragEnter={(e) => {
         if (!e.dataTransfer?.types?.includes("Files")) return;
         e.preventDefault();
@@ -523,7 +524,23 @@ export default function Scholar() {
         )}
       </AnimatePresence>
 
-      <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-[#e5e5e5] bg-[#f9f9f9] text-[#1f1f1f]">
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <motion.button
+            type="button"
+            aria-label="Sluit gespreksgeschiedenis"
+            className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] md:hidden"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+      <aside className={cn(
+        "flex h-full shrink-0 flex-col border-r border-[#e5e5e5] bg-[#f9f9f9] text-[#1f1f1f]",
+        mobileSidebarOpen
+          ? "fixed inset-y-0 left-0 z-50 w-[min(86vw,320px)] shadow-2xl md:relative md:z-auto md:w-[272px] md:shadow-none"
+          : "hidden w-[272px] md:flex",
+      )}>
         <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-border">
             <img src={gruttoIcon} alt="" className="h-7 w-7 object-contain" />
@@ -598,8 +615,24 @@ export default function Scholar() {
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col bg-white">
+        <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-[#eeeeee] bg-white px-3 md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0 rounded-full" onClick={() => setMobileSidebarOpen(true)} aria-label="Open gesprekken en opgeslagen bronnen">
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="truncate text-sm font-semibold">Grutto AI</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full" onClick={() => void shareConversation()} disabled={messages.length === 0} aria-label="Deel gesprek">
+              <Share2 className="h-4 w-4" />
+            </Button>
+            <Button type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full" onClick={() => void newThread()} aria-label="Nieuw gesprek">
+              <Plus className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[780px] space-y-8 px-6 py-10 pb-8">
+          <div className="mx-auto w-full max-w-[780px] space-y-8 px-4 py-6 pb-8 sm:px-6 sm:py-8 md:px-6 md:py-10">
             {messages.length === 0 ? (
               <div className="flex min-h-[58vh] flex-col items-center justify-center py-12 text-center">
                 <h2 className="text-2xl font-semibold tracking-tight">Waar kan ik je mee helpen?</h2>
