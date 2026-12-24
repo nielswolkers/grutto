@@ -481,10 +481,10 @@ TOOLS:
 - get_whiteboard: whiteboard-kaarten lezen.
 - get_app_overview: het overzicht van de volledige eigen Grutto-werkruimte.
 - list_grades: alle eigen Magister-schooljaren, cijfers en vakgemiddelden.
-- list_study_sessions: eigen studietijd, actieve timers en Pomodoro-sessies.
+- list_study_sessions: eigen studietijd, actieve timers en Pomodoro-sessies. Gebruik summary_only=true voor complete totalen per vak; gebruik summary_only=false om de concrete sessies in pagina's te lezen. Volg next_offset totdat has_more=false wanneer de gebruiker alle logregels wil zien.
 - list_files: eigen bestanden en bestanden die expliciet met de gebruiker gedeeld zijn.
 - list_study_groups / list_group_posts: groepen en berichten waar de gebruiker lid van is.
-- list_exam_progress / list_exam_sessions: echte examenresultaten, voortgang, doelen en oefensessies.
+- list_exam_progress / list_exam_sessions: echte examenresultaten, voortgang, doelen en oefensessies. list_exam_sessions gebruikt standaard een compacte totaalsamenvatting; gebruik summary_only=false en next_offset-paginering voor de originele opgaven, antwoorden en individuele feedback.
 - list_notifications: eigen meldingen.
 - get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets, integratiestatussen en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
@@ -1252,61 +1252,19 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
   }
 
   if (area === "study_data") {
-    const [grades, sessions, examProgress, examSessions, studySets]: any[] = await Promise.all([
+    const [grades, sessions, examProgress, examSessions, studySets] = await Promise.all([
       runPersonalTool("list_grades", { subject: search || undefined }, userId, null, null),
-      runPersonalTool("list_study_sessions", { subject: search || undefined }, userId, null, null),
+      runPersonalTool("list_study_sessions", { subject: search || undefined, summary_only: args.summary_only !== false }, userId, null, null),
       runPersonalTool("list_exam_progress", { subject: search || undefined }, userId, null, null),
-      runPersonalTool("list_exam_sessions", { subject: search || undefined }, userId, null, null),
-      listStudySets(userId, search, !args.summary_only),
+      runPersonalTool("list_exam_sessions", { subject: search || undefined, summary_only: args.summary_only !== false }, userId, null, null),
+      listStudySets(userId, search, args.summary_only === false),
     ]);
-    if (args.summary_only === true) {
-      const sessionRows = Array.isArray(sessions?.data) ? sessions.data : [];
-      const now = Date.now();
-      const sessionMinutes = (row: any) => {
-        if (!row.is_active) return Math.max(0, Number(row.duration_minutes || 0));
-        const elapsed = Math.max(0, Number(row.elapsed_seconds || 0));
-        const resumedAt = new Date(row.last_resumed_at || row.started_at).getTime();
-        const active = row.is_paused ? elapsed : elapsed + Math.max(0, (now - resumedAt) / 1000);
-        return Math.floor(active / 60);
-      };
-      const totalStudyMinutes = sessionRows.reduce((sum: number, row: any) => sum + sessionMinutes(row), 0);
-      const pomodoroMinutes = sessionRows.filter((row: any) => row.is_pomodoro)
-        .reduce((sum: number, row: any) => sum + sessionMinutes(row), 0);
-      const examRows = Array.isArray(examSessions?.data) ? examSessions.data : [];
-      const examSummary = examRows.reduce((sum: any, row: any) => {
-        const answers = row.answers && typeof row.answers === "object" ? row.answers : {};
-        const answered = Object.entries(answers).filter(([key, value]: [string, any]) =>
-          key !== "__meta" && String(typeof value === "string" ? value : value?.answer ?? value?.text ?? "").trim().length > 0
-        ).length;
-        return {
-          sessions: sum.sessions + 1,
-          questions: sum.questions + (Array.isArray(row.items) ? row.items.length : 0),
-          answered: sum.answered + answered,
-          earned_points: sum.earned_points + Number(row.earned_points || 0),
-          total_points: sum.total_points + Number(row.total_points || 0),
-        };
-      }, { sessions: 0, questions: 0, answered: 0, earned_points: 0, total_points: 0 });
+    if (args.summary_only !== false) {
       return {
         area, summary_only: true, grades,
-        study_session_summary: {
-          sessions_seen: sessionRows.length,
-          total_minutes: totalStudyMinutes,
-          total_hours: Math.round(totalStudyMinutes / 60 * 10) / 10,
-          pomodoro_minutes: pomodoroMinutes,
-          pomodoro_hours: Math.round(pomodoroMinutes / 60 * 10) / 10,
-          possibly_truncated: sessions?.possibly_truncated === true,
-          latest_sessions: sessionRows.slice(0, 30),
-        },
+        study_session_summary: sessions,
         exam_progress: examProgress,
-        exam_session_summary: {
-          ...examSummary,
-          possibly_truncated: examSessions?.possibly_truncated === true,
-          latest_sessions: examRows.slice(0, 20).map((row: any) => ({
-            id: row.id, title: row.title, subject: row.subject, level: row.level, mode: row.mode,
-            status: row.status, started_at: row.started_at, completed_at: row.completed_at,
-            earned_points: row.earned_points, total_points: row.total_points,
-          })),
-        },
+        exam_session_summary: examSessions,
         studieset_overview: {
           total_sets: studySets.total_sets,
           matching_sets: studySets.matching_sets,
@@ -1315,7 +1273,10 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
         },
       };
     }
-    return { area, grades, study_sessions: sessions, exam_progress: examProgress, exam_sessions: examSessions, study_sets: studySets };
+    return {
+      area, summary_only: false, grades, study_sessions: sessions,
+      exam_progress: examProgress, exam_sessions: examSessions, study_sets: studySets,
+    };
   }
 
   if (area === "all") {
@@ -1323,7 +1284,10 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
     const results = await Promise.all(areas.map((name) => getGruttoData(userId, {
       area: name, limit: Math.min(limit, 30), ...(name === "study_data" ? { summary_only: true } : {}),
     })));
-    return { area, sections: Object.fromEntries(results.map((entry: any) => [entry.area, entry])), note: "Persoonlijke gegevens plus expliciet toegankelijke groeps- en gedeelde gegevens. Gevoelige integratietokens zijn uitgesloten. Dit is een begrensd overzicht; gebruik de specifieke datatools voor volledige detailsets en paginering." };
+    return {
+      area, sections: Object.fromEntries(results.map((entry: any) => [entry.area, entry])),
+      note: "Persoonlijke gegevens plus expliciet toegankelijke groeps- en gedeelde gegevens. Gevoelige integratietokens zijn uitgesloten. Dit is een begrensd overzicht; gebruik de specifieke datatools voor volledige detailsets en paginering.",
+    };
   }
 
   return { error: "Onbekend Grutto-gegevensgebied: " + area };
@@ -1407,9 +1371,9 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("get_app_overview");
     // The overview is a summary; fetch the underlying learning records too.
     add("list_grades");
-    add("list_study_sessions");
+    add("list_study_sessions", { summary_only: true });
     add("list_exam_progress");
-    add("list_exam_sessions");
+    add("list_exam_sessions", { summary_only: true });
     add("list_study_sets", { include_cards: false });
   }
   if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten|wat sta ik voor|waar sta ik voor|mijn cijfer|mijn gemiddelde|welk cijfer heb ik)\b/.test(text)) {
@@ -1428,9 +1392,9 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|examenpunten|oefenpunten|score op (?:mijn )?oefenexamen|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
     add("list_exam_catalog");
     add("list_exam_progress");
-    add("list_exam_sessions");
+    add("list_exam_sessions", { summary_only: true });
   }
-  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions");
+  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions", { summary_only: true });
   if (path.startsWith("/taken") || /\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
   if (path.startsWith("/notities") || /\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
   if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("get_grutto_data", { area: "files" });
