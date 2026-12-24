@@ -401,8 +401,9 @@ Deno.serve(async (req) => {
       contentParts.push(sourceContentPart(durationSource));
     }
     if (markingSource) contentParts.push(sourceContentPart(markingSource));
+    let onlineSources: Array<{ title: string; url: string; host: string; content: string }> = [];
     if (mode === "explain" && String(body.student_question || "").trim()) {
-      const onlineSources = await searchExamKnowledge({
+      onlineSources = await searchExamKnowledge({
         questionNumber,
         questionTitle,
         topic,
@@ -483,13 +484,18 @@ Deno.serve(async (req) => {
       explanation: String(payload.explanation || ""),
       next_step: String(payload.next_step || ""),
       confidence: ["hoog", "gemiddeld", "laag"].includes(payload.confidence) ? payload.confidence : "laag",
-      source_note: !hasModelAnswer
-        ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen."
-        : !modelMaxMatchesExpected
-          ? "De gevonden maximumscore komt niet overeen met de vooraf vastgestelde maximumscore van dit ene vraagonderdeel. De puntentoekenning is daarom geblokkeerd; controleer de koppeling met het antwoordmodel."
-          : String(payload.source_note || (officialMarkingSource
-            ? "Beoordeeld aan de hand van het officiële correctievoorschrift voor uitsluitend het geselecteerde vraagnummer."
-            : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
+      source_note: [
+        !hasModelAnswer
+          ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen."
+          : !modelMaxMatchesExpected
+            ? "De gevonden maximumscore komt niet overeen met de vooraf vastgestelde maximumscore van dit ene vraagonderdeel. De puntentoekenning is daarom geblokkeerd; controleer de koppeling met het antwoordmodel."
+            : String(payload.source_note || (officialMarkingSource
+              ? "Beoordeeld aan de hand van het officiële correctievoorschrift voor uitsluitend het geselecteerde vraagnummer."
+              : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
+        ...(mode === "explain" && onlineSources.length
+          ? ["Aanvullende online bronnen: " + onlineSources.map((source) => source.title + " — " + source.url).join("; ")]
+          : []),
+      ].filter(Boolean).join("\\n"),
       source_url: questionUrl,
       marking_url: resolvedMarkingUrl || null,
     });
