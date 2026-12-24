@@ -100,9 +100,16 @@ export default function DashboardLayout() {
   }, [aiEnableAnimationId]);
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-[100dvh] bg-background">
       <Sidebar />
-      <main data-grutto-ai-disabled={gruttoAiEnabled ? undefined : "true"} className="min-w-0 flex-1 p-8">
+      <main
+        data-grutto-ai-disabled={gruttoAiEnabled ? undefined : "true"}
+        className={"min-h-[100dvh] min-w-0 flex-1 px-3 pt-4 sm:px-5 sm:pt-6 md:p-8 " + (
+          shouldShowPlaybar && !isExpanded
+            ? "pb-[calc(13rem+env(safe-area-inset-bottom))] md:pb-8"
+            : "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8"
+        )}
+      >
         <Outlet context={{ deviceId, setCurrentContext }} />
       </main>
 
