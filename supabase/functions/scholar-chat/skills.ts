@@ -154,12 +154,27 @@ function detectSubject(prompt: string, years: any[]): string | null {
       if (row?.course) names.add(String(row.course).trim());
     }
   }
-  return [...names]
+  const exact = [...names]
     .filter((name) => {
       const normalizedName = normalizeText(name);
       return normalizedName.length >= 3 && normalizedPrompt.includes(normalizedName);
     })
-    .sort((a, b) => normalizeText(b).length - normalizeText(a).length)[0] ?? null;
+    .sort((a, b) => normalizeText(b).length - normalizeText(a).length)[0];
+  if (exact) return exact;
+
+  // Preserve the requested subject even when that subject has zero stored records.
+  // This prevents a "highest grade for physics" question from falling back to all subjects.
+  const aliases = [
+    "wiskunde b", "wiskunde a", "wiskunde c", "natuurkunde", "scheikunde", "biologie",
+    "bedrijfseconomie", "aardrijkskunde", "geschiedenis", "informatica", "maatschappijleer",
+    "kunst algemeen", "filosofie", "nederlands", "engels", "frans", "duits", "latijn", "grieks",
+    "wiskunde", "economie",
+  ];
+  const alias = aliases.find((name) => normalizedPrompt.includes(name));
+  if (!alias) return null;
+  const matchingCourse = [...names].find((name) => normalizeText(name).includes(alias));
+  if (matchingCourse) return matchingCourse;
+  return alias.charAt(0).toLocaleUpperCase("nl-NL") + alias.slice(1);
 }
 
 function yearIsCurrent(year: any, today: string): boolean {
@@ -262,11 +277,18 @@ export function buildGradePresentation(
 
   const subject = detectSubject(prompt, years);
   const normalizedSubject = subject ? normalizeText(subject) : null;
+  const matchesSubject = (course: unknown) => {
+    const normalizedCourse = normalizeText(course);
+    return Boolean(normalizedSubject && normalizedCourse
+      && (normalizedCourse === normalizedSubject
+        || normalizedCourse.includes(normalizedSubject)
+        || normalizedSubject.includes(normalizedCourse)));
+  };
   const subjectGrades = normalizedSubject
-    ? grades.filter((grade) => normalizeText(grade.course) === normalizedSubject)
+    ? grades.filter((grade) => matchesSubject(grade.course))
     : grades;
   const subjectAverages = normalizedSubject
-    ? averages.filter((average) => normalizeText(average.course) === normalizedSubject)
+    ? averages.filter((average) => matchesSubject(average.course))
     : averages;
 
   const normalizedPrompt = normalizeText(prompt);
