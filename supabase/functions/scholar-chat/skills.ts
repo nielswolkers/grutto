@@ -187,7 +187,7 @@ function yearIsCurrent(year: any, today: string): boolean {
 }
 
 function asksForGradeDetails(prompt: string): boolean {
-  return /\\b(datum|wanneer|welke toets|toetsnaam|details|meer informatie|meer info)\\b/.test(normalizeText(prompt));
+  return /\b(datum|wanneer|welke toets|toetsnaam|details|meer informatie|meer info)\b/.test(normalizeText(prompt));
 }
 
 function gradeCard(title: string, grade: any, includeDetails = false): GradeDataCard {
