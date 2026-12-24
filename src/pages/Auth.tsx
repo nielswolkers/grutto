@@ -244,15 +244,40 @@ export default function Auth() {
         });
         if (authError) throw authError;
 
-        // Signup must return a session immediately: the Supabase project is configured
-        // to create active accounts without email confirmation.
-        if (!authData.user || !authData.session) {
-          throw new Error(
-            'Supabase vraagt nog om e-mailbevestiging. Schakel in Supabase bij Authentication → Sign In / Providers → Email de optie Confirm email uit en probeer daarna opnieuw.'
-          );
+        const { data: signupData, error: signupError } = await supabase.functions.invoke('grutto-signup', {
+          body: {
+            email: email.trim().toLowerCase(),
+            password,
+            full_name: fullName.trim(),
+            username: username.trim().toLowerCase(),
+            school_name: schoolName.trim() || null,
+          },
+        });
+
+        if (signupError) {
+          let serverMessage = '';
+          try {
+            const response = (signupError as any).context as Response | undefined;
+            const payload = response ? await response.clone().json() : null;
+            serverMessage = typeof payload?.error === 'string' ? payload.error : '';
+          } catch {
+            // Use the generic function error below when no JSON response is available.
+          }
+          throw new Error(serverMessage || 'Registratie is mislukt. Probeer het opnieuw.');
         }
 
-        // The SIGNED_IN listener above creates the profile before navigating to the app.
+        if (signupData?.error) throw new Error(signupData.error);
+        if (!signupData?.access_token || !signupData?.refresh_token) {
+          throw new Error('Registratie gaf geen geldige inlogsessie terug. Probeer het opnieuw.');
+        }
+
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: signupData.access_token,
+          refresh_token: signupData.refresh_token,
+        });
+        if (sessionError) throw sessionError;
+
+        // The Edge Function creates the confirmed Auth user and profile before returning.
         toast({ title: 'Account aangemaakt!', description: 'Je account is direct actief. Je bent nu ingelogd.' });
       }
     } catch (error: any) {
