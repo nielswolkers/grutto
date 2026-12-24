@@ -1,7 +1,7 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
   Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
-  ClipboardCheck, Minus, Pencil, Check, MoreHorizontal, Search, Settings, type LucideIcon,
+  ClipboardCheck, Minus, Pencil, Check, MoreHorizontal, Search, Settings, X, type LucideIcon,
 } from 'lucide-react';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
