@@ -1139,15 +1139,73 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       runPersonalTool("list_study_sessions", { subject: search || undefined }, userId, null, null),
       runPersonalTool("list_exam_progress", { subject: search || undefined }, userId, null, null),
       runPersonalTool("list_exam_sessions", { subject: search || undefined }, userId, null, null),
-      listStudySets(userId, search, false),
+      listStudySets(userId, search, !args.summary_only),
     ]);
+    if (args.summary_only === true) {
+      const sessionRows = Array.isArray(sessions?.data) ? sessions.data : [];
+      const now = Date.now();
+      const sessionMinutes = (row: any) => {
+        if (!row.is_active) return Math.max(0, Number(row.duration_minutes || 0));
+        const elapsed = Math.max(0, Number(row.elapsed_seconds || 0));
+        const resumedAt = new Date(row.last_resumed_at || row.started_at).getTime();
+        const active = row.is_paused ? elapsed : elapsed + Math.max(0, (now - resumedAt) / 1000);
+        return Math.floor(active / 60);
+      };
+      const totalStudyMinutes = sessionRows.reduce((sum: number, row: any) => sum + sessionMinutes(row), 0);
+      const pomodoroMinutes = sessionRows.filter((row: any) => row.is_pomodoro)
+        .reduce((sum: number, row: any) => sum + sessionMinutes(row), 0);
+      const examRows = Array.isArray(examSessions?.data) ? examSessions.data : [];
+      const examSummary = examRows.reduce((sum: any, row: any) => {
+        const answers = row.answers && typeof row.answers === "object" ? row.answers : {};
+        const answered = Object.entries(answers).filter(([key, value]: [string, any]) =>
+          key !== "__meta" && String(typeof value === "string" ? value : value?.answer ?? value?.text ?? "").trim().length > 0
+        ).length;
+        return {
+          sessions: sum.sessions + 1,
+          questions: sum.questions + (Array.isArray(row.items) ? row.items.length : 0),
+          answered: sum.answered + answered,
+          earned_points: sum.earned_points + Number(row.earned_points || 0),
+          total_points: sum.total_points + Number(row.total_points || 0),
+        };
+      }, { sessions: 0, questions: 0, answered: 0, earned_points: 0, total_points: 0 });
+      return {
+        area, summary_only: true, grades,
+        study_session_summary: {
+          sessions_seen: sessionRows.length,
+          total_minutes: totalStudyMinutes,
+          total_hours: Math.round(totalStudyMinutes / 60 * 10) / 10,
+          pomodoro_minutes: pomodoroMinutes,
+          pomodoro_hours: Math.round(pomodoroMinutes / 60 * 10) / 10,
+          possibly_truncated: sessions?.possibly_truncated === true,
+          latest_sessions: sessionRows.slice(0, 30),
+        },
+        exam_progress: examProgress,
+        exam_session_summary: {
+          ...examSummary,
+          possibly_truncated: examSessions?.possibly_truncated === true,
+          latest_sessions: examRows.slice(0, 20).map((row: any) => ({
+            id: row.id, title: row.title, subject: row.subject, level: row.level, mode: row.mode,
+            status: row.status, started_at: row.started_at, completed_at: row.completed_at,
+            earned_points: row.earned_points, total_points: row.total_points,
+          })),
+        },
+        studieset_overview: {
+          total_sets: studySets.total_sets,
+          matching_sets: studySets.matching_sets,
+          total_cards: studySets.total_cards,
+          cards_included: false,
+        },
+      };
+    }
     return { area, grades, study_sessions: sessions, exam_progress: examProgress, exam_sessions: examSessions, study_sets: studySets };
   }
 
   if (area === "all") {
     const areas = ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data"];
-    const results = await Promise.all(areas.map((name) => getGruttoData(userId, { area: name, limit: Math.min(limit, 30) })));
-    return { area, sections: Object.fromEntries(results.map((entry: any) => [entry.area, entry])), note: "Persoonlijke gegevens plus expliciet toegankelijke groeps- en gedeelde gegevens. Gevoelige integratietokens zijn uitgesloten." };
+    const results = await Promise.all(areas.map((name) => getGruttoData(userId, {
+      area: name, limit: Math.min(limit, 30), ...(name === "study_data" ? { summary_only: true } : {}),
+    })));
+    return { area, sections: Object.fromEntries(results.map((entry: any) => [entry.area, entry])), note: "Persoonlijke gegevens plus expliciet toegankelijke groeps- en gedeelde gegevens. Gevoelige integratietokens zijn uitgesloten. Dit is een begrensd overzicht; gebruik de specifieke datatools voor volledige detailsets en paginering." };
   }
 
   return { error: "Onbekend Grutto-gegevensgebied: " + area };
