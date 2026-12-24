@@ -1344,7 +1344,8 @@ Deno.serve(async (req) => {
     const attachments: any[] = body.attachments || [];
     const lastUser = [...incoming].reverse().find((m) => m.role === "user");
     const prompt = (lastUser?.content || "").trim();
-    if (!prompt && !attachments.length) {
+    const feedbackRequest = body.feedback && typeof body.feedback === "object" ? body.feedback : null;
+    if (!prompt && !attachments.length && !feedbackRequest) {
       return new Response(JSON.stringify({ error: "Prompt required" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
     }
 
@@ -1353,8 +1354,53 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Je sessie is verlopen. Log opnieuw in om Grutto AI te gebruiken." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json" } });
     }
 
-    // Retrieve the persisted thread history, not only the last few messages sent by the UI.
+    // All user feedback is stored server-side; the browser never receives service-role access.
     const db = makeDb(userId);
+    if (feedbackRequest) {
+      const categories = new Set(["response_rating", "language", "data_access", "tool_execution", "exam_marking", "exam_explanation", "other"]);
+      const category = categories.has(String(feedbackRequest.category || "")) ? String(feedbackRequest.category) : "response_rating";
+      const rating = Number(feedbackRequest.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return new Response(JSON.stringify({ error: "Ongeldige beoordeling." }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+      }
+      const threadId = typeof feedbackRequest.thread_id === "string" ? feedbackRequest.thread_id : null;
+      const messageId = typeof feedbackRequest.message_id === "string" ? feedbackRequest.message_id : null;
+      if (threadId) {
+        const { data: ownedThread, error: threadError } = await db.from("scholar_threads")
+          .select("id").eq("id", threadId).eq("user_id", userId).maybeSingle();
+        if (threadError || !ownedThread) {
+          return new Response(JSON.stringify({ error: "Dit gesprek hoort niet bij je account." }), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+        }
+      }
+      if (messageId) {
+        const { data: messageRow, error: messageError } = await db.from("scholar_messages")
+          .select("id, thread_id").eq("id", messageId).maybeSingle();
+        if (messageError || !messageRow || (threadId && messageRow.thread_id !== threadId)) {
+          return new Response(JSON.stringify({ error: "Dit AI-antwoord kon niet aan het gesprek worden gekoppeld." }), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+        }
+        if (!threadId) {
+          const { data: ownedThread } = await db.from("scholar_threads")
+            .select("id").eq("id", messageRow.thread_id).eq("user_id", userId).maybeSingle();
+          if (!ownedThread) return new Response(JSON.stringify({ error: "Dit AI-antwoord hoort niet bij je account." }), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+        }
+      }
+      const { error: feedbackError } = await db.from("ai_feedback").insert({
+        user_id: userId,
+        thread_id: threadId,
+        message_id: messageId,
+        category,
+        user_prompt: String(feedbackRequest.user_prompt || "").slice(0, 6000) || null,
+        assistant_response: String(feedbackRequest.assistant_response || "").slice(0, 12000) || null,
+        expected_behavior: String(feedbackRequest.expected_behavior || "").slice(0, 3000) || null,
+        user_correction: String(feedbackRequest.user_correction || "").slice(0, 6000) || null,
+        rating,
+        metadata: { surface: String(feedbackRequest.surface || "global_grutto_ai").slice(0, 80) },
+      });
+      if (feedbackError) return new Response(JSON.stringify({ error: "Feedback kon niet worden opgeslagen." }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ saved: true }), { headers: { ...CORS, "Content-Type": "application/json" } });
+    }
+
+    // Retrieve the persisted thread history, not only the last few messages sent by the UI.
     const persistedHistory = body.thread_id ? await getOwnedThreadHistory(db, userId, String(body.thread_id)) : null;
     const history = (persistedHistory?.length ? persistedHistory : incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-160));
     const whiteboard = body.whiteboard ?? null;
