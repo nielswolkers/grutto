@@ -488,7 +488,7 @@ TOOLS:
 - list_notifications: eigen meldingen.
 - get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
-- Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan alle kaartfronten en -antwoorden teruggeven; get_study_set haalt één volledige set op.
+- Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan kaartfronten en -antwoorden teruggeven en meldt of de context is afgekapt. get_study_set haalt één set op in pagina's. Als de gebruiker alle kaarten van een set wil, herhaal get_study_set met offset=next_offset zolang cards_truncated true is; stop pas wanneer next_offset null is. Presenteer nooit alleen de eerste pagina als de volledige set.
 - list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar wordt bewust nog niet in Grutto AI-context ingelezen.
 - list_exam_sessions bevat de echte sessie-items en opgeslagen antwoorden; list_exam_progress bevat de nagekeken domeinvoortgang. Gebruik beide waar de vraag over examenvoortgang of eerdere oefeningen gaat.
 
