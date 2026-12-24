@@ -921,7 +921,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                     </div>
                   ) : (
                     <div className="mx-auto w-full max-w-[780px] space-y-8">
-                      {messages.map((message) => message.role === "user" ? (
+                      {messages.map((message, messageIndex) => message.role === "user" ? (
                         <div key={message.id} className="flex justify-end">
                           <div className="max-w-[86%] whitespace-pre-wrap rounded-[24px] bg-[#f2f2f2] px-5 py-3 text-[15px] leading-7 text-[#1f1f1f] sm:max-w-[78%]">
                             {message.content}
@@ -935,6 +935,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                           onRegenerate={() => void regenerateMessage(message.id)}
                           starredLinks={starredLinks}
                           onToggleStar={toggleStar}
+                          threadId={activeId}
+                          userPrompt={[...messages.slice(0, messageIndex)].reverse().find((previous) => previous.role === "user")?.content || ""}
                         />
                       ))}
                     </div>
@@ -1035,14 +1037,40 @@ function AssistantMessage({
   onRegenerate,
   starredLinks,
   onToggleStar,
+  threadId,
+  userPrompt,
 }: {
   message: Message;
   onFollowUp: (value: string) => void;
   onRegenerate: () => void;
   starredLinks: Set<string>;
   onToggleStar: (result: ResultItem) => void;
+  threadId: string | null;
+  userPrompt: string;
 }) {
   const payload = parsePayload(message.content, message.payload);
+  const saveRating = async (rating: "up" | "down") => {
+    const responseText = payload.intro || message.content || payload.comparison || "";
+    const { data, error } = await supabase.functions.invoke("scholar-chat", {
+      body: {
+        feedback: {
+          category: "response_rating",
+          thread_id: threadId,
+          message_id: message.id,
+          user_prompt: userPrompt,
+          assistant_response: responseText,
+          expected_behavior: rating === "up" ? "Gebruiker beoordeelde het antwoord als nuttig." : "Gebruiker beoordeelde het antwoord als niet nuttig; controleer op fouten of gemiste context.",
+          rating: rating === "up" ? 5 : 1,
+          surface: "global_grutto_ai",
+        },
+      },
+    });
+    if (error || data?.error || data?.saved !== true) {
+      toast.error("Je feedback kon niet worden opgeslagen.");
+      return;
+    }
+    toast.success("Feedback opgeslagen. Bedankt!");
+  };
   const results = payload.results || [];
   return (
     <div className="space-y-4">
@@ -1088,12 +1116,12 @@ function AssistantMessage({
           </div>
         </div>
       ) : null}
-      <MessageActions content={payload.intro || message.content || payload.comparison || ""} onRegenerate={onRegenerate} />
+      <MessageActions content={payload.intro || message.content || payload.comparison || ""} onRegenerate={onRegenerate} onRate={saveRating} />
     </div>
   );
 }
 
-function MessageActions({ content, onRegenerate }: { content: string; onRegenerate: () => void }) {
+function MessageActions({ content, onRegenerate, onRate }: { content: string; onRegenerate: () => void; onRate: (rating: "up" | "down") => Promise<void> }) {
   const [vote, setVote] = useState<"up" | "down" | null>(null);
 
   const copy = async () => {
@@ -1121,8 +1149,8 @@ function MessageActions({ content, onRegenerate }: { content: string; onRegenera
   return (
     <div className="mt-1 flex items-center gap-1" aria-label="Antwoordacties">
       <button type="button" onClick={() => void copy()} className={actionClass} aria-label="Kopieer antwoord" title="Kopieer"><Copy className="h-[17px] w-[17px]" /></button>
-      <button type="button" onClick={() => setVote(vote === "up" ? null : "up")} className={actionClass + (vote === "up" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Goed antwoord" aria-pressed={vote === "up"} title="Goed antwoord"><ThumbsUp className="h-[17px] w-[17px]" /></button>
-      <button type="button" onClick={() => setVote(vote === "down" ? null : "down")} className={actionClass + (vote === "down" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Slecht antwoord" aria-pressed={vote === "down"} title="Slecht antwoord"><ThumbsDown className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => { const next = vote === "up" ? null : "up"; setVote(next); if (next) void onRate("up"); }} className={actionClass + (vote === "up" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Goed antwoord" aria-pressed={vote === "up"} title="Goed antwoord"><ThumbsUp className="h-[17px] w-[17px]" /></button>
+      <button type="button" onClick={() => { const next = vote === "down" ? null : "down"; setVote(next); if (next) void onRate("down"); }} className={actionClass + (vote === "down" ? " bg-[#eeeeee] text-[#222222]" : "")} aria-label="Slecht antwoord" aria-pressed={vote === "down"} title="Slecht antwoord"><ThumbsDown className="h-[17px] w-[17px]" /></button>
       <button type="button" onClick={() => void share()} className={actionClass} aria-label="Deel antwoord" title="Delen"><Share2 className="h-[17px] w-[17px]" /></button>
       <button type="button" onClick={onRegenerate} className={actionClass} aria-label="Genereer opnieuw" title="Opnieuw genereren"><RefreshCw className="h-[17px] w-[17px]" /></button>
     </div>
