@@ -360,7 +360,7 @@ Deno.serve(async (req) => {
     } else if (mode === "explain") {
       task = [
         "Je bent de vakdocent van Grutto. Je beantwoordt een vervolgvraag over één bestaande examenopgave. Genereer nooit een nieuwe opgave.",
-        "De aangeleverde opgavenbron kan het HELE examen bevatten. Lees de bron in haar geheel voor context, maar richt je antwoord uitsluitend op onderdeel " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
+        "De aangeleverde opgavenbron kan het HELE examen bevatten. Lees die volledig om de context te begrijpen, maar beantwoord uitsluitend onderdeel " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ". Gebruik niets uit andere vragen om de gevraagde uitleg te beantwoorden.",
         "De vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
         "Het eigen antwoord van de leerling op dit onderdeel: " + (studentAnswer || "(niet meegegeven)"),
         "De eerdere beoordeling van precies dit onderdeel: " + JSON.stringify(previousReview || {}).slice(0, 5000),
@@ -368,14 +368,14 @@ Deno.serve(async (req) => {
         "Beantwoord de vraag stap voor stap en leg uit hoe de opgave, het eigen antwoord en de eerdere feedback met elkaar samenhangen. Als de bron het antwoord niet ondersteunt, zeg dat eerlijk; verzin geen feiten of beoordelingsregels.",
         "Geef geen nieuwe score, wijzig geen punten en herbeoordeel niet automatisch. De leerling vraagt nu om uitleg, niet om een nieuwe beoordeling.",
         "Gebruik helder, natuurlijk Nederlands en correcte Nederlandse vaktaal. Gebruik geen Engels of Chinees, behalve officiële vaktermen, broncitaten of wanneer de leerling expliciet om een andere taal vraagt.",
-        "Antwoord als JSON: {\"score\":null,\"max_points\":null,\"verdict\":\"\",\"criteria\":[],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\\"}.",
+        "Output één geldig JSON-object met exact deze velden: score=null, max_points=null, verdict als tekst, criteria als lege array, explanation als tekst, next_step als tekst, confidence als hoog/gemiddeld/laag en source_note als tekst. Geen extra velden.",
       ].join("\n");
     } else {
       task = [
         "Je bent een uiterst nauwkeurige corrector voor de OEFENEN-modus van Grutto.",
         "KRITIEK: beoordeel ALLEEN ÉÉN vraagonderdeel. De aangeleverde PDF kan een volledige pagina, meerdere vragen of het hele examen bevatten. Dat is alleen broncontext; het is NIET de opdracht die je moet nakijken.",
         "De enige te beoordelen opgave is nummer " + (questionNumber || "ONTBREEKT") + (questionTitle ? " — " + questionTitle : "") + ". Negeer alle andere vraag- en deelvraagnummers volledig. Tel nooit punten van andere vragen op en beoordeel nooit de volledige pagina of toets.",
-        "Zoek in het officiële antwoordmodel/correctievoorschrift uitsluitend de beoordelingsregels die exact bij vraagonderdeel " + (questionNumber || "ONTBREEKT") + " horen. Als het nummer niet eenduidig in het model terug te vinden is, geef dan geen score en leg uit wat niet kon worden gekoppeld.",
+        "Zoek in het officiële antwoordmodel/correctievoorschrift uitsluitend de beoordelingsregels die exact bij vraagonderdeel " + (questionNumber || "ONTBREEKT") + " horen. De hele bron kan andere vragen bevatten; negeer die volledig voor de puntentoekenning. Als het nummer of de deelvraag niet eenduidig in het model terug te vinden is, geef dan geen score en leg uit wat niet kon worden gekoppeld.",
         questionMaxPoints !== null
           ? "HARD MAXIMUM: dit ene vraagonderdeel is officieel maximaal " + questionMaxPoints + " punten waard. Gebruik exact dit maximum. Een groter of kleiner maximum betekent dat je waarschijnlijk de verkeerde vraag of het verkeerde modelonderdeel hebt gebruikt; geef dan score=null en meld de mismatch."
           : "Er is geen vooraf vastgestelde maximumscore meegegeven. Neem een maximum uitsluitend over als het voor dit exacte vraagnummer expliciet in het officiële antwoordmodel staat. Raad nooit.",
@@ -386,7 +386,7 @@ Deno.serve(async (req) => {
         "Geef per afzonderlijk beoordelingscriterium uit het antwoordmodel aan hoeveel punten dit antwoord verdient en waarom. Verzin geen criteria. Pas doorwerkregels, eenheid-/significantie-eisen en eventuele aftrek precies toe; trek geen punten dubbel af.",
         "Als alleen een vakinhoudelijk uitwerkingenmodel en geen officiële puntenschaal beschikbaar is, geef een transparante AI-inschatting op 10 punten (max_points=10) en noem deze nadrukkelijk geen officiële CE-score. Zonder antwoordmodel of correctievoorschrift: score en max_points zijn null.",
         "Noem expliciet dat je alleen vraag " + (questionNumber || "het geselecteerde onderdeel") + " hebt beoordeeld. Geef uitleg in helder, natuurlijk Nederlands. Geen Engels of Chinees, tenzij expliciet gevraagd.",
-        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\\"}.",
+        "Output één geldig JSON-object met exact deze velden: score (getal of null), max_points (getal of null), verdict, criteria (array met criterion/earned/available/feedback), explanation, next_step, confidence (hoog/gemiddeld/laag) en source_note. Gebruik null voor score en maximum als de koppeling met het antwoordmodel niet zeker is.",
       ].join("\n");
     }
 
