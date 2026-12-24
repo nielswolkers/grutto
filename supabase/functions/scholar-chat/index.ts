@@ -1330,7 +1330,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("list_exam_sessions");
     add("list_study_sets", { include_cards: false });
   }
-  if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten)\b/.test(text)) {
+  if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten|wat sta ik voor|waar sta ik voor|mijn cijfer|mijn gemiddelde|welk cijfer heb ik)\b/.test(text)) {
     add("list_grades");
     add("list_subjects");
   }
@@ -1343,7 +1343,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("list_calendar_events");
     if (/\btaak|taken|huiswerk\b/.test(text)) add("list_tasks", {});
   }
-  if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
+  if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|examenpunten|oefenpunten|score op (?:mijn )?oefenexamen|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
     add("list_exam_catalog");
     add("list_exam_progress");
     add("list_exam_sessions");
