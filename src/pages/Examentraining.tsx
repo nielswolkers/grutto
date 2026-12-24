@@ -1648,7 +1648,9 @@ function ExamSessionRunner({
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Je vraag kon niet worden beantwoord.");
-      const responseText = String(data?.explanation || data?.verdict || "").trim();
+      const explanation = String(data?.explanation || data?.verdict || "").trim();
+      const sourceNote = String(data?.source_note || "").trim();
+      const responseText = [explanation, sourceNote].filter(Boolean).join("\n\n");
       if (!responseText) throw new Error("Grutto kon geen uitleg uit de beschikbare bron samenstellen.");
       const savedOk = await persistCurrent(answer, studentQuestion, review, index, false, responseText);
       if (!savedOk) return;
