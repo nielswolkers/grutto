@@ -1498,6 +1498,10 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
+      is_username_available: {
+        Args: { p_username: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
