@@ -361,6 +361,7 @@ Deno.serve(async (req) => {
       task = [
         "Je bent de vakdocent van Grutto. Je beantwoordt een vervolgvraag over één bestaande examenopgave. Genereer nooit een nieuwe opgave.",
         "De aangeleverde opgavenbron kan het HELE examen bevatten. Lees die volledig om de context te begrijpen, maar beantwoord uitsluitend onderdeel " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ". Gebruik niets uit andere vragen om de gevraagde uitleg te beantwoorden.",
+        "Vak en niveau: " + (subject || "niet opgegeven") + " — " + (level || "niet opgegeven") + ".",
         "De vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
         "Het eigen antwoord van de leerling op dit onderdeel: " + (studentAnswer || "(niet meegegeven)"),
         "De eerdere beoordeling van precies dit onderdeel: " + JSON.stringify(previousReview || {}).slice(0, 5000),
@@ -482,7 +483,13 @@ Deno.serve(async (req) => {
       explanation: String(payload.explanation || ""),
       next_step: String(payload.next_step || ""),
       confidence: ["hoog", "gemiddeld", "laag"].includes(payload.confidence) ? payload.confidence : "laag",
-      source_note: String(payload.source_note || (!hasModelAnswer ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen." : !modelMaxMatchesExpected ? "De maximumscore die de corrector vond komt niet overeen met de officiële maximumscore van dit ene vraagonderdeel. De beoordeling is daarom niet meegeteld." : officialMarkingSource ? "Beoordeeld aan de hand van het officiële correctievoorschrift voor uitsluitend het geselecteerde vraagnummer." : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
+      source_note: !hasModelAnswer
+        ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen."
+        : !modelMaxMatchesExpected
+          ? "De gevonden maximumscore komt niet overeen met de vooraf vastgestelde maximumscore van dit ene vraagonderdeel. De puntentoekenning is daarom geblokkeerd; controleer de koppeling met het antwoordmodel."
+          : String(payload.source_note || (officialMarkingSource
+            ? "Beoordeeld aan de hand van het officiële correctievoorschrift voor uitsluitend het geselecteerde vraagnummer."
+            : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
       source_url: questionUrl,
       marking_url: resolvedMarkingUrl || null,
     });
