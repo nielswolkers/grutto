@@ -301,7 +301,7 @@ export function buildGradePresentation(
   )[0];
 
   const currentAverages = subject
-    ? (currentYear?.course_averages || []).filter((row: any) => normalizeText(row.course) === normalizedSubject)
+    ? (currentYear?.course_averages || []).filter((row: any) => matchesSubject(row.course))
     : (currentYear?.course_averages || []);
 
   const currentAverage = currentAverages
@@ -352,7 +352,7 @@ export function buildGradePresentation(
         .sort((a, b) => String(a.begin_date || a.label || "").localeCompare(String(b.begin_date || b.label || "")))
         .flatMap((year) =>
           (Array.isArray(year.course_averages) ? year.course_averages : [])
-            .filter((row: any) => normalizeText(row.course) === normalizedSubject)
+            .filter((row: any) => matchesSubject(row.course))
             .map((row: any) => {
               const value = numericGrade(row.average);
               return value === null ? null : { school_year: String(year.label || "Onbekend"), average: value };
