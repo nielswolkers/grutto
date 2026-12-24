@@ -7,6 +7,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const ALLOWED_HOSTS = ["alleexamens.nl", "examenblad.nl", "natuurkundeuitgelegd.nl", "biologiepagina.nl"];
+const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY");
 
 function isAllowedHost(host: string) {
   const clean = host.toLowerCase();
@@ -63,6 +64,69 @@ async function fetchSource(rawUrl: string) {
   if (plain.length < 60) throw new Error("Er kon geen leesbare examenvraag uit deze bron worden opgehaald.");
   return { kind: "text", name: url.hostname + " - examenbron", text: plain, url: url.toString(), answerUrl };
 }
+
+
+async function searchExamKnowledge(args: {
+  questionNumber: string;
+  questionTitle: string;
+  topic: string;
+  subject: string;
+  level: string;
+  studentQuestion: string;
+}) {
+  if (!FIRECRAWL_API_KEY || !args.studentQuestion.trim()) return [];
+  const query = [
+    args.subject,
+    args.level,
+    "examen",
+    args.questionNumber,
+    args.questionTitle,
+    args.topic,
+    args.studentQuestion,
+    "uitleg uitwerking",
+  ].filter(Boolean).join(" ").slice(0, 900);
+  try {
+    const response = await fetch("https://api.firecrawl.dev/v2/search", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + FIRECRAWL_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query,
+        sources: ["web"],
+        includeDomains: ALLOWED_HOSTS,
+        limit: 2,
+        scrapeOptions: { formats: [{ type: "markdown" }] },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      console.warn("Exam knowledge search failed:", response.status);
+      return [];
+    }
+    const json = await response.json();
+    const rows: any[] = json?.data?.web || [];
+    return rows.flatMap((row: any) => {
+      const url = String(row.url || "");
+      let host = "";
+      try { host = new URL(url).hostname.toLowerCase(); } catch { return []; }
+      if (!isAllowedHost(host)) return [];
+      const content = String(row.markdown || row.description || row.highlights?.[0] || "").trim();
+      if (!content) return [];
+      return [{
+        title: String(row.title || "Aanvullende examenbron").slice(0, 180),
+        url,
+        host,
+        content: content.slice(0, 7000),
+      }];
+    }).slice(0, 2);
+  } catch (error) {
+    console.warn("Exam knowledge search unavailable:", (error as Error).message.slice(0, 160));
+    return [];
+  }
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const size = 0x8000;
@@ -169,6 +233,8 @@ Deno.serve(async (req) => {
     const photoText = typeof body.student_answer_image_text === "string" ? body.student_answer_image_text : "";
     const studentAnswerImage = typeof body.student_answer_image === "string" ? body.student_answer_image : "";
     const questionTitle = String(body.question_title || "").slice(0, 180);
+    const subject = String(body.subject || "").slice(0, 100);
+    const level = String(body.level || "").slice(0, 20);
 
     if (studentAnswerImage) {
       if (mode !== "review") return json({ error: "Een antwoordfoto kan alleen bij gericht oefenen worden nagekeken." }, 400);
@@ -298,7 +364,7 @@ Deno.serve(async (req) => {
         "De vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
         "Het eigen antwoord van de leerling op dit onderdeel: " + (studentAnswer || "(niet meegegeven)"),
         "De eerdere beoordeling van precies dit onderdeel: " + JSON.stringify(previousReview || {}).slice(0, 5000),
-        "Gebruik eerst de originele opgave en het meegeleverde antwoordmodel/correctievoorschrift. Zoek daarin de passage die bij dit exacte vraagnummer hoort. Gebruik geen beoordelingspunten of tekst van andere vragen.",
+        "Gebruik eerst de originele opgave en het meegeleverde antwoordmodel/correctievoorschrift. Zoek daarin de passage die bij dit exacte vraagnummer hoort. Gebruik geen beoordelingspunten of tekst van andere vragen. De meegeleverde online bronnen zijn aanvullend; geef de titel en URL van een gebruikte bron kort in source_note.",
         "Beantwoord de vraag stap voor stap en leg uit hoe de opgave, het eigen antwoord en de eerdere feedback met elkaar samenhangen. Als de bron het antwoord niet ondersteunt, zeg dat eerlijk; verzin geen feiten of beoordelingsregels.",
         "Geef geen nieuwe score, wijzig geen punten en herbeoordeel niet automatisch. De leerling vraagt nu om uitleg, niet om een nieuwe beoordeling.",
         "Gebruik helder, natuurlijk Nederlands en correcte Nederlandse vaktaal. Gebruik geen Engels of Chinees, behalve officiële vaktermen, broncitaten of wanneer de leerling expliciet om een andere taal vraagt.",
@@ -334,6 +400,26 @@ Deno.serve(async (req) => {
       contentParts.push(sourceContentPart(durationSource));
     }
     if (markingSource) contentParts.push(sourceContentPart(markingSource));
+    if (mode === "explain" && String(body.student_question || "").trim()) {
+      const onlineSources = await searchExamKnowledge({
+        questionNumber,
+        questionTitle,
+        topic,
+        subject,
+        level,
+        studentQuestion: String(body.student_question || "").slice(0, 4000),
+      });
+      if (onlineSources.length) {
+        contentParts.push({
+          type: "text",
+          text: "AANVULLENDE ONLINE BRONNEN (alleen gebruiken ter onderbouwing van de vervolgvraag; de originele opgave en het correctievoorschrift blijven leidend):\n\n"
+            + onlineSources.map((source, index) =>
+              "[" + (index + 1) + "] " + source.title + "\nBron: " + source.url + "\n" + source.content
+            ).join("\n\n---\n\n"),
+        });
+      }
+    }
+
     if (mode === "review" && studentAnswerImage) {
       contentParts.push({
         type: "text",
