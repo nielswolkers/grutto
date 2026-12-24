@@ -33,6 +33,9 @@ jobs:
       - name: Check Grutto AI
         run: deno check --no-lock supabase/functions/scholar-chat/index.ts
 
+      - name: Test Grutto AI data retrieval, cards and charts
+        run: deno test --no-lock supabase/functions/scholar-chat/skills_test.ts
+
       - name: Check Examentrainer catalog
         run: deno check --no-lock supabase/functions/exam-catalog/index.ts
 
