@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       if (error) return reply({ error: 'Inloggen is tijdelijk niet beschikbaar' }, 503);
       if (!data) return reply({ error: 'Te veel pogingen. Probeer het over 15 minuten opnieuw.' }, 429);
     }
-    const { data: profiles, error: profileError } = await admin.from('profiles').select('user_id').ilike('username', username).limit(2);
+    const { data: profiles, error: profileError } = await admin.from('profiles').select('user_id').eq('username', username).limit(2);
     const profile = !profileError && profiles?.length === 1 ? profiles[0] : null;
     const account = profile ? await admin.auth.admin.getUserById(profile.user_id) : null;
     // Authenticate even for unknown usernames; never return the resolved email.
