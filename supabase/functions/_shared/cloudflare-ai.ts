@@ -144,17 +144,46 @@ let budgetCache: { expires: number; value: { status: string; neurons?: number } 
 export async function monitorDailyBudget() {
   if (budgetCache && budgetCache.expires > Date.now()) return budgetCache.value;
   const { account, headers } = config();
-  let value: { status: string; neurons?: number } = { status: "unavailable" };
+  let value: { status: string; neurons?: number; reason?: string } = { status: "unavailable" };
   try {
-    const response = await fetch(`${API_BASE}/graphql`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: `{ viewer { accounts(filter: {accountTag: "${account}"}) { aiInferenceAdaptiveGroups(limit: 1, filter: {date: "${new Date().toISOString().slice(0, 10)}"}) { sum { totalNeurons } } } } }` }), signal: AbortSignal.timeout(10_000) });
-    if (response.ok) {
+    const now = new Date();
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+    const queryEnd = now.toISOString();
+    const query = `query WorkersAiDailyNeuronUsage {
+      viewer {
+        accounts(filter: { accountTag: "${account}" }) {
+          aiInferenceAdaptiveGroups(
+            limit: 1,
+            filter: { datetime_geq: "${dayStart}", datetime_leq: "${queryEnd}" }
+          ) {
+            sum { totalNeurons }
+          }
+        }
+      }
+    }`;
+    const response = await fetch(`${API_BASE}/graphql`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      value = { status: "unavailable", reason: "analytics_http_" + response.status };
+    } else {
       const json = await response.json();
       const rows = json.data?.viewer?.accounts?.[0]?.aiInferenceAdaptiveGroups;
-      // Analytics can lag. Never interpret empty/missing data as a guaranteed unused budget.
-      if (!json.errors?.length && rows?.length && typeof rows[0]?.sum?.totalNeurons === "number") value = { status: "reported", neurons: rows[0].sum.totalNeurons };
+      // Analytics can lag and are sampled; missing data is never proof of zero usage.
+      if (json.errors?.length) {
+        value = { status: "unavailable", reason: String(json.errors[0]?.message || "analytics_graphql_error").slice(0, 240) };
+      } else if (rows?.length && typeof rows[0]?.sum?.totalNeurons === "number") {
+        value = { status: "reported", neurons: rows[0].sum.totalNeurons };
+      } else {
+        value = { status: "unavailable", reason: "no_analytics_rows" };
+      }
     }
-  } catch { /* Missing Analytics Read must not break otherwise valid inference. */ }
+  } catch (error) {
+    value = { status: "unavailable", reason: error instanceof Error ? error.message.slice(0, 200) : "analytics_request_failed" };
+  }
   budgetCache = { expires: Date.now() + 300_000, value };
   console.info(JSON.stringify({ event: "cloudflare_daily_budget", ...value, daily_free_neurons: 10_000, resets_at_utc: "00:00", authoritative: false }));
   return value;
