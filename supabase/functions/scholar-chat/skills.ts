@@ -9,16 +9,19 @@ export const GRUTTO_AI_SKILLSET = [
   "- Maak onderscheid tussen een geslaagde lege query, een mislukte query en gedeeltelijke data. Een technische fout is nooit bewijs dat er geen gegevens bestaan.",
   "- Gebruik uitsluitend data van de ingelogde gebruiker en expliciet toegankelijke gedeelde inhoud.",
   "",
-  "2. BEANTWOORD DE VRAAG — GEEN CAPABILITY-ANTWOORDEN",
-  "- Geef het concrete antwoord, resultaat, inzicht of de uitgevoerde actie. Zeg niet alleen dat je iets kunt analyseren, opzoeken of maken.",
+  "2. BEANTWOORD DE VRAAG — BESCHIEDEN MAAR INFORMATIEF",
+  "- Geef het concrete antwoord direct, in natuurlijk en beknopt Nederlands. Zeg niet alleen dat je iets kunt analyseren, opzoeken of maken.",
   "- Als de benodigde gegevens al via Grutto-tools beschikbaar zijn, vraag de gebruiker nooit om die gegevens zelf aan te leveren.",
-  "- Begin met het antwoord op de letterlijke vraag. Leg daarna kort de berekening, context of conclusie uit.",
+  "- Voeg altijd de minimale context toe die nodig is om het antwoord zelfstandig te begrijpen: bij een cijfer bijvoorbeeld waarde + vak + schooljaar; bij een taak titel + deadline; bij een afspraak titel + datum/tijd.",
+  "- Geef bij een gerichte vraag standaard één kort antwoord. Voeg alleen extra details, uitleg of opsommingen toe als de vraag daarom vraagt of als ze nodig zijn om misverstanden te voorkomen.",
+  "- Dump nooit ruwe records, alle gevonden metadata, aantallen of ongevraagde gemiddelden. Kies de 1–3 meest relevante inzichten en laat de rest weg.",
+  "- Begin met het resultaat. Voeg hooguit één korte contextzin toe als die echt iets verduidelijkt.",
   "- Als data niet beschikbaar is, benoem precies of er geen records zijn, de bronquery faalde of de dataset onvolledig is. Verzin nooit een waarde.",
   "",
   "3. CIJFERS EN MAGISTER",
   "- Gebruik alle opgeslagen schooljaren bij vragen met ooit, historisch, hoogste, laagste of door de jaren heen. Gebruik het schooljaar waarvan begin- en einddatum de huidige datum omvatten bij vragen over nu of dit jaar.",
   "- Individuele toetscijfers komen uit grades. Het officiële vakgemiddelde komt uit course_averages. Verwar deze twee nooit.",
-  "- Vergelijk voor hoogste/laagste uitsluitend numerieke individuele cijfers tussen 0 en 10. Vermeld cijfer, vak, schooljaar, datum en beschikbare toets-, wegings-, periode- en PTA-details.",
+  "- Vergelijk voor hoogste/laagste uitsluitend numerieke individuele cijfers tussen 0 en 10. Het standaardantwoord bevat altijd cijfer + werkelijk vak + schooljaar. Vermeld datum of toetsnaam alleen als de gebruiker ernaar vraagt of als dat nodig is om gelijke resultaten te onderscheiden. Geef weging, periode en PTA niet ongevraagd.",
   "- Gebruik course_averages voor actuele vakgemiddelden. Bereken niet zelf een officieel Magister-gemiddelde uit losse cijfers tenzij de volledige wegingsmethode bekend is.",
   "- Bij cijferanalyse geef je een concrete samenvatting van de beschikbare schooljaren, actuele vakgemiddelden en opvallende resultaten. Een trend vereist meerdere vergelijkbare meetpunten.",
   "",
@@ -31,7 +34,7 @@ export const GRUTTO_AI_SKILLSET = [
   "",
   "5. INFORMATIEKAARTEN",
   "- Lever bij concrete persoonlijke resultaten data_cards. Een cijferkaart bevat type=grade, title, value, subtitle, details en href.",
-  "- Toon bij hoogste/laagste cijfer de beschikbare details zoals vak, toets, datum, schooljaar, weging, periode en PTA.",
+  "- Toon bij hoogste/laagste cijfer standaard alleen de cijferwaarde met vak en schooljaar; de kaart houdt die context zichtbaar. Voeg datum en toetsnaam alleen toe bij een expliciet detailverzoek. Laat weging, periode en PTA standaard weg.",
   "- Maak geen kaart voor een waarde die niet uit de actuele database-uitvoer komt.",
   "- Na een geslaagde studieset-actie toon je de echte studiesetkaart met het id en de titel die de tool heeft teruggegeven; die kaart linkt naar de bestaande studieset.",
   "",
@@ -183,18 +186,18 @@ function yearIsCurrent(year: any, today: string): boolean {
   return Boolean(begin && end && begin <= today && end >= today);
 }
 
-function gradeCard(title: string, grade: any): GradeDataCard {
+function asksForGradeDetails(prompt: string): boolean {
+  return /\\b(datum|wanneer|welke toets|toetsnaam|details|meer informatie|meer info)\\b/.test(normalizeText(prompt));
+}
+
+function gradeCard(title: string, grade: any, includeDetails = false): GradeDataCard {
   const details: Array<{ label: string; value: string }> = [];
-  if (grade.course) details.push({ label: "Vak", value: String(grade.course) });
-  const assessment = String(grade.title || grade.subtitle || "").trim();
-  if (assessment) details.push({ label: "Toets", value: assessment });
-  const date = formatDate(grade.date);
-  if (date) details.push({ label: "Datum", value: date });
-  if (grade.weight !== undefined && grade.weight !== null && String(grade.weight).trim()) {
-    details.push({ label: "Weging", value: String(grade.weight) + "x" });
+  if (includeDetails) {
+    const assessment = String(grade.title || grade.subtitle || "").trim();
+    if (assessment) details.push({ label: "Toets", value: assessment });
+    const date = formatDate(grade.date);
+    if (date) details.push({ label: "Datum", value: date });
   }
-  if (grade.period) details.push({ label: "Periode", value: String(grade.period) });
-  if (typeof grade.pta === "boolean") details.push({ label: "PTA", value: grade.pta ? "Ja" : "Nee" });
   return {
     type: "grade",
     title,
@@ -312,9 +315,10 @@ export function buildGradePresentation(
   const highest = sortedGrades[sortedGrades.length - 1] ?? null;
   const lowest = sortedGrades[0] ?? null;
   const cards: GradeDataCard[] = [];
+  const includeGradeDetails = asksForGradeDetails(prompt);
 
-  if (asksHighest && highest) cards.push(gradeCard("Hoogste cijfer ooit", highest));
-  if (asksLowest && lowest) cards.push(gradeCard("Laagste cijfer ooit", lowest));
+  if (asksHighest && highest) cards.push(gradeCard("Hoogste cijfer ooit", highest, includeGradeDetails));
+  if (asksLowest && lowest) cards.push(gradeCard("Laagste cijfer ooit", lowest, includeGradeDetails));
 
   if (asksAverage && subject && currentAverage) {
     cards.push({
@@ -331,7 +335,7 @@ export function buildGradePresentation(
   }
 
   if (asksAnalysis && highest && !cards.some((card) => card.title === "Hoogste cijfer ooit")) {
-    cards.push(gradeCard("Hoogste individuele cijfer", highest));
+    cards.push(gradeCard("Hoogste individuele cijfer", highest, includeGradeDetails));
   }
 
   if (asksAnalysis && subject && currentAverage && !cards.some((card) => card.title === "Actueel vakgemiddelde")) {
@@ -487,16 +491,13 @@ export function buildGradePresentation(
   let directAnswer = "";
   if (asksHighest) {
     directAnswer = highest
-      ? "Je hoogste cijfer ooit" + (subject ? " voor " + subject : "") + " is " + formatNumber(Number(highest.numeric_value)) + "."
-        + (highest.date ? " Behaald op " + formatDate(highest.date) : "")
-        + (highest.title || highest.subtitle ? " voor " + String(highest.title || highest.subtitle) : "")
-        + " (" + String(highest.school_year) + ")."
+      ? "Je hoogste cijfer ooit is " + formatNumber(Number(highest.numeric_value)) + " voor " + String(highest.course || subject || "een onbekend vak") + " (" + String(highest.school_year) + ")."
+        + (includeGradeDetails && highest.date ? " Behaald op " + formatDate(highest.date) + (highest.title || highest.subtitle ? " voor " + String(highest.title || highest.subtitle) : "") + "." : "")
       : "Ik heb geen numeriek cijfer" + (subject ? " voor " + subject : "") + " gevonden in de beschikbare Magister-geschiedenis.";
   } else if (asksLowest) {
     directAnswer = lowest
-      ? "Je laagste cijfer ooit" + (subject ? " voor " + subject : "") + " is " + formatNumber(Number(lowest.numeric_value)) + "."
-        + (lowest.date ? " Behaald op " + formatDate(lowest.date) : "")
-        + " (" + String(lowest.school_year) + ")."
+      ? "Je laagste cijfer ooit is " + formatNumber(Number(lowest.numeric_value)) + " voor " + String(lowest.course || subject || "een onbekend vak") + " (" + String(lowest.school_year) + ")."
+        + (includeGradeDetails && lowest.date ? " Behaald op " + formatDate(lowest.date) + (lowest.title || lowest.subtitle ? " voor " + String(lowest.title || lowest.subtitle) : "") + "." : "")
       : "Ik heb geen numeriek cijfer" + (subject ? " voor " + subject : "") + " gevonden in de beschikbare Magister-geschiedenis.";
   } else if (asksAverage && subject) {
     directAnswer = currentAverage
