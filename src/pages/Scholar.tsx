@@ -538,7 +538,7 @@ export default function Scholar() {
       <aside className={cn(
         "flex h-full shrink-0 flex-col border-r border-[#e5e5e5] bg-[#f9f9f9] text-[#1f1f1f]",
         mobileSidebarOpen
-          ? "fixed inset-y-0 left-0 z-50 w-[min(86vw,320px)] shadow-2xl md:relative md:z-auto md:w-[272px] md:shadow-none"
+          ? "fixed inset-y-0 left-0 z-50 w-[min(86vw,320px)] pt-[env(safe-area-inset-top)] shadow-2xl md:relative md:z-auto md:w-[272px] md:pt-0 md:shadow-none"
           : "hidden w-[272px] md:flex",
       )}>
         <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-border px-5">
