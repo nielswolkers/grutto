@@ -1211,11 +1211,12 @@ function AssistantMessage({
 
 function GruttoAIChart({ chart }: { chart: AiChart }) {
   const seriesColors = ["#2563eb", "#0d9488", "#9333ea", "#ea580c", "#db2777", "#65a30d"];
-  const axisStyle = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
+  const assessmentAxis = chart.x_label === "Toets";
+  const axisStyle = { fontSize: assessmentAxis ? 9 : 11, fill: "hsl(var(--muted-foreground))" };
   const commonAxis = (
     <>
       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-      <XAxis dataKey={chart.x_key} tick={axisStyle} tickLine={false} axisLine={false} minTickGap={18} />
+      <XAxis dataKey={chart.x_key} tick={axisStyle} tickLine={false} axisLine={false} minTickGap={assessmentAxis ? 0 : 18} interval={assessmentAxis ? 0 : "preserveEnd"} angle={assessmentAxis ? -35 : 0} textAnchor={assessmentAxis ? "end" : "middle"} height={assessmentAxis ? 88 : 30} />
       <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={34} domain={[chart.y_min ?? "auto", chart.y_max ?? "auto"]} />
       <Tooltip
         contentStyle={{ borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))", fontSize: 12 }}
@@ -1230,10 +1231,10 @@ function GruttoAIChart({ chart }: { chart: AiChart }) {
         <h3 className="text-sm font-semibold text-foreground">{chart.title}</h3>
         {chart.subtitle ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{chart.subtitle}</p> : null}
       </div>
-      <div className="h-[230px] w-full min-w-0">
+      <div className={assessmentAxis ? "h-[290px] w-full min-w-0" : "h-[230px] w-full min-w-0"}>
         <ResponsiveContainer width="100%" height="100%">
           {chart.type === "line" ? (
-            <LineChart data={chart.data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+            <LineChart data={chart.data} margin={{ top: 8, right: 12, left: 0, bottom: assessmentAxis ? 76 : 4 }}>
               {commonAxis}
               {chart.series.length > 1 ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null}
               {chart.series.map((series, index) => (

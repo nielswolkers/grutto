@@ -311,7 +311,7 @@ export async function getOwnedThreadHistory(db: any, userId: string, threadId: s
   if (threadError || !thread) return null;
   const { data, error } = await db.from("scholar_messages")
     .select("role, parts, created_at").eq("thread_id", threadId)
-    .order("created_at", { ascending: false }).limit(500);
+    .order("created_at", { ascending: false }).limit(24);
   if (error || !data) return null;
   return data.reverse().map((row: any) => {
     const parts = row.parts || {};
@@ -329,6 +329,6 @@ export async function getOwnedThreadHistory(db: any, userId: string, threadId: s
     const attachments = Array.isArray(parts.attachment_names) && parts.attachment_names.length
       ? "\n[Bijlagen: " + parts.attachment_names.join(", ") + "]"
       : "";
-    return { role: row.role === "assistant" ? "assistant" : "user", content: (content + attachments + sourceDetails).slice(0, 6000) };
+    return { role: row.role === "assistant" ? "assistant" : "user", content: (content + attachments + sourceDetails).slice(0, 3000) };
   });
 }

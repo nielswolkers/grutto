@@ -22,6 +22,7 @@ export const GRUTTO_AI_SKILLSET = [
   "- Gebruik alle opgeslagen schooljaren bij vragen met ooit, historisch, hoogste, laagste of door de jaren heen. Gebruik het schooljaar waarvan begin- en einddatum de huidige datum omvatten bij vragen over nu of dit jaar.",
   "- Individuele toetscijfers komen uit grades. Het officiële vakgemiddelde komt uit course_averages. Verwar deze twee nooit.",
   "- Vergelijk voor hoogste/laagste uitsluitend numerieke individuele cijfers tussen 0 en 10. Het standaardantwoord bevat altijd cijfer + werkelijk vak + schooljaar. Vermeld datum of toetsnaam alleen als de gebruiker ernaar vraagt of als dat nodig is om gelijke resultaten te onderscheiden. Geef weging, periode en PTA niet ongevraagd.",
+  "- Als de gebruiker een specifieke klas of schooljaar noemt (bijv. 2VTa of 2022–2023), filter vóór elke berekening uitsluitend op die scope. Val bij nul resultaten nooit terug op andere klassen, vakken of schooljaren.",
   "- Gebruik course_averages voor actuele vakgemiddelden. Bereken niet zelf een officieel Magister-gemiddelde uit losse cijfers tenzij de volledige wegingsmethode bekend is.",
   "- Bij cijferanalyse geef je een concrete samenvatting van de beschikbare schooljaren, actuele vakgemiddelden en opvallende resultaten. Een trend vereist meerdere vergelijkbare meetpunten.",
   "",
@@ -29,6 +30,7 @@ export const GRUTTO_AI_SKILLSET = [
   "- Lever bij een verzoek om een grafiek, verloop, ontwikkeling of trend een charts-array met echte databasepunten.",
   "- Gebruik een lijngrafiek voor een chronologische ontwikkeling en een staafgrafiek voor een vergelijking tussen vakken.",
   "- Gebruik course_averages voor gemiddeldegrafieken. Gebruik grades alleen voor een grafiek van individuele toetscijfers en label die duidelijk als toetscijfers.",
+  "- Gebruik voor elke individuele toetsgrafiek de volledige Magister-toetsnaam uit title (anders subtitle) als zichtbaar label, met de datum als context. Toon nooit interne database-, kolom- of record-ID’s als aslabel of tooltip.",
   "- Een trend vereist minimaal twee vergelijkbare datapunten. Verzin nooit waarden, datums of ontbrekende punten. Leg uit wanneer er onvoldoende historische gegevens zijn.",
   "- Voor cijfergrafieken is de y-as normaal 0 tot 10. Sorteer tijdreeksen chronologisch.",
   "",
@@ -90,6 +92,29 @@ function normalizeText(value: unknown): string {
     .replace(/[’']/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function inferGradeQueryFilters(prompt: string): { subject?: string; school_year?: string } {
+  const text = normalizeText(prompt);
+  const subjectAliases: Array<[string, string]> = [
+    ["wiskunde b", "Wiskunde B"], ["wiskunde a", "Wiskunde A"], ["wiskunde c", "Wiskunde C"],
+    ["natuurkunde", "Natuurkunde"], ["scheikunde", "Scheikunde"], ["biologie", "Biologie"],
+    ["bedrijfseconomie", "Bedrijfseconomie"], ["aardrijkskunde", "Aardrijkskunde"],
+    ["geschiedenis", "Geschiedenis"], ["informatica", "Informatica"], ["maatschappijleer", "Maatschappijleer"],
+    ["kunst algemeen", "Kunst Algemeen"], ["filosofie", "Filosofie"], ["nederlands", "Nederlands"],
+    ["engels", "Engels"], ["frans", "Frans"], ["duits", "Duits"], ["latijn", "Latijn"],
+    ["grieks", "Grieks"], ["wiskunde", "Wiskunde"], ["economie", "Economie"],
+  ];
+  const matchedSubject = subjectAliases.find(([alias]) => text.includes(alias))?.[1];
+  const classMatch = text.match(/\b(?:klas\s*)?([1-6]\s*v[a-z]{1,3})\b/i);
+  const yearMatch = text.match(/\b(20\d{2})\s*(?:-|–|—|tot)\s*(20\d{2})\b/i);
+  const schoolYear = classMatch
+    ? classMatch[1].replace(/\s+/g, "").toLocaleUpperCase("nl-NL")
+    : yearMatch?.[1];
+  return {
+    ...(matchedSubject ? { subject: matchedSubject } : {}),
+    ...(schoolYear ? { school_year: schoolYear } : {}),
+  };
 }
 
 function numericGrade(value: unknown): number | null {
@@ -241,7 +266,11 @@ export function buildGradePresentation(
 
   const found = findGradeRows(autoContext);
   const entry = found.entry;
-  const years = found.years;
+  const allYears = found.years;
+  const queryFilters = inferGradeQueryFilters(prompt);
+  const years = queryFilters.school_year
+    ? allYears.filter((year: any) => normalizeText(year.label).includes(normalizeText(queryFilters.school_year)))
+    : allYears;
   const result = found.result ?? {};
 
   if (!entry) {
@@ -267,6 +296,16 @@ export function buildGradePresentation(
   const averages = getAllAverages(years)
     .map((average) => ({ ...average, numeric_average: numericGrade(average.average) }))
     .filter((average) => average.numeric_average !== null);
+
+  if (queryFilters.school_year && !years.length) {
+    return {
+      status: "empty",
+      direct_answer: "Ik vind geen Magister-cijfers voor " + queryFilters.school_year + " in de beschikbare schooljaarrecords. Ik heb geen andere klas of periode gebruikt.",
+      context: "De expliciet gevraagde schooljaarscope " + queryFilters.school_year + " leverde geen records op.",
+      data_cards: [],
+      charts: [],
+    };
+  }
 
   if (!years.length || (!grades.length && !averages.length)) {
     return {
@@ -381,18 +420,24 @@ export function buildGradePresentation(
           const datedGrades = subjectGrades
             .filter((grade) => Boolean(grade.date))
             .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-            .map((grade) => ({
-              date: formatDate(grade.date) || String(grade.date),
-              grade: Number(grade.numeric_value),
-            }));
+            .map((grade) => {
+              const assessment = String(grade.title || grade.subtitle || "Toets").trim();
+              const date = formatDate(grade.date) || String(grade.date);
+              return {
+                test_label: [assessment, date].filter(Boolean).join(" · "),
+                assessment,
+                test_date: date,
+                grade: Number(grade.numeric_value),
+              };
+            });
 
           if (datedGrades.length >= 2) {
             charts.push({
               type: "line",
               title: "Individuele toetscijfers " + subject,
               subtitle: "Toetscijfers per datum; dit is geen officieel vakgemiddelde.",
-              x_key: "date",
-              x_label: "Datum",
+              x_key: "test_label",
+              x_label: "Toets",
               y_min: 0,
               y_max: 10,
               series: [{ data_key: "grade", label: "Toetscijfer" }],

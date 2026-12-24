@@ -2,6 +2,7 @@ import {
   buildGradePresentation,
   isCapabilityOnlyAnswer,
   isGradePrompt,
+  inferGradeQueryFilters,
   isStudySetCreationPrompt,
 } from "./skills.ts";
 
@@ -122,5 +123,70 @@ Deno.test("recognizes concrete study-set creation but not tutorials", () => {
 Deno.test("detects capability-only messages", () => {
   if (!isCapabilityOnlyAnswer("Ik kan je cijfers analyseren. Stuur ze maar door.")) {
     throw new Error("Capability-only answer should be flagged");
+  }
+});
+
+
+Deno.test("keeps a requested class scope and never substitutes another school year", () => {
+  const filters = inferGradeQueryFilters("Wat is mijn hoogste cijfer ooit voor natuurkunde in 2VTa?");
+  if (filters.subject !== "Natuurkunde" || filters.school_year !== "2VTA") {
+    throw new Error("Expected explicit Natuurkunde + 2VTa filters");
+  }
+  const result = buildGradePresentation([{
+    tool: "list_grades",
+    result: {
+      data: [
+        {
+          label: "Klas 2VTa · 2022–2023",
+          begin_date: "2022-08-01",
+          end_date: "2023-07-31",
+          grades: [{ course: "Natuurkunde", grade: "9,2", date: "2023-04-05", title: "Po weather forecast" }],
+          course_averages: [],
+        },
+        {
+          label: "Klas 5Ve · 2025–2026",
+          begin_date: "2025-08-01",
+          end_date: "2026-07-31",
+          grades: [{ course: "Natuurkunde", grade: "10,0", date: "2026-03-24", title: "Other class test" }],
+          course_averages: [],
+        },
+      ],
+    },
+  }], "Wat is mijn hoogste cijfer ooit voor natuurkunde in 2VTa?", new Date("2026-04-01T10:00:00Z"));
+  if (!result.direct_answer?.includes("9,2") || !result.direct_answer.includes("Klas 2VTa")) {
+    throw new Error("The scoped answer must use the 2VTa record only");
+  }
+  if (result.direct_answer.includes("10")) throw new Error("A grade from another class leaked into the result");
+  if (result.data_cards.length !== 1 || result.data_cards[0].value !== "9,2") {
+    throw new Error("The grade card must match the explicitly requested class");
+  }
+});
+
+Deno.test("uses full assessment names in individual grade chart labels", () => {
+  const result = buildGradePresentation([{
+    tool: "list_grades",
+    result: {
+      data: [{
+        label: "Klas 2VTa · 2022–2023",
+        begin_date: "2022-08-01",
+        end_date: "2023-07-31",
+        grades: [
+          { course: "Natuurkunde", grade: "9,2", date: "2023-04-05T18:30:23Z", title: "Po weather forecast", column_id: 322781 },
+          { course: "Natuurkunde", grade: "8,5", date: "2023-04-06T15:01:18Z", title: "Testweek2", column_id: 322782 },
+        ],
+        course_averages: [],
+      }],
+    },
+  }], "Maak een grafiek van mijn cijferverloop voor natuurkunde in 2VTa", new Date("2026-04-01T10:00:00Z"));
+  const chart = result.charts[0];
+  if (!chart || chart.x_key !== "test_label" || chart.x_label !== "Toets") {
+    throw new Error("The chart must use readable assessment labels");
+  }
+  const labels = chart.data.map((point) => String(point.test_label));
+  if (!labels.some((label) => label.includes("Po weather forecast") && label.includes("5 april 2023"))) {
+    throw new Error("The full original assessment title and date must be visible");
+  }
+  if (labels.some((label) => /32278[12]/.test(label))) {
+    throw new Error("Database column ids must never be shown in charts");
   }
 });
