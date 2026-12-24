@@ -1143,12 +1143,12 @@ const Agenda = () => {
   };
 
   return (
-    <div className="w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
+    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] min-h-0 w-full flex-col overflow-hidden md:h-[calc(100vh-7rem)]">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6 flex-shrink-0">
-        <PageTitle className="block w-fit text-left text-3xl font-semibold leading-9 tracking-tight text-foreground">{filterTitles[timeFilter]}</PageTitle>
+      <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+        <PageTitle className="block w-fit text-left text-2xl font-semibold leading-8 tracking-tight text-foreground sm:text-3xl sm:leading-9">{filterTitles[timeFilter]}</PageTitle>
         
-        <div className="mr-24 relative inline-flex min-w-[240px] overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
+        <div className="relative inline-flex min-w-[220px] sm:min-w-[240px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out sm:mr-24">
           {/* Sliding indicator */}
           <div 
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
@@ -1176,10 +1176,10 @@ const Agenda = () => {
 
       <div className="flex-1 flex gap-6 min-h-0 overflow-hidden">
         {/* Calendar Grid */}
-        <div className="flex-1 flex flex-col bg-card rounded-2xl border border-border p-6 min-h-0 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card p-3 sm:p-4 md:p-6">
           {/* Navigation */}
           <div className="flex items-center justify-between mb-6 flex-shrink-0">
-            <h2 className="text-2xl font-semibold capitalize">
+            <h2 className="min-w-0 truncate text-lg font-semibold capitalize sm:text-2xl">
               {getNavigationTitle()}
             </h2>
             <div className="flex items-center gap-1">
