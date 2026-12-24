@@ -549,6 +549,9 @@ export default function Scholar() {
             <h1 className="truncate text-lg font-semibold">Grutto AI</h1>
             <p className="truncate text-[11px] text-muted-foreground">Persoonlijke studieassistent</p>
           </div>
+          <button type="button" onClick={() => setMobileSidebarOpen(false)} className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted md:hidden" aria-label="Sluiten">
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         <div className="space-y-1 p-3">
@@ -571,7 +574,7 @@ export default function Scholar() {
                   activeId === thread.id ? "bg-[#e9e9e9]" : "hover:bg-[#efefef]",
                 )}
               >
-                <button type="button" onClick={() => setActiveId(thread.id)} className="min-w-0 flex-1 truncate text-left">
+                <button type="button" onClick={() => { setActiveId(thread.id); setMobileSidebarOpen(false); }} className="min-w-0 flex-1 truncate text-left">
                   {thread.title}
                 </button>
                 <button
