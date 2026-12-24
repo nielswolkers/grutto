@@ -290,7 +290,7 @@ export function buildGradePresentation(
   const normalizedPrompt = normalizeText(prompt);
   const asksHighest = /\b(hoogste|beste|maximaal|maximum|topcijfer)\b/.test(normalizedPrompt);
   const asksLowest = /\b(laagste|slechtste|minimum|minimaal)\b/.test(normalizedPrompt);
-  const asksAverage = /\b(gemiddelde|gemiddeld|cijfergemiddelde)\b/.test(normalizedPrompt);
+  const asksAverage = /\b(gemiddelde|gemiddeld|cijfergemiddelde|cijfergemiddeldes)\b/.test(normalizedPrompt);
   const asksAnalysis = /\b(analyseer|analyse|vergelijk|overzicht|hoe sta ik ervoor|hoe gaat het met mijn cijfers|mijn cijfers)\b/.test(normalizedPrompt);
   const asksChart = /\b(grafiek|grafisch|verloop|ontwikkeling|trend|door de tijd|tijdreeks)\b/.test(normalizedPrompt);
   const wantsChart = asksChart || asksAnalysis;
