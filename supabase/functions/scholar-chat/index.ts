@@ -1671,9 +1671,41 @@ Deno.serve(async (req) => {
     }
 
     const asksForFullGradeList = /\b(alle cijfers|alle toetsen|toetsenlijst|cijfers per toets|per toets|volledig cijferoverzicht|lijst (?:van )?cijfers|lijst (?:van )?toetsen)\b/i.test(prompt);
-    const autoContextForModel = gradePresentation.status !== "not_requested" && !asksForFullGradeList
-      ? autoContext.filter((entry: any) => entry.tool !== "list_grades")
-      : autoContext;
+    const asksForSpecificGradeRows = /\b(datum|wanneer|welke toets|toetsnaam|welk cijfer|cijfer op|cijfer voor|resultaat van|behaalde ik|haalde ik|proefwerk|schoolexamen)\b/i.test(prompt);
+    const keepGradeRows = asksForFullGradeList || asksForSpecificGradeRows;
+    const autoContextForModel = autoContext.map((entry: any) => {
+      if (entry.tool !== "list_grades" || gradePresentation.status === "not_requested") return entry;
+      if (!keepGradeRows) return null;
+      const result = entry.result || {};
+      const years = Array.isArray(result.data) ? result.data : [];
+      return {
+        ...entry,
+        result: {
+          ...result,
+          // Preserve every relevant grade field, but never send database/column IDs to the model.
+          data: years.map((year: any) => ({
+            label: year.label,
+            begin_date: year.begin_date,
+            end_date: year.end_date,
+            grades: (Array.isArray(year.grades) ? year.grades : []).map((grade: any) => ({
+              course: grade.course,
+              grade: grade.grade,
+              title: grade.title,
+              subtitle: grade.subtitle,
+              date: grade.date,
+              pta: grade.pta,
+              period: grade.period,
+              weight: grade.weight,
+              passed: grade.passed,
+            })),
+            course_averages: (Array.isArray(year.course_averages) ? year.course_averages : []).map((average: any) => ({
+              course: average.course,
+              average: average.average,
+            })),
+          })),
+        },
+      };
+    }).filter(Boolean);
     if (autoContextForModel.length) {
       convo.splice(1, 0, {
         role: "system",
