@@ -20,8 +20,6 @@ verify_jwt = true
 [functions.username-login]
 verify_jwt = false
 
-[functions.grutto-signup]
-verify_jwt = false
 
 [functions.google-calendar-callback]
 verify_jwt = true
