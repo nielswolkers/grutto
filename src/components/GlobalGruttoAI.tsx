@@ -834,24 +834,24 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                 variants={gruttoAiPanelVariants}
               >
                 <motion.div className="flex h-full min-h-0 flex-col" variants={gruttoAiContentVariants}>
-                <header className="flex h-[76px] shrink-0 items-center justify-between px-6">
+                <header className="flex h-[76px] shrink-0 items-center justify-between pl-6 pr-5">
                   <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
                   <div className="flex shrink-0 items-center gap-2">
-                    <div className="flex h-10 items-center gap-0.5 rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={toggleHistory} aria-label="Gespreksgeschiedenis" title="Geschiedenis" aria-expanded={historyOpen}>
-                        <History className="h-4 w-4" />
+                    <div className="flex h-11 items-center gap-0.5 rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
+                      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={toggleHistory} aria-label="Gespreksgeschiedenis" title="Geschiedenis" aria-expanded={historyOpen}>
+                        <History className="h-[18px] w-[18px]" />
                       </Button>
                       {messages.length > 0 && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => void shareConversation()} aria-label="Deel volledig gesprek" title="Deel gesprek">
-                          <Share2 className="h-4 w-4" />
+                        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => void shareConversation()} aria-label="Deel volledig gesprek" title="Deel gesprek">
+                          <Share2 className="h-[18px] w-[18px]" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full bg-[#dedede] text-[#333333] shadow-sm hover:bg-[#d2d2d2] hover:text-[#222222]" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
-                        <Plus className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full bg-[#dedede] text-[#333333] shadow-sm hover:bg-[#d2d2d2] hover:text-[#222222]" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
+                        <Plus className="h-[18px] w-[18px]" />
                       </Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border border-[#e7e7e7] bg-white text-[#555555] hover:bg-[#f1f1f1] hover:text-[#222222]" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
-                      <X className="h-5 w-5" />
+                    <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full border border-[#e7e7e7] bg-white text-[#555555] hover:bg-[#f1f1f1] hover:text-[#222222]" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
+                      <X className="h-[22px] w-[22px]" />
                     </Button>
                   </div>
                 </header>
