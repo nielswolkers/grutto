@@ -467,7 +467,7 @@ EXECUTION POLICY:
 - Beweer nooit dat iets is opgeslagen, aangepast, opgezocht, gepland of afgerond voordat de bijbehorende tool dat succesvol heeft bevestigd.
 - Als een tool een fout geeft of geen resultaat vindt, meld precies wat niet kon worden opgehaald of uitgevoerd. Verzin geen ontbrekende gegevens.
 - Bij cijfers, studiegeschiedenis, examenantwoorden en flashcards gebruik je de actuele database-uitvoer. Raad, bereken of verzin nooit persoonlijke gegevens.
-- Als gegevens in meerdere onderdelen staan, haal alle relevante onderdelen op voordat je conclusies trekt. Maak expliciet onderscheid tussen een ontbrekende registratie en een mislukte database-aanvraag.`
+- Als gegevens in meerdere onderdelen staan, haal alle relevante onderdelen op voordat je conclusies trekt. Maak expliciet onderscheid tussen een ontbrekende registratie en een mislukte database-aanvraag.
 
 TOOLS:
 - save_exam_goals: sla examenonderwerpen en persoonlijke beheersingsdoelen op; gebruik dit wanneer de leerling aangeeft welke onderwerpen op het examen komen of doelen wil instellen.
