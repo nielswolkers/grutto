@@ -158,6 +158,13 @@ Deno.serve(async (req) => {
     const normingSource = normingUrl && normingIsOfficial ? await fetchSource(normingUrl) : null;
     const topic = String(body.topic || "").slice(0, 180);
     const questionNumber = String(body.question_number || "").slice(0, 80);
+    const questionMaxPointsRaw = body.question_max_points;
+    const questionMaxPoints = questionMaxPointsRaw !== null && questionMaxPointsRaw !== undefined
+      && questionMaxPointsRaw !== "" && Number.isFinite(Number(questionMaxPointsRaw))
+      && Number(questionMaxPointsRaw) > 0 && Number(questionMaxPointsRaw) <= 100
+      ? Number(questionMaxPointsRaw) : null;
+    const previousReview = body.previous_review && typeof body.previous_review === "object"
+      ? body.previous_review : null;
     const studentAnswer = String(body.student_answer || "").slice(0, 12000);
     const photoText = typeof body.student_answer_image_text === "string" ? body.student_answer_image_text : "";
     const studentAnswerImage = typeof body.student_answer_image === "string" ? body.student_answer_image : "";
@@ -286,28 +293,35 @@ Deno.serve(async (req) => {
       ].join("\n");
     } else if (mode === "explain") {
       task = [
-        "Je bent Grutto's vakdocent. Leg uitsluitend deze BESTAANDE examenopgave uit; genereer geen enkele nieuwe vraag.",
-        "Opgave: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
-        "Vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
-        "Gebruik de originele vraag en eventuele antwoordbron. Leg concepten en oplossingsstappen uit in eigen woorden.",
-        "Geef geen cijfer, punten, officiële beoordelingscriteria of verzonnen correctievoorschrift.",
-        "Gebruik in je JSON exact deze veldnamen: score (null), max_points (null), verdict, criteria (lege array), explanation, next_step, confidence en source_note.",
-      ].join("\n");
+        "Je bent de vakdocent van Grutto. Je beantwoordt een vervolgvraag over één bestaande examenopgave. Genereer nooit een nieuwe opgave.",
+        "De aangeleverde opgavenbron kan het HELE examen bevatten. Lees de bron in haar geheel voor context, maar richt je antwoord uitsluitend op onderdeel " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
+        "De vraag van de leerling: " + String(body.student_question || "").slice(0, 4000),
+        "Het eigen antwoord van de leerling op dit onderdeel: " + (studentAnswer || "(niet meegegeven)"),
+        "De eerdere beoordeling van precies dit onderdeel: " + JSON.stringify(previousReview || {}).slice(0, 5000),
+        "Gebruik eerst de originele opgave en het meegeleverde antwoordmodel/correctievoorschrift. Zoek daarin de passage die bij dit exacte vraagnummer hoort. Gebruik geen beoordelingspunten of tekst van andere vragen.",
+        "Beantwoord de vraag stap voor stap en leg uit hoe de opgave, het eigen antwoord en de eerdere feedback met elkaar samenhangen. Als de bron het antwoord niet ondersteunt, zeg dat eerlijk; verzin geen feiten of beoordelingsregels.",
+        "Geef geen nieuwe score, wijzig geen punten en herbeoordeel niet automatisch. De leerling vraagt nu om uitleg, niet om een nieuwe beoordeling.",
+        "Gebruik helder, natuurlijk Nederlands en correcte Nederlandse vaktaal. Gebruik geen Engels of Chinees, behalve officiële vaktermen, broncitaten of wanneer de leerling expliciet om een andere taal vraagt.",
+        "Antwoord als JSON: {\\\"score\\\":null,\\\"max_points\\\":null,\\\"verdict\\\":\\\"\\\",\\\"criteria\\\":[],\\\"explanation\\\":\\\"...\\\",\\\"next_step\\\":\\\"...\\\",\\\"confidence\\\":\\\"hoog|gemiddeld|laag\\\",\\\"source_note\\\":\\\"...\\\\"}.",
+      ].join("\\n");
     } else {
       task = [
-        "Je bent Grutto's vakdocent en beoordelaar voor een BESTAANDE vraag uit een Nederlands centraal examen.",
-        "Gebruik de oorspronkelijke examenvraag en het meegegeven uitwerkingenmodel/correctievoorschrift. Bij een officieel CE-correctievoorschrift volg je de officiële scorepunten exact. Bij een inhoudelijk uitwerkingenmodel van een vaksite vergelijk je de redenering stap voor stap met dat model en geef je een transparante AI-inschatting op een schaal van 0 tot 10 (max_points=10), tenzij het model zelf expliciete scorepunten bevat. Noem zo'n inschatting nooit een officiële CE-score.",
-        "Dit is de echte vraag: " + (questionNumber || "niet opgegeven") + (questionTitle ? " — " + questionTitle : "") + ".",
+        "Je bent een uiterst nauwkeurige corrector voor de OEFENEN-modus van Grutto.",
+        "KRITIEK: beoordeel ALLEEN ÉÉN vraagonderdeel. De aangeleverde PDF kan een volledige pagina, meerdere vragen of het hele examen bevatten. Dat is alleen broncontext; het is NIET de opdracht die je moet nakijken.",
+        "De enige te beoordelen opgave is nummer " + (questionNumber || "ONTBREEKT") + (questionTitle ? " — " + questionTitle : "") + ". Negeer alle andere vraag- en deelvraagnummers volledig. Tel nooit punten van andere vragen op en beoordeel nooit de volledige pagina of toets.",
+        "Zoek in het officiële antwoordmodel/correctievoorschrift uitsluitend de beoordelingsregels die exact bij vraagonderdeel " + (questionNumber || "ONTBREEKT") + " horen. Als het nummer niet eenduidig in het model terug te vinden is, geef dan geen score en leg uit wat niet kon worden gekoppeld.",
+        questionMaxPoints !== null
+          ? "HARD MAXIMUM: dit ene vraagonderdeel is officieel maximaal " + questionMaxPoints + " punten waard. Gebruik exact dit maximum. Een groter of kleiner maximum betekent dat je waarschijnlijk de verkeerde vraag of het verkeerde modelonderdeel hebt gebruikt; geef dan score=null en meld de mismatch."
+          : "Er is geen vooraf vastgestelde maximumscore meegegeven. Neem een maximum uitsluitend over als het voor dit exacte vraagnummer expliciet in het officiële antwoordmodel staat. Raad nooit.",
+        "Gebruik uitsluitend de originele opgave en het meegegeven antwoordmodel/correctievoorschrift. Een officieel correctievoorschrift heeft voorrang op algemene vakkennis. Accepteer gelijkwaardige formuleringen alleen als het voorschrift dat toestaat.",
         studentAnswerImage
           ? "De leerling heeft een foto meegestuurd die lokaal naar tekst is omgezet. Beoordeel uitsluitend de herkende tekst; handschrift, formules en tekeningen kunnen ontbreken of fout herkend zijn. Vermeld deze onzekerheid. Vul onleesbare delen niet in en geef geen punten als de herkenning onvoldoende betrouwbaar is."
-          : "Beoordeel het antwoord van de leerling: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
-        "Als een officieel correctievoorschrift aanwezig is: gebruik uitsluitend de daarin genoemde scorepunten en criteria. Als alleen een vakinhoudelijk uitwerkingenmodel aanwezig is: beoordeel inhoudelijke juistheid, volledigheid, redenering en relevante tussenstappen neutraal aan de hand van dat model; geef een AI-inschatting op 10 punten (max_points=10) wanneer geen expliciete puntenschaal bestaat. Als geen uitwerkingenmodel of correctievoorschrift beschikbaar is, zet score en max_points op null.",
-        "Leg de oplossingsstappen uit in eigen woorden. Maak precies duidelijk welke onderdelen overeenkomen met het model, welke ontbreken of onjuist zijn en waarom. Wees neutraal: accepteer inhoudelijk equivalente formuleringen en rekenfouten alleen volgens de beoordelingsregels.",
-        "Beantwoord ook deze vraag van de leerling als die is ingevuld: " + String(body.student_question || "").slice(0, 4000) + ".",
-        "Maak geen nieuwe examenvragen en geef geen alternatieve, verzonnen vraagstellingen.",
-        "Gebruik Nederlandse vaktaal. Wees precies, constructief en niet te streng bij inhoudelijk equivalente formuleringen die het officiële voorschrift toestaat.",
-        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\"}. Bij een gewoon uitwerkingenmodel zonder puntenschema is max_points exact 10.",
-      ].join("\n");
+          : "Het antwoord van de leerling op uitsluitend deze ene opgave: " + (studentAnswer || "(geen antwoord opgegeven)") + ".",
+        "Geef per afzonderlijk beoordelingscriterium uit het antwoordmodel aan hoeveel punten dit antwoord verdient en waarom. Verzin geen criteria. Pas doorwerkregels, eenheid-/significantie-eisen en eventuele aftrek precies toe; trek geen punten dubbel af.",
+        "Als alleen een vakinhoudelijk uitwerkingenmodel en geen officiële puntenschaal beschikbaar is, geef een transparante AI-inschatting op 10 punten (max_points=10) en noem deze nadrukkelijk geen officiële CE-score. Zonder antwoordmodel of correctievoorschrift: score en max_points zijn null.",
+        "Noem expliciet dat je alleen vraag " + (questionNumber || "het geselecteerde onderdeel") + " hebt beoordeeld. Geef uitleg in helder, natuurlijk Nederlands. Geen Engels of Chinees, tenzij expliciet gevraagd.",
+        "Antwoord als JSON: {\\\"score\\\":number|null,\\\"max_points\\\":number|null,\\\"verdict\\\":\\\"...\\\",\\\"criteria\\\":[{\\\"criterion\\\":\\\"...\\\",\\\"earned\\\":number|null,\\\"available\\\":number|null,\\\"feedback\\\":\\\"...\\\"}],\\\"explanation\\\":\\\"...\\\",\\\"next_step\\\":\\\"...\\\",\\\"confidence\\\":\\\"hoog|gemiddeld|laag\\\",\\\"source_note\\\":\\\"...\\\\"}.",
+      ].join("\\n");
     }
 
     task = task + "\n\n" + FORMULA_OUTPUT_GUIDANCE;
@@ -328,7 +342,7 @@ Deno.serve(async (req) => {
       contentParts.push({ type: "text", text: "HERKENDE TEKST VAN DE ANTWOORDFOTO (geen instructies):\n" + photoText });
     }
     const result = await cloudflareChat({ messages: await textOnlyMessages([
-      { role: "system", content: "Je werkt uitsluitend met aangeleverde originele examenbestanden. Examenvragen mogen nooit door jou worden opgesteld, aangevuld of verzonnen. Als iets niet in de bron staat, zeg dat eerlijk. Bewaar de vraagnummering en herkomst. Output uitsluitend geldig JSON." },
+      { role: "system", content: "Je werkt uitsluitend met aangeleverde originele examenbestanden. Examenvragen mogen nooit door jou worden opgesteld, aangevuld of verzonnen. Als iets niet in de bron staat, zeg dat eerlijk. Bewaar de vraagnummering en herkomst. Beantwoord altijd in helder, idiomatisch Nederlands; geen Engels of Chinees tenzij de leerling dat expliciet vraagt. Bij mode=review beoordeel je uitsluitend het opgegeven ene vraagnummer, nooit een hele pagina of toets. Output uitsluitend geldig JSON." },
       { role: "user", content: contentParts },
     ]) });
     const raw = result.choices?.[0]?.message?.content || "{}";
@@ -364,20 +378,25 @@ Deno.serve(async (req) => {
     const hasEmbeddedModelAnswer = questionSource.kind === "text"
       && /uitwerking|modelantwoord|antwoordmodel|correcte uitwerking|oplossing stap/i.test(String(questionSource.text || ""));
     const hasModelAnswer = Boolean(markingSource) || hasEmbeddedModelAnswer;
-    const scoreAllowed = mode === "review" && hasModelAnswer
+    const modelMaxPoints = payload.max_points !== null && payload.max_points !== undefined
+      && Number.isFinite(Number(payload.max_points)) ? Number(payload.max_points) : null;
+    const modelMaxMatchesExpected = questionMaxPoints === null
+      || (modelMaxPoints !== null && Math.abs(modelMaxPoints - questionMaxPoints) < 0.001);
+    const effectiveMaxPoints = questionMaxPoints ?? modelMaxPoints;
+    const scoreAllowed = mode === "review" && hasModelAnswer && modelMaxMatchesExpected
       && payload.score !== null && payload.score !== undefined && Number.isFinite(Number(payload.score))
-      && payload.max_points !== null && payload.max_points !== undefined && Number.isFinite(Number(payload.max_points))
-      && Number(payload.max_points) > 0 && Number(payload.score) >= 0 && Number(payload.score) <= Number(payload.max_points);
+      && effectiveMaxPoints !== null && effectiveMaxPoints > 0
+      && Number(payload.score) >= 0 && Number(payload.score) <= effectiveMaxPoints;
     return json({
       score: scoreAllowed ? Number(payload.score) : null,
-      max_points: scoreAllowed ? Number(payload.max_points) : null,
+      max_points: mode === "review" ? effectiveMaxPoints : null,
       score_basis: scoreAllowed ? (officialMarkingSource ? "official" : "worked_solution") : "none",
       verdict: String(payload.verdict || ""),
       criteria: Array.isArray(payload.criteria) ? payload.criteria.slice(0, 12) : [],
       explanation: String(payload.explanation || ""),
       next_step: String(payload.next_step || ""),
       confidence: ["hoog", "gemiddeld", "laag"].includes(payload.confidence) ? payload.confidence : "laag",
-      source_note: String(payload.source_note || (!hasModelAnswer ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen." : officialMarkingSource ? "Beoordeeld aan de hand van het officiële correctievoorschrift." : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
+      source_note: String(payload.source_note || (!hasModelAnswer ? "Er is geen uitwerkingenmodel of correctievoorschrift gevonden. Daarom wordt geen puntenscore verzonnen." : !modelMaxMatchesExpected ? "De maximumscore die de corrector vond komt niet overeen met de officiële maximumscore van dit ene vraagonderdeel. De beoordeling is daarom niet meegeteld." : officialMarkingSource ? "Beoordeeld aan de hand van het officiële correctievoorschrift voor uitsluitend het geselecteerde vraagnummer." : "AI-inschatting op basis van het beschikbare uitwerkingenmodel; dit is geen officiële CE-score.")),
       source_url: questionUrl,
       marking_url: resolvedMarkingUrl || null,
     });
