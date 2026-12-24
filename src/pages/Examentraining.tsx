@@ -1634,6 +1634,8 @@ function ExamSessionRunner({
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
           mode: "explain",
+          subject: session.subject,
+          level: session.level,
           question_url: item.questionUrl,
           marking_url: item.markingUrl,
           question_number: item.number,
