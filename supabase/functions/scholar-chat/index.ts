@@ -576,13 +576,13 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "get_whiteboard", description: "Lees de whiteboards van de gebruiker (kaarten: notities, todo's, links).", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "get_app_overview", description: "Lees een compact overzicht van de volledige eigen Grutto-werkruimte: profiel, vakken, Magister, cijfers, taken, agenda, studietijd, examenvoortgang, studiesets, notities en bestanden.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "list_grades", description: "Lees geïmporteerde Magister-cijfers, vakgemiddelden en schooljaarvakken van de gebruiker.", parameters: { type: "object", properties: { subject: { type: "string" }, school_year: { type: "string" } } } } },
-  { type: "function", function: { name: "list_study_sessions", description: "Lees de volledige eigen studie- en Pomodoro-historie, inclusief actieve timers, vakken, duur en periode. Zonder periodefilters wordt de volledige beschikbare geschiedenis opgehaald.", parameters: { type: "object", properties: { from: { type: "string", description: "ISO datum/tijd" }, to: { type: "string", description: "ISO datum/tijd" }, subject: { type: "string" }, pomodoro_only: { type: "boolean" } } } } },
+  { type: "function", function: { name: "list_study_sessions", description: "Lees eigen studie- en Pomodoro-historie. Gebruik summary_only=true voor complete totalen per vak/periode zonder alle ruwe sessies mee te sturen. Gebruik summary_only=false voor concrete sessies; haal vervolgpagina's op met offset=next_offset zolang has_more true is.", parameters: { type: "object", properties: { from: { type: "string", description: "ISO datum/tijd" }, to: { type: "string", description: "ISO datum/tijd" }, subject: { type: "string" }, pomodoro_only: { type: "boolean" }, summary_only: { type: "boolean" }, offset: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1, maximum: 500 } } } } },
   { type: "function", function: { name: "list_files", description: "Doorzoek bestandsnamen en mappen van de gebruiker, inclusief bestanden die met hem/haar gedeeld zijn. Geeft metadata en links, geen toegang tot bestanden van willekeurige andere accounts.", parameters: { type: "object", properties: { search: { type: "string" }, favorites_only: { type: "boolean" } } } } },
   { type: "function", function: { name: "list_study_groups", description: "Lees de studiegroepen waarvan de gebruiker eigenaar of geaccepteerd lid is.", parameters: { type: "object", properties: {} } } },
   { type: "function", function: { name: "list_group_posts", description: "Lees recente berichten in een studiegroep waarvan de gebruiker lid is of eigenaar is.", parameters: { type: "object", properties: { group_id: { type: "string" }, limit: { type: "number" } }, required: ["group_id"] } } },
   { type: "function", function: { name: "list_exam_catalog", description: "Lees de officiële syllabusdomeinen en beschikbare examenthema's voor het persoonlijke HAVO/VWO-niveau en de vakken.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
   { type: "function", function: { name: "list_exam_progress", description: "Lees echte nagekeken examenvoortgang, scores en opgeslagen examendoelen. Verzin of wijzig nooit behaalde cijfers.", parameters: { type: "object", properties: { subject: { type: "string" }, level: { type: "string", enum: ["HAVO","VWO"] } } } } },
-  { type: "function", function: { name: "list_exam_sessions", description: "Lees de volledige Examentrainer-sessies inclusief originele items, gegeven antwoorden, feedback/resultaten, onderwerpen, status en scores.", parameters: { type: "object", properties: { subject: { type: "string" }, status: { type: "string", enum: ["active","completed"] } } } } },
+  { type: "function", function: { name: "list_exam_sessions", description: "Lees Examentrainer-sessies, scores en eerdere antwoorden. Gebruik summary_only=true voor volledige totalen en samenvatting. Gebruik summary_only=false voor originele opgaven, antwoorden en feedback; haal vervolgpagina's op met offset=next_offset zolang has_more true is.", parameters: { type: "object", properties: { subject: { type: "string" }, status: { type: "string", enum: ["active","completed"] }, summary_only: { type: "boolean" }, offset: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1, maximum: 100 } } } } },
   { type: "function", function: { name: "search_chat_history", description: "Zoek in eerdere Grutto AI-gesprekken van de ingelogde gebruiker. Gebruik dit als de gebruiker verwijst naar iets wat eerder is besproken of vastgelegd.", parameters: { type: "object", properties: { search: { type: "string" }, limit: { type: "number" } } } } },
   { type: "function", function: { name: "list_notifications", description: "Lees de eigen Grutto-meldingen.", parameters: { type: "object", properties: { unread_only: { type: "boolean" } } } } },
   { type: "function", function: { name: "start_exam_practice", description: "Open en start de bestaande Oefenen-functie in Examentraining. Gebruik dit bij verzoeken om examenopgaven/oefeningen te maken of te oefenen. Genereer zelf nooit vragen; de bestaande module haalt originele opgaven uit haar bronnen en verzorgt de antwoordcontrole.", parameters: { type: "object", properties: { level: { type: "string", enum: ["HAVO", "VWO"] }, subject: { type: "string" }, topic: { type: "string" }, section: { type: "string" } } } } },
@@ -716,25 +716,73 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
     return { data: filtered, total_school_years: filtered.length, total_grades: filtered.reduce((sum: number, year: any) => sum + year.grade_count, 0) };
   }
   if (name === "list_study_sessions") {
-    let q = db.from("study_sessions").select("id, subject_name, started_at, ended_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at, is_pomodoro")
+    let q = db.from("study_sessions")
+      .select("id, subject_name, started_at, ended_at, duration_minutes, is_active, is_paused, elapsed_seconds, last_resumed_at, is_pomodoro", { count: "exact" })
       .eq("user_id", userId).order("started_at", { ascending: false });
     if (args.from) q = q.gte("started_at", args.from);
     if (args.to) q = q.lte("started_at", args.to);
     if (args.subject) q = q.ilike("subject_name", "%" + String(args.subject).slice(0, 80) + "%");
     if (args.pomodoro_only === true) q = q.eq("is_pomodoro", true);
-    const pageSize = 1000;
+    const summaryOnly = args.summary_only !== false;
     const maximumRows = 20000;
-    const rows: any[] = [];
-    let queryError: string | null = null;
-    for (let offset = 0; offset < maximumRows; offset += pageSize) {
-      const { data, error } = await q.range(offset, offset + pageSize - 1);
-      if (error) { queryError = error.message; break; }
-      rows.push(...(data || []));
-      if ((data || []).length < pageSize) break;
+    if (summaryOnly) {
+      const pageSize = 1000;
+      const rows: any[] = [];
+      let queryError: string | null = null;
+      let totalCount = 0;
+      for (let offset = 0; offset < maximumRows; offset += pageSize) {
+        const { data, error, count } = await q.range(offset, offset + pageSize - 1);
+        if (error) { queryError = error.message; break; }
+        rows.push(...(data || []));
+        totalCount = count ?? rows.length;
+        if ((data || []).length < pageSize) break;
+      }
+      if (queryError) return { error: queryError };
+      const now = Date.now();
+      const durationMinutes = (row: any) => {
+        if (!row.is_active) return Math.max(0, Number(row.duration_minutes || 0));
+        const elapsed = Math.max(0, Number(row.elapsed_seconds || 0));
+        const resumedAt = new Date(row.last_resumed_at || row.started_at).getTime();
+        const activeSeconds = row.is_paused ? elapsed : elapsed + Math.max(0, (now - resumedAt) / 1000);
+        return Math.floor(activeSeconds / 60);
+      };
+      const bySubject = new Map<string, { sessions: number; minutes: number; pomodoro_minutes: number }>();
+      for (const row of rows) {
+        const subjectName = String(row.subject_name || "Onbekend vak");
+        const current = bySubject.get(subjectName) || { sessions: 0, minutes: 0, pomodoro_minutes: 0 };
+        const minutes = durationMinutes(row);
+        current.sessions += 1;
+        current.minutes += minutes;
+        if (row.is_pomodoro) current.pomodoro_minutes += minutes;
+        bySubject.set(subjectName, current);
+      }
+      const totalMinutes = rows.reduce((sum: number, row: any) => sum + durationMinutes(row), 0);
+      const pomodoroMinutes = rows.filter((row: any) => row.is_pomodoro)
+        .reduce((sum: number, row: any) => sum + durationMinutes(row), 0);
+      return {
+        summary_only: true, total_sessions: totalCount,
+        sessions_loaded: rows.length,
+        total_minutes: totalMinutes, total_hours: Math.round(totalMinutes / 60 * 10) / 10,
+        pomodoro_minutes: pomodoroMinutes, pomodoro_hours: Math.round(pomodoroMinutes / 60 * 10) / 10,
+        active_sessions: rows.filter((row: any) => row.is_active).length,
+        by_subject: [...bySubject.entries()].map(([subject, values]) => ({ subject, ...values,
+          hours: Math.round(values.minutes / 60 * 10) / 10 })),
+        latest_sessions: rows.slice(0, 20),
+        possibly_truncated: totalCount > rows.length || rows.length >= maximumRows,
+        timezone: "Europe/Amsterdam",
+      };
     }
-    return queryError
-      ? { error: queryError }
-      : { data: rows, total_sessions: rows.length, possibly_truncated: rows.length >= maximumRows, page_size: pageSize };
+    const offset = Math.max(0, Number(args.offset) || 0);
+    const pageSize = Math.max(1, Math.min(500, Number(args.limit) || 100));
+    const { data, error, count } = await q.range(offset, offset + pageSize - 1);
+    if (error) return { error: error.message };
+    const rows = data || [];
+    const total = count ?? (offset + rows.length);
+    return {
+      summary_only: false, data: rows, offset, total_sessions: total, page_size: pageSize,
+      next_offset: offset + rows.length < total ? offset + rows.length : null,
+      has_more: offset + rows.length < total,
+    };
   }
   if (name === "list_files") {
     let q = db.from("files").select("id, filename, file_type, file_size, storage_url, folder_id, is_favorite, upload_date, updated_at")
@@ -847,38 +895,72 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   }
   if (name === "list_exam_sessions") {
     let q = db.from("exam_sessions")
-      .select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points")
+      .select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points", { count: "exact" })
       .eq("user_id", userId).order("updated_at", { ascending: false });
     if (args.subject) q = q.eq("subject", args.subject);
     if (args.status === "active" || args.status === "completed") q = q.eq("status", args.status);
-    const pageSize = 100;
+    const summaryOnly = args.summary_only !== false;
     const maximumRows = 2000;
-    const data: any[] = [];
-    let queryError: string | null = null;
-    for (let offset = 0; offset < maximumRows; offset += pageSize) {
-      const { data: page, error } = await q.range(offset, offset + pageSize - 1);
-      if (error) { queryError = error.message; break; }
-      data.push(...(page || []));
-      if ((page || []).length < pageSize) break;
-    }
-    if (queryError) return { error: queryError };
-    const sessions = data.map((session: any) => {
-      const items = Array.isArray(session.items) ? session.items : [];
-      const answers = session.answers && typeof session.answers === "object" ? session.answers : {};
-      const answeredCount = Object.entries(answers).filter(([key, value]: [string, any]) => {
-        if (key === "__meta" || value == null) return false;
-        const answer = typeof value === "string" ? value : value?.answer ?? value?.text ?? "";
-        return String(answer).trim().length > 0;
-      }).length;
+    if (summaryOnly) {
+      const pageSize = 100;
+      const rows: any[] = [];
+      let queryError: string | null = null;
+      let totalCount = 0;
+      for (let offset = 0; offset < maximumRows; offset += pageSize) {
+        const { data: page, error, count } = await q.range(offset, offset + pageSize - 1);
+        if (error) { queryError = error.message; break; }
+        rows.push(...(page || []));
+        totalCount = count ?? rows.length;
+        if ((page || []).length < pageSize) break;
+      }
+      if (queryError) return { error: queryError };
+      const summary = rows.reduce((result: any, session: any) => {
+        const items = Array.isArray(session.items) ? session.items : [];
+        const answers = session.answers && typeof session.answers === "object" ? session.answers : {};
+        const answered = Object.entries(answers).filter(([key, value]: [string, any]) =>
+          key !== "__meta" && value != null
+          && String(typeof value === "string" ? value : value?.answer ?? value?.text ?? "").trim().length > 0
+        ).length;
+        return {
+          sessions: result.sessions + 1,
+          active_sessions: result.active_sessions + (session.status === "active" ? 1 : 0),
+          question_count: result.question_count + items.length,
+          answered_count: result.answered_count + answered,
+          scored_sessions: result.scored_sessions + (session.earned_points != null && session.total_points != null ? 1 : 0),
+          earned_points: result.earned_points + Number(session.earned_points || 0),
+          total_points: result.total_points + Number(session.total_points || 0),
+        };
+      }, { sessions: 0, active_sessions: 0, question_count: 0, answered_count: 0, scored_sessions: 0, earned_points: 0, total_points: 0 });
       return {
-        ...session,
-        question_count: items.length,
-        answered_count: answeredCount,
-        items: items.slice(0, 120),
-        answers,
+        summary_only: true, ...summary, total_sessions: totalCount, sessions_loaded: rows.length,
+        score_percentage: summary.total_points > 0 ? Math.round(summary.earned_points / summary.total_points * 1000) / 10 : null,
+        latest_sessions: rows.slice(0, 20).map((session: any) => ({
+          id: session.id, title: session.title, subject: session.subject, level: session.level,
+          mode: session.mode, status: session.status, started_at: session.started_at,
+          completed_at: session.completed_at, earned_points: session.earned_points,
+          total_points: session.total_points,
+        })),
+        possibly_truncated: totalCount > rows.length || rows.length >= maximumRows,
       };
-    });
-    return { data: sessions, total_sessions: sessions.length, possibly_truncated: sessions.length >= maximumRows, page_size: pageSize };
+    }
+    const offset = Math.max(0, Number(args.offset) || 0);
+    const pageSize = Math.max(1, Math.min(100, Number(args.limit) || 25));
+    const { data, error, count } = await q.range(offset, offset + pageSize - 1);
+    if (error) return { error: error.message };
+    const sessions = (data || []).map((session: any) => ({
+      ...session,
+      question_count: Array.isArray(session.items) ? session.items.length : 0,
+      answered_count: Object.entries(session.answers || {}).filter(([key, value]: [string, any]) =>
+        key !== "__meta" && value != null && String(typeof value === "string" ? value : value?.answer ?? value?.text ?? "").trim().length > 0
+      ).length,
+      items: (Array.isArray(session.items) ? session.items : []).slice(0, 120),
+    }));
+    const total = count ?? (offset + sessions.length);
+    return {
+      summary_only: false, data: sessions, offset, total_sessions: total,
+      page_size: pageSize, next_offset: offset + sessions.length < total ? offset + sessions.length : null,
+      has_more: offset + sessions.length < total,
+    };
   }
   if (name === "list_notifications") {
     let q = db.from("notifications")
