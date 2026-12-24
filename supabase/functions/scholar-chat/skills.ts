@@ -296,7 +296,7 @@ export function buildGradePresentation(
   const wantsChart = asksChart || asksAnalysis;
   const today = now.toLocaleDateString("en-CA", { timeZone: "Europe/Amsterdam" });
 
-  const currentYear = years.find((year) => yearIsCurrent(year, today)) || [...years].sort((a, b) =>
+  const currentYear = years.find((year: any) => yearIsCurrent(year, today)) || [...years].sort((a: any, b: any) =>
     String(b.begin_date || "").localeCompare(String(a.begin_date || ""))
   )[0];
 
