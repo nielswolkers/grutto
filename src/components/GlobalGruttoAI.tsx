@@ -421,8 +421,10 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   };
 
   const openThread = (thread: Thread) => {
-    setActiveId(thread.id);
-    setMessages([]);
+    if (activeId !== thread.id) {
+      setActiveId(thread.id);
+      setMessages([]);
+    }
     setDraft("");
     setComposerExpanded(false);
     setAttachments([]);
@@ -487,7 +489,11 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   }, [messages, sending]);
 
   useEffect(() => {
-    if (open) window.setTimeout(() => inputRef.current?.focus(), 160);
+    if (!open) {
+      setHistoryOpen(false);
+      return;
+    }
+    window.setTimeout(() => inputRef.current?.focus(), 160);
   }, [open]);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
@@ -514,6 +520,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     setDraft("");
     setComposerExpanded(false);
     setAttachments([]);
+    setHistoryOpen(false);
   };
 
   const createThread = async () => {
