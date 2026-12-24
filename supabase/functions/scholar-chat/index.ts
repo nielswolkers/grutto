@@ -486,7 +486,7 @@ TOOLS:
 - list_study_groups / list_group_posts: groepen en berichten waar de gebruiker lid van is.
 - list_exam_progress / list_exam_sessions: echte examenresultaten, voortgang, doelen en oefensessies.
 - list_notifications: eigen meldingen.
-- get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
+- get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets, integratiestatussen en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
 - Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan kaartfronten en -antwoorden teruggeven en meldt of de context is afgekapt. get_study_set haalt één set op in pagina's. Als de gebruiker alle kaarten van een set wil, herhaal get_study_set met offset=next_offset zolang cards_truncated true is; stop pas wanneer next_offset null is. Presenteer nooit alleen de eerste pagina als de volledige set.
 - list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar wordt bewust nog niet in Grutto AI-context ingelezen.
@@ -500,7 +500,7 @@ ROUTING:
 - Vragen over planning, huiswerk, deadlines, "wat moet ik doen" → list_tasks en/of list_calendar_events.
 - "Zet in mijn agenda / plan in" → create_calendar_event. "Voeg taak toe" → create_task.
 - Vragen over notities of whiteboard → list_notes / get_whiteboard.
-- Lessen/lesonderdelen → get_grutto_data met area "lessons"; uitgebreide bestanden/mappen → area "files"; opgeslagen bronnen → area "saved_sources"; groepsmateriaal/polls/reacties → area "groups"; sociale connecties/publicaties → area "social".
+- Lessen/lesonderdelen → get_grutto_data met area "lessons"; uitgebreide bestanden/mappen → area "files"; opgeslagen bronnen → area "saved_sources"; groepsmateriaal/polls/reacties/adminverzoeken → area "groups"; sociale connecties/publicaties → area "social"; status van Magister/Google Calendar/ICS/Spotify-koppelingen → area "integrations".
 - "Alles binnen Grutto", "al mijn gegevens", "volledige Grutto-overzicht" of "alle databasegegevens" → get_grutto_data met area "all"; vermeld eventuele truncatie.
 - Brede vragen over "mijn Grutto", "wat weet je over mijn planning/studie" of "hoe sta ik ervoor" → get_app_overview.
 - Cijfers, gemiddelden, vakken en Magister → list_grades en/of list_subjects.
@@ -586,7 +586,7 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "search_chat_history", description: "Zoek in eerdere Grutto AI-gesprekken van de ingelogde gebruiker. Gebruik dit als de gebruiker verwijst naar iets wat eerder is besproken of vastgelegd.", parameters: { type: "object", properties: { search: { type: "string" }, limit: { type: "number" } } } } },
   { type: "function", function: { name: "list_notifications", description: "Lees de eigen Grutto-meldingen.", parameters: { type: "object", properties: { unread_only: { type: "boolean" } } } } },
   { type: "function", function: { name: "start_exam_practice", description: "Open en start de bestaande Oefenen-functie in Examentraining. Gebruik dit bij verzoeken om examenopgaven/oefeningen te maken of te oefenen. Genereer zelf nooit vragen; de bestaande module haalt originele opgaven uit haar bronnen en verzorgt de antwoordcontrole.", parameters: { type: "object", properties: { level: { type: "string", enum: ["HAVO", "VWO"] }, subject: { type: "string" }, topic: { type: "string" }, section: { type: "string" } } } } },
-  { type: "function", function: { name: "get_grutto_data", description: "Doorzoek aanvullende eigen Grutto-gegevens. Areas: profile, lessons, files, notes, notifications, calendar, saved_sources, groups, social, shared_study_sets, study_data of all. Haal alleen eigen gegevens en groepen/bestanden op waartoe de gebruiker toegang heeft. Integratietokens worden nooit teruggegeven.", parameters: { type: "object", properties: { area: { type: "string", enum: ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data","all"] }, search: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["area"] } } },
+  { type: "function", function: { name: "get_grutto_data", description: "Doorzoek aanvullende eigen Grutto-gegevens. Areas: profile, lessons, files, notes, notifications, calendar, saved_sources, groups, social, shared_study_sets, study_data of all. Haal alleen eigen gegevens en groepen/bestanden op waartoe de gebruiker toegang heeft. Integratietokens worden nooit teruggegeven.", parameters: { type: "object", properties: { area: { type: "string", enum: ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data","integrations","all"] }, search: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["area"] } } },
 ];
 TOOLS.push(...(PERSONAL_TOOLS as any));
 
@@ -1069,7 +1069,7 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
     const acceptedIds = memberships.data.filter((row: any) => row.status === "accepted").map((row: any) => row.group_id);
     const groupIds = [...new Set([...owned.data.map((row: any) => row.id), ...acceptedIds].filter(Boolean))];
     if (!groupIds.length) return { area, groups: [], memberships: memberships.data, count: 0, errors: [owned.error, memberships.error].filter(Boolean) };
-    const [groups, admins, materials, stories, messages, polls] = await Promise.all([
+    const [groups, admins, materials, stories, messages, polls, adminRequests, firstVisits, storyViews] = await Promise.all([
       result("groups", db.from("study_groups").select("id, name, owner_id, created_at, updated_at, avatar_url, banner_url, bio").in("id", groupIds).limit(limit)),
       result("group_admins", db.from("group_admins").select("group_id, user_id, created_at").in("group_id", groupIds).limit(limit * 5)),
       result("group_materials", db.from("group_materials").select("id, group_id, uploaded_by, filename, file_type, file_size, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
@@ -1077,6 +1077,9 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       result("group_messages", db.from("group_messages").select("id, group_id, sender_id, content, file_id, task_id, created_at, image_url, file_name, video_url, is_pinned, study_set_id")
         .in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
       result("polls", db.from("polls").select("id, group_id, created_by, question, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("group_admin_requests", db.from("group_admin_requests").select("id, group_id, requester_id, target_admin_id, status, created_at, responded_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("group_first_visits", db.from("group_first_visits").select("id, group_id, visited_at").eq("user_id", userId).in("group_id", groupIds).order("visited_at", { ascending: false }).limit(limit)),
+      result("story_views", db.from("story_views").select("id, story_id, viewed_at").eq("user_id", userId).order("viewed_at", { ascending: false }).limit(limit)),
     ]);
     const messageIds = messages.data.map((row: any) => row.id).filter(Boolean);
     const pollIds = polls.data.map((row: any) => row.id).filter(Boolean);
@@ -1090,9 +1093,12 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       area, groups: groups.data, memberships: memberships.data, admins: admins.data,
       materials: materials.data, stories: stories.data, messages: messages.data.map((row: any) => ({ ...row, content: String(row.content || "").slice(0, 4000) })),
       comments: comments.data, reactions: reactions.data, polls: polls.data, poll_options: options.data, poll_votes: votes.data,
-      count: { groups: groups.count, messages: messages.count, materials: materials.count, stories: stories.count, polls: polls.count },
-      possibly_truncated: [groups,admins,materials,stories,messages,polls,comments,reactions,options,votes].some((x: any) => x.possibly_truncated),
-      errors: [owned.error, memberships.error, groups.error, admins.error, materials.error, stories.error, messages.error, polls.error].filter(Boolean),
+      admin_requests: adminRequests.data, first_visits: firstVisits.data, story_views_by_user: storyViews.data,
+      count: { groups: groups.count, messages: messages.count, materials: materials.count, stories: stories.count, polls: polls.count,
+        admin_requests: adminRequests.count, first_visits: firstVisits.count, story_views_by_user: storyViews.count },
+      possibly_truncated: [groups,admins,materials,stories,messages,polls,comments,reactions,options,votes,adminRequests,firstVisits,storyViews].some((x: any) => x.possibly_truncated),
+      errors: [owned.error, memberships.error, groups.error, admins.error, materials.error, stories.error, messages.error, polls.error,
+        adminRequests.error, firstVisits.error, storyViews.error].filter(Boolean),
     };
   }
 
@@ -1109,6 +1115,32 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
       publications: publications.data, comments_written: ownComments.data,
       count: { following: following.count, followers: followers.count, publications: publications.count },
       errors: [following.error,followers.error,requests.error,publications.error,ownComments.error].filter(Boolean) };
+  }
+
+  if (area === "integrations") {
+    const [magister, googleCalendar, calendars, spotify] = await Promise.all([
+      result("magister_connections", db.from("magister_connections")
+        .select("selected_year_ids, last_synced_at, connected_at, updated_at, courses")
+        .eq("user_id", userId).limit(1)),
+      result("google_calendar_connections", db.from("google_calendar_connections")
+        .select("google_email, google_name, token_expiry, connected_at, updated_at")
+        .eq("user_id", userId).limit(5)),
+      result("calendar_connections", db.from("calendar_connections")
+        .select("provider, display_name, connected_at, updated_at")
+        .eq("user_id", userId).limit(limit)),
+      result("spotify_connections", db.from("spotify_connections")
+        .select("spotify_user_id, spotify_display_name, spotify_email, connected_at, updated_at")
+        .eq("user_id", userId).limit(5)),
+    ]);
+    return {
+      area,
+      magister: magister.data,
+      google_calendar: googleCalendar.data,
+      external_calendars: calendars.data,
+      spotify: spotify.data,
+      token_values_included: false,
+      errors: [magister.error, googleCalendar.error, calendars.error, spotify.error].filter(Boolean),
+    };
   }
 
   if (area === "shared_study_sets") {
@@ -1201,7 +1233,7 @@ async function getGruttoData(userId: string, args: any): Promise<any> {
   }
 
   if (area === "all") {
-    const areas = ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data"];
+    const areas = ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data","integrations"];
     const results = await Promise.all(areas.map((name) => getGruttoData(userId, {
       area: name, limit: Math.min(limit, 30), ...(name === "study_data" ? { summary_only: true } : {}),
     })));
