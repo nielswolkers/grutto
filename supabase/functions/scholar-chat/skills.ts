@@ -287,10 +287,6 @@ export function buildGradePresentation(
   const subjectGrades = normalizedSubject
     ? grades.filter((grade) => matchesSubject(grade.course))
     : grades;
-  const subjectAverages = normalizedSubject
-    ? averages.filter((average) => matchesSubject(average.course))
-    : averages;
-
   const normalizedPrompt = normalizeText(prompt);
   const asksHighest = /\b(hoogste|beste|maximaal|maximum|topcijfer)\b/.test(normalizedPrompt);
   const asksLowest = /\b(laagste|slechtste|minimum|minimaal)\b/.test(normalizedPrompt);
@@ -377,31 +373,34 @@ export function buildGradePresentation(
           data: trend,
         });
       } else {
-        const datedGrades = subjectGrades
-          .filter((grade) => Boolean(grade.date))
-          .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-          .map((grade) => ({
-            date: formatDate(grade.date) || String(grade.date),
-            grade: Number(grade.numeric_value),
-          }));
+        if (!asksAverage) {
+          const datedGrades = subjectGrades
+            .filter((grade) => Boolean(grade.date))
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+            .map((grade) => ({
+              date: formatDate(grade.date) || String(grade.date),
+              grade: Number(grade.numeric_value),
+            }));
 
-        if (datedGrades.length >= 2) {
-          charts.push({
-            type: "line",
-            title: "Individuele toetscijfers " + subject,
-            subtitle: "Toetscijfers per datum; dit is geen officieel vakgemiddelde.",
-            x_key: "date",
-            x_label: "Datum",
-            y_min: 0,
-            y_max: 10,
-            series: [{ data_key: "grade", label: "Toetscijfer" }],
-            data: datedGrades.slice(-40),
-          });
-        } else if (currentAverage) {
+          if (datedGrades.length >= 2) {
+            charts.push({
+              type: "line",
+              title: "Individuele toetscijfers " + subject,
+              subtitle: "Toetscijfers per datum; dit is geen officieel vakgemiddelde.",
+              x_key: "date",
+              x_label: "Datum",
+              y_min: 0,
+              y_max: 10,
+              series: [{ data_key: "grade", label: "Toetscijfer" }],
+              data: datedGrades.slice(-40),
+            });
+          }
+        }
+        if (!charts.length && currentAverage) {
           charts.push({
             type: "bar",
             title: "Beschikbaar vakgemiddelde " + subject,
-            subtitle: "Er zijn niet genoeg historische punten om een trend te tonen.",
+            subtitle: "Er zijn niet genoeg historische Magister-gemiddelden om een trend te tonen.",
             x_key: "course",
             x_label: "Vak",
             y_min: 0,
