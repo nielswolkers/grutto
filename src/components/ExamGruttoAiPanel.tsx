@@ -129,13 +129,13 @@ export function ExamGruttoAiPanel({
                   </div>
                   <h3 className="text-lg font-semibold">Waar gaan we aan werken?</h3>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    Oefen gericht per thema, laat nieuwe examenvragen opstellen of vertel welke stof op je examen komt. Grutto AI kan je examendoelen voor je bewaren.
+                    Oefen met bestaande examenopgaven, stel vragen over de uitleg en leg vast welke examenstof je moet beheersen. Grutto AI kan je examendoelen bewaren.
                   </p>
                   <div className="mt-6 grid gap-2 text-left">
                     {[
-                      "Maak een " + level.toLocaleLowerCase("nl-NL") + "-examenvraag over mijn zwakste thema.",
-                      "Help me mijn examenstof en doelen vast te leggen.",
-                      "Maak een oefenplanning voor de komende twee weken.",
+                      "Help me mijn zwakste thema te oefenen met bestaande examenopgaven.",
+                      "Help me mijn examenstof en beheersingsdoelen vast te leggen.",
+                      "Help me een oefenplanning voor de komende twee weken te maken.",
                     ].map((suggestion) => (
                       <button key={suggestion} type="button" onClick={() => void sendMessage(suggestion)} className="rounded-2xl border px-4 py-3 text-left text-sm transition hover:bg-muted/60">
                         {suggestion}
