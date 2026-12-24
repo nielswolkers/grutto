@@ -57,6 +57,25 @@ Deno.test("builds a historical average line chart from real school years", () =>
   if (result.charts[0].data.length !== 2) throw new Error("Expected both actual school-year averages");
 });
 
+Deno.test("does not substitute another subject when the requested subject has no grades", () => {
+  const result = buildGradePresentation([{
+    tool: "list_grades",
+    result: {
+      data: [{
+        label: "2025–2026",
+        begin_date: "2025-08-01",
+        end_date: "2026-07-31",
+        grades: [{ course: "Wiskunde B", grade: "9,8", date: "2026-01-10", title: "Toets" }],
+        course_averages: [{ course: "Wiskunde B", average: "8,3" }],
+      }],
+    },
+  }], "Wat is mijn hoogste cijfer ooit voor natuurkunde?", new Date("2026-02-01T10:00:00Z"));
+  if (!result.direct_answer?.includes("geen numeriek cijfer voor Natuurkunde")) {
+    throw new Error("A missing requested subject must not fall back to another subject's grade");
+  }
+  if (result.data_cards.length) throw new Error("No card may be shown for an unrelated subject");
+});
+
 Deno.test("distinguishes query errors from successful empty results", () => {
   const failed = buildGradePresentation([{ tool: "list_grades", result: { error: "database timeout" } }], "Analyseer mijn cijfers");
   const empty = buildGradePresentation([{ tool: "list_grades", result: { data: [] } }], "Analyseer mijn cijfers");
