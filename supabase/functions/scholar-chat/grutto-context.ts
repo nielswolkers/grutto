@@ -3,27 +3,55 @@
 // to the already verified user ID supplied by scholar-chat.
 
 export async function listStudySets(db: any, userId: string, searchTerm = "", includeCards = true) {
-  const [{ data: library, error: libraryError }, { data: subjects, error: subjectsError }] = await Promise.all([
+  const [libraryResult, subjectsResult, ownedResult] = await Promise.all([
     db.from("study_set_library")
       .select("set_id, subject_id, last_studied, study_sets(id, title, description, emoji, owner_id, subject_id, created_at, updated_at)")
       .eq("user_id", userId),
     db.from("subjects").select("id, name").eq("user_id", userId),
+    db.from("study_sets")
+      .select("id, title, description, emoji, owner_id, subject_id, created_at, updated_at")
+      .eq("owner_id", userId)
+      .order("updated_at", { ascending: false }),
   ]);
-  if (libraryError) return { error: libraryError.message, sets: [] };
-  if (subjectsError) return { error: subjectsError.message, sets: [] };
+  if (libraryResult.error) return { error: libraryResult.error.message, sets: [] };
+  if (subjectsResult.error) return { error: subjectsResult.error.message, sets: [] };
+  if (ownedResult.error) return { error: ownedResult.error.message, sets: [] };
 
-  const visible = (library || []).filter((row: any) => row.study_sets);
-  const subjectNames = new Map((subjects || []).map((subject: any) => [subject.id, subject.name]));
+  const rowsById = new Map<string, any>();
+  for (const row of libraryResult.data || []) {
+    if (row.study_sets?.id) rowsById.set(row.study_sets.id, row);
+  }
+  for (const set of ownedResult.data || []) {
+    if (!rowsById.has(set.id)) {
+      rowsById.set(set.id, {
+        set_id: set.id,
+        subject_id: set.subject_id,
+        last_studied: null,
+        study_sets: set,
+      });
+    }
+  }
+  const visible = [...rowsById.values()];
+  const subjectNames = new Map((subjectsResult.data || []).map((subject: any) => [subject.id, subject.name]));
   const setIds = visible.map((row: any) => row.set_id).filter(Boolean);
   let allCards: any[] = [];
+  let cardsQueryTruncated = false;
+  const maxCardsFetched = 20000;
+  const pageSize = 1000;
   if (includeCards && setIds.length) {
-    const { data, error } = await db.from("study_cards")
-      .select("id, set_id, term, definition, position")
-      .in("set_id", setIds)
-      .order("position", { ascending: true })
-      .limit(5000);
-    if (error) return { error: error.message, sets: [] };
-    allCards = data || [];
+    for (let offset = 0; offset < maxCardsFetched; offset += pageSize) {
+      const { data, error } = await db.from("study_cards")
+        .select("id, set_id, term, definition, position")
+        .in("set_id", setIds)
+        .order("set_id", { ascending: true })
+        .order("position", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) return { error: error.message, sets: [] };
+      const page = data || [];
+      allCards.push(...page);
+      if (page.length < pageSize) break;
+      if (offset + pageSize >= maxCardsFetched) cardsQueryTruncated = true;
+    }
   }
 
   const cardsBySet = new Map<string, any[]>();
@@ -36,8 +64,6 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     .split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 2);
 
   let includedCards = 0;
-  // Keep the full set of first-party flashcards available to the assistant.
-  // The query above caps at 5,000 rows and returns completeness metadata below.
   const maxCardsInContext = 5000;
   const sets = visible.map((row: any) => {
     const set = row.study_sets;
@@ -62,9 +88,11 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
       created_at: set.created_at,
       updated_at: set.updated_at,
       last_studied: row.last_studied,
-      card_count: includeCards ? cards.length : undefined,
+      card_count: includeCards && !cardsQueryTruncated ? cards.length : undefined,
       cards_returned: includeCards && matches ? selectedCards.length : undefined,
-      cards_truncated: includeCards && matches ? selectedCards.length < cards.length : undefined,
+      cards_truncated: includeCards && matches
+        ? selectedCards.length < cards.length || cardsQueryTruncated
+        : undefined,
       cards: includeCards && matches ? selectedCards : undefined,
       matches_search: matches,
     };
@@ -78,7 +106,10 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     total_cards: allCards.length,
     cards_returned: includedCards,
     cards_included: includeCards,
-    cards_complete: allCards.length < 5000 && sets.every((set: any) => !set.cards_truncated),
+    cards_complete: includeCards && !cardsQueryTruncated
+      && includedCards === allCards.length
+      && sets.every((set: any) => !set.cards_truncated),
+    cards_query_truncated: cardsQueryTruncated,
     search: searchTerm || null,
   };
 }
