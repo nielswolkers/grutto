@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -311,6 +311,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
+  const [composerLines, setComposerLines] = useState(1);
   const [sending, setSending] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [starred, setStarred] = useState<StarredRow[]>([]);
@@ -321,7 +322,26 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resizeComposerTextarea = useCallback((element: HTMLTextAreaElement | null) => {
+    if (!element) return;
+    element.style.height = "auto";
+    const styles = window.getComputedStyle(element);
+    const lineHeight = Number.parseFloat(styles.lineHeight) || 24;
+    const verticalPadding =
+      (Number.parseFloat(styles.paddingTop) || 0) +
+      (Number.parseFloat(styles.paddingBottom) || 0);
+    const maxHeight = lineHeight * 5 + verticalPadding;
+    const measuredHeight = element.scrollHeight;
+    const nextHeight = Math.min(measuredHeight, maxHeight);
+    element.style.height = `${Math.max(lineHeight + verticalPadding, nextHeight)}px`;
+    element.style.overflowY = measuredHeight > maxHeight + 1 ? "auto" : "hidden";
+    setComposerLines(Math.max(1, Math.min(5, Math.ceil((nextHeight - verticalPadding) / lineHeight))));
+  }, []);
   const starredLinks = useMemo(() => new Set(starred.map((row) => row.link)), [starred]);
+
+  useLayoutEffect(() => {
+    resizeComposerTextarea(inputRef.current);
+  }, [draft, resizeComposerTextarea]);
 
   useEffect(() => {
     setPageContext({ pathname: location.pathname, page: pageName(location.pathname) });
@@ -833,7 +853,16 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                         ))}
                       </div>
                     )}
-                    <div className="rounded-full border border-[#dedede] bg-white px-2 py-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+                    <motion.div
+                      layout
+                      initial={false}
+                      animate={{ borderRadius: composerLines > 1 ? 26 : 999 }}
+                      transition={{
+                        layout: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                        borderRadius: { duration: 0.18, ease: "easeOut" },
+                      }}
+                      className="w-full border border-[#dedede] bg-white px-2 py-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+                    >
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -842,8 +871,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                         className="hidden"
                         onChange={onFileChange}
                       />
-                      <div className="flex items-end gap-2">
-                        <Button type="button" size="icon" variant="ghost" className="mb-0 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
+                      <div className="flex min-w-0 items-end gap-2">
+                        <Button type="button" size="icon" variant="ghost" className="mb-0 h-9 w-9 shrink-0 rounded-full" onClick={() => fileInputRef.current?.click()} aria-label="Bestand toevoegen" title="Bestand of afbeelding toevoegen">
                           <Plus className="h-5 w-5" />
                         </Button>
                         <Textarea
@@ -858,14 +887,14 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                           }}
                           placeholder="Vraag Grutto AI iets…"
                           rows={1}
-                          className="max-h-28 min-h-[34px] resize-none border-0 bg-transparent px-3 py-1.5 text-[15px] shadow-none outline-none placeholder:text-[#8b8b8b] focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                          className="!max-h-[132px] !min-h-[36px] min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-1.5 text-[15px] leading-6 shadow-none outline-none placeholder:text-[#8b8b8b] focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
                           disabled={sending}
                         />
-                        <Button size="icon" className="mb-0 h-8 w-8 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
+                        <Button size="icon" className="mb-0 h-9 w-9 min-h-9 min-w-9 shrink-0 self-end rounded-full p-0 bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
                           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                         </Button>
                       </div>
-                    </div>
+                    </motion.div>
                     <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
                   </div>
                 </footer>
