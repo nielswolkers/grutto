@@ -833,7 +833,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                         ))}
                       </div>
                     )}
-                    <div className="rounded-full border border-[#dedede] bg-white px-2 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#bdbdbd]">
+                    <div className="rounded-full border border-[#dedede] bg-white px-2 py-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -858,15 +858,12 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                           }}
                           placeholder="Vraag Grutto AI iets…"
                           rows={1}
-                          className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2 text-[15px] shadow-none placeholder:text-[#8b8b8b] focus-visible:ring-0"
+                          className="max-h-28 min-h-[34px] resize-none border-0 bg-transparent px-3 py-1.5 text-[15px] shadow-none outline-none placeholder:text-[#8b8b8b] focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
                           disabled={sending}
                         />
-                        <Button size="icon" className="mb-0 h-9 w-9 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
+                        <Button size="icon" className="mb-0 h-8 w-8 shrink-0 rounded-full bg-[#111111] text-white hover:bg-[#303030]" disabled={(!draft.trim() && attachments.length === 0) || sending} onClick={() => void send(draft)} aria-label="Versturen">
                           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                         </Button>
-                      </div>
-                      <div className="px-3 pb-0 pt-1">
-                        <span className="text-[10px] text-[#858585]">OpenAlex · nieuws · Grutto-functies · Enter om te versturen</span>
                       </div>
                     </div>
                     <p className="mt-2 text-center text-[11px] text-[#777777]">Grutto AI kan fouten maken. Controleer belangrijke informatie.</p>
