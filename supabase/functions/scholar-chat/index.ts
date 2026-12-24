@@ -290,23 +290,65 @@ async function listStudySets(userId: string, searchTerm = "", includeCards = tru
   return await readStudySets(makeDb(userId), userId, searchTerm, includeCards);
 }
 
-async function getStudySet(userId: string, setId: string) {
+async function getStudySet(userId: string, args: any) {
   const db = makeDb(userId);
+  const setId = String(args.set_id || "");
+  if (!setId) return { error: "set_id ontbreekt" };
   const { data: set, error: setError } = await db.from("study_sets")
-    .select("id, owner_id, title, description, emoji, subject_id")
+    .select("id, owner_id, title, description, emoji, subject_id, created_at, updated_at")
     .eq("id", setId).maybeSingle();
   if (setError) return { error: "Studieset kon niet worden opgehaald: " + setError.message };
   if (!set) return { error: "Niet gevonden" };
-  if (set.owner_id !== userId) {
-    const { data: libraryEntry, error: libraryError } = await db.from("study_set_library")
-      .select("set_id").eq("user_id", userId).eq("set_id", setId).maybeSingle();
-    if (libraryError) return { error: "Toegang tot de gedeelde studieset kon niet worden gecontroleerd." };
-    if (!libraryEntry) return { error: "Geen toegang tot deze studieset" };
+
+  let access: "owner" | "library" | "direct_snapshot" | "group_share" | null =
+    set.owner_id === userId ? "owner" : null;
+  let snapshot: any = null;
+  if (!access) {
+    const [library, directShare, groupShares] = await Promise.all([
+      db.from("study_set_library").select("set_id").eq("user_id", userId).eq("set_id", setId).maybeSingle(),
+      db.from("study_set_shares").select("share_mode, snapshot").eq("shared_with_user_id", userId).eq("set_id", setId).maybeSingle(),
+      db.from("study_set_group_shares").select("id").eq("set_id", setId).eq("shared_by_user_id", set.owner_id),
+    ]);
+    if (library.error || directShare.error || groupShares.error) return { error: "Toegang tot de gedeelde studieset kon niet worden gecontroleerd." };
+    if (library.data) access = "library";
+    if (!access && directShare.data?.share_mode === "snapshot" && directShare.data.snapshot) {
+      access = "direct_snapshot";
+      snapshot = directShare.data.snapshot;
+    }
+    if (!access && groupShares.data?.length) {
+      const ids = groupShares.data.map((row: any) => row.id);
+      const { data: member, error: memberError } = await db.from("study_set_group_share_members")
+        .select("group_share_id").eq("user_id", userId).in("group_share_id", ids).limit(1).maybeSingle();
+      if (memberError) return { error: "Toegang tot de groepsgedeelde studieset kon niet worden gecontroleerd." };
+      if (member) access = "group_share";
+    }
   }
-  const { data: cards, error: cardsError } = await db.from("study_cards")
-    .select("id, term, definition, position").eq("set_id", setId).order("position").limit(5000);
-  if (cardsError) return { error: "Flashcards konden niet worden opgehaald: " + cardsError.message };
-  return { id: set.id, title: set.title, description: set.description, emoji: set.emoji, subject_id: set.subject_id, cards: cards ?? [], cards_truncated: (cards?.length || 0) >= 5000 };
+  if (!access) return { error: "Geen toegang tot deze studieset" };
+
+  const offset = Math.max(0, Number(args.offset) || 0);
+  const pageSize = Math.max(1, Math.min(2000, Number(args.card_limit) || 1000));
+  if (access === "direct_snapshot") {
+    const allCards = Array.isArray(snapshot?.cards) ? snapshot.cards : [];
+    const cards = allCards.slice(offset, offset + pageSize);
+    return {
+      id: set.id, title: snapshot.title || set.title, description: snapshot.description || set.description,
+      emoji: snapshot.emoji || set.emoji, subject_id: set.subject_id, cards,
+      total_cards: allCards.length, offset,
+      next_offset: offset + cards.length < allCards.length ? offset + cards.length : null,
+      cards_truncated: offset + cards.length < allCards.length, access, share_mode: "snapshot",
+    };
+  }
+  const { data, error } = await db.from("study_cards").select("id, term, definition, position")
+    .eq("set_id", setId).order("position", { ascending: true }).range(offset, offset + pageSize);
+  if (error) return { error: "Flashcards konden niet worden opgehaald: " + error.message };
+  const rows = data || [];
+  const hasNext = rows.length > pageSize;
+  const cards = hasNext ? rows.slice(0, pageSize) : rows;
+  return {
+    id: set.id, title: set.title, description: set.description, emoji: set.emoji,
+    subject_id: set.subject_id, cards, count_on_page: cards.length, offset,
+    next_offset: hasNext ? offset + pageSize : null, cards_truncated: hasNext, access,
+  };
 }
 
 async function resolveSubjectId(db: any, userId: string, subject: string | null | undefined): Promise<string | null> {
@@ -444,6 +486,7 @@ TOOLS:
 - list_study_groups / list_group_posts: groepen en berichten waar de gebruiker lid van is.
 - list_exam_progress / list_exam_sessions: echte examenresultaten, voortgang, doelen en oefensessies.
 - list_notifications: eigen meldingen.
+- get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
 - Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan alle kaartfronten en -antwoorden teruggeven; get_study_set haalt één volledige set op.
 - list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar wordt bewust nog niet in Grutto AI-context ingelezen.
@@ -457,6 +500,8 @@ ROUTING:
 - Vragen over planning, huiswerk, deadlines, "wat moet ik doen" → list_tasks en/of list_calendar_events.
 - "Zet in mijn agenda / plan in" → create_calendar_event. "Voeg taak toe" → create_task.
 - Vragen over notities of whiteboard → list_notes / get_whiteboard.
+- Lessen/lesonderdelen → get_grutto_data met area "lessons"; uitgebreide bestanden/mappen → area "files"; opgeslagen bronnen → area "saved_sources"; groepsmateriaal/polls/reacties → area "groups"; sociale connecties/publicaties → area "social".
+- "Alles binnen Grutto", "al mijn gegevens", "volledige Grutto-overzicht" of "alle databasegegevens" → get_grutto_data met area "all"; vermeld eventuele truncatie.
 - Brede vragen over "mijn Grutto", "wat weet je over mijn planning/studie" of "hoe sta ik ervoor" → get_app_overview.
 - Cijfers, gemiddelden, vakken en Magister → list_grades en/of list_subjects.
 - Studietijd, Pomodoro en timerhistorie → list_study_sessions.
@@ -512,7 +557,7 @@ const TOOLS = [
   { type: "function", function: { name: "search_scholar", description: "Zoek wetenschappelijke publicaties via OpenAlex.", parameters: { type: "object", properties: { query: { type: "string" }, from_year: { type: "number" }, to_year: { type: "number" }, languages: { type: "array", items: { type: "string" } }, max: { type: "number" } }, required: ["query"] } } },
   { type: "function", function: { name: "search_news", description: "Zoek nieuwsartikelen via Firecrawl.", parameters: { type: "object", properties: { query: { type: "string" }, from_date: { type: "string" }, to_date: { type: "string" }, source_site: { type: "string" }, tbs: { type: "string", enum: ["qdr:d","qdr:w","qdr:m","qdr:y"] }, max: { type: "number" } }, required: ["query"] } } },
   { type: "function", function: { name: "list_study_sets", description: "Haal de studiesets van de gebruiker op, met de werkelijke flashcards (vraag/term en antwoord/definitie). Geef search mee om op inhoud, vak of titel te zoeken. Laat include_cards op true voor flashcardcontext.", parameters: { type: "object", properties: { search: { type: "string" }, include_cards: { type: "boolean" } } } } },
-  { type: "function", function: { name: "get_study_set", description: "Haal één studieset met kaarten op.", parameters: { type: "object", properties: { set_id: { type: "string" } }, required: ["set_id"] } } },
+  { type: "function", function: { name: "get_study_set", description: "Haal één volledige studieset met flashcards op. Gebruik offset en card_limit om door grote sets te bladeren.", parameters: { type: "object", properties: { set_id: { type: "string" }, offset: { type: "integer", minimum: 0 }, card_limit: { type: "integer", minimum: 1, maximum: 2000 } }, required: ["set_id"] } } },
   { type: "function", function: { name: "create_study_set", description: "Maak een nieuwe studieset met kaarten. 'subject' is de naam van het vak; wordt zo nodig aangemaakt.", parameters: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, emoji: { type: "string" }, subject: { type: "string" }, cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } }, required: ["term","definition"] } } }, required: ["title","cards"] } } },
   { type: "function", function: { name: "update_study_set", description: "Bewerk een bestaande studieset. Eigenaar alleen.", parameters: { type: "object", properties: { set_id: { type: "string" }, title: { type: "string" }, description: { type: "string" }, emoji: { type: "string" }, subject: { type: "string" }, add_cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } } } }, replace_cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } } } }, delete_card_ids: { type: "array", items: { type: "string" } } }, required: ["set_id"] } } },
 ];
@@ -1093,7 +1138,7 @@ async function runTool(name: string, args: any, userId: string, whiteboard: any,
   if (name === "search_news") return await firecrawlNewsSearch(args);
   if (userId === "anon") return { error: "Niet ingelogd" };
   if (name === "list_study_sets") return await listStudySets(userId, String(args.search || ""), args.include_cards !== false);
-  if (name === "get_study_set") return await getStudySet(userId, args.set_id);
+  if (name === "get_study_set") return await getStudySet(userId, args);
   if (name === "create_study_set") return await createStudySetTool(userId, args);
   if (name === "update_study_set") return await updateStudySetTool(userId, args);
   if (name === "get_grutto_data") return await getGruttoData(userId, args);
@@ -1155,8 +1200,13 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     if (!requests.some((request) => request.name === name)) requests.push({ name, args });
   };
   const broad = /\b(mijn grutto|mijn volledige voortgang|volledige overzicht|hoe sta ik ervoor|hoe gaat het met mijn|mijn studievoortgang|wat weet je over mijn|mijn voortgang|mijn geschiedenis)\b/.test(text);
+  const allData = /\b(alles binnen grutto|alle gegevens binnen grutto|alle grutto gegevens|volledige database|alle databasegegevens|complete grutto overzicht|al mijn gegevens in grutto)\b/.test(text);
   const oldChat = /\b(eerder besproken|vorige gesprek|vorige chat|vorig gesprek|wat hadden we|wat had ik gezegd|zoals afgesproken|chatgeschiedenis|gespreksgeschiedenis|onthoud je|had ik genoemd)\b/.test(text);
 
+  if (allData) {
+    add("get_grutto_data", { area: "all", limit: 30 });
+    return requests;
+  }
   if (broad || path === "/dashboard" || path === "/account" || path === "/instellingen") {
     add("get_app_overview");
     // The overview is a summary; fetch the underlying learning records too.
@@ -1187,12 +1237,16 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions");
   if (path.startsWith("/taken") || /\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
   if (path.startsWith("/notities") || /\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
-  if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("list_files");
+  if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("get_grutto_data", { area: "files" });
+  if (path.startsWith("/lessen") || /\b(mijn lessen|lesmateriaal|lesonderdelen|lessen)\b/.test(text)) add("get_grutto_data", { area: "lessons" });
+  if (/\b(opgeslagen bronnen|favoriete bronnen|bronnen opgeslagen)\b/.test(text)) add("get_grutto_data", { area: "saved_sources" });
+  if (/\b(groepsmateriaal|groepspoll|peilingen in mijn groepen|reacties in mijn groepen)\b/.test(text)) add("get_grutto_data", { area: "groups" });
+  if (/\b(volgers|volgend|mijn publicaties|sociale connecties)\b/.test(text)) add("get_grutto_data", { area: "social" });
   if (path.startsWith("/communities") || /\b(mijn studiegroepen|studiegroepen|groepsberichten)\b/.test(text)) add("list_study_groups");
   if (path.startsWith("/meldingen") || /\b(meldingen|notificaties)\b/.test(text)) add("list_notifications");
   if (path.startsWith("/whiteboard")) add("get_whiteboard");
   if (oldChat) add("search_chat_history", { search: prompt, limit: 30 });
-  return requests.slice(0, 6);
+  return requests.slice(0, 8);
 }
 
 async function loadAiKnowledgeAndRules(db: any, prompt: string) {
