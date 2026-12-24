@@ -348,7 +348,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
 
   useLayoutEffect(() => {
     resizeComposerTextarea(inputRef.current);
-  }, [draft, composerExpanded, resizeComposerTextarea]);
+  }, [draft, composerExpanded, composerLines, resizeComposerTextarea]);
 
   useEffect(() => {
     if (!open || !composerExpanded) return;
