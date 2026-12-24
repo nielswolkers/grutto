@@ -1,5 +1,6 @@
 import { Play, Pause, SkipBack, SkipForward } from 'lucide-react';
 import { useSidebarState } from '@/contexts/SidebarContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface PlaybackBarProps {
   currentTrack: Spotify.Track;
@@ -25,6 +26,7 @@ export function PlaybackBar({
   onExpand,
 }: PlaybackBarProps) {
   const { isCollapsed } = useSidebarState();
+  const isMobile = useIsMobile();
   const progressPercent = duration > 0 ? (position / duration) * 100 : 0;
   const sidebarWidth = isCollapsed ? 72 : 256;
 
@@ -37,14 +39,16 @@ export function PlaybackBar({
 
   return (
     <div
-      className="fixed bottom-0 right-0 bg-[#f5f5f7] text-[#1d1d1f] shadow-2xl z-40 border-t border-[#e5e5e7] transition-all duration-300"
+      className="fixed bottom-0 max-md:bottom-[calc(64px+env(safe-area-inset-bottom))] right-0 bg-[#f5f5f7] text-[#1d1d1f] shadow-2xl z-40 border-t border-[#e5e5e7] transition-all duration-300"
       style={{ 
-        left: sidebarWidth,
+        left: isMobile ? 0 : sidebarWidth,
         fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif' 
       }}
     >
-      <div className="px-4 py-2">
+      <div className="px-3 py-2 md:px-4 md:py-2">
         <div className="flex items-center gap-4">
+          {/* Desktop player layout */}
+          <div className="hidden md:flex md:flex-1 md:min-w-0 md:items-center md:gap-4">
           {/* Track info */}
           <div className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onClick={onExpand}>
             <img
@@ -107,6 +111,24 @@ export function PlaybackBar({
 
           {/* Right side spacer for balance */}
           <div className="flex-1"></div>
+          </div>
+        </div>
+        {/* Compact player stays fully usable above the mobile navigation bar. */}
+        <div className="flex min-w-0 items-center gap-2 md:hidden">
+          <button type="button" onClick={onExpand} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            <img src={currentTrack.album.images[0]?.url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover shadow-sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold text-[#1d1d1f]">{currentTrack.name}</span>
+              <span className="block truncate text-[10px] text-[#6e6e73]">{currentTrack.artists[0].name}</span>
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={onPrevious} aria-label="Vorig nummer" className="flex h-8 w-8 items-center justify-center rounded-full text-[#55555a] active:bg-black/5"><SkipBack className="h-4 w-4" fill="currentColor" /></button>
+            <button type="button" onClick={onTogglePlay} aria-label={isPlaying ? "Pauzeren" : "Afspelen"} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1d1d1f] text-white shadow-sm active:scale-95">
+              {isPlaying ? <Pause className="h-4 w-4" fill="white" /> : <Play className="h-4 w-4 ml-0.5" fill="white" />}
+            </button>
+            <button type="button" onClick={onNext} aria-label="Volgend nummer" className="flex h-8 w-8 items-center justify-center rounded-full text-[#55555a] active:bg-black/5"><SkipForward className="h-4 w-4" fill="currentColor" /></button>
+          </div>
         </div>
       </div>
 
