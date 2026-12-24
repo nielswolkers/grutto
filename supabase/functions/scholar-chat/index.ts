@@ -541,6 +541,7 @@ const PERSONAL_TOOLS = [
   { type: "function", function: { name: "search_chat_history", description: "Zoek in eerdere Grutto AI-gesprekken van de ingelogde gebruiker. Gebruik dit als de gebruiker verwijst naar iets wat eerder is besproken of vastgelegd.", parameters: { type: "object", properties: { search: { type: "string" }, limit: { type: "number" } } } } },
   { type: "function", function: { name: "list_notifications", description: "Lees de eigen Grutto-meldingen.", parameters: { type: "object", properties: { unread_only: { type: "boolean" } } } } },
   { type: "function", function: { name: "start_exam_practice", description: "Open en start de bestaande Oefenen-functie in Examentraining. Gebruik dit bij verzoeken om examenopgaven/oefeningen te maken of te oefenen. Genereer zelf nooit vragen; de bestaande module haalt originele opgaven uit haar bronnen en verzorgt de antwoordcontrole.", parameters: { type: "object", properties: { level: { type: "string", enum: ["HAVO", "VWO"] }, subject: { type: "string" }, topic: { type: "string" }, section: { type: "string" } } } } },
+  { type: "function", function: { name: "get_grutto_data", description: "Doorzoek aanvullende eigen Grutto-gegevens. Areas: profile, lessons, files, notes, notifications, calendar, saved_sources, groups, social, shared_study_sets, study_data of all. Haal alleen eigen gegevens en groepen/bestanden op waartoe de gebruiker toegang heeft. Integratietokens worden nooit teruggegeven.", parameters: { type: "object", properties: { area: { type: "string", enum: ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data","all"] }, search: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["area"] } } },
 ];
 TOOLS.push(...(PERSONAL_TOOLS as any));
 
@@ -896,6 +897,197 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
   return null;
 }
 
+async function getGruttoData(userId: string, args: any): Promise<any> {
+  const db = makeDb(userId);
+  const area = String(args.area || "");
+  const search = String(args.search || "").replace(/[,%()]/g, "").trim().slice(0, 100);
+  const limit = Math.max(1, Math.min(100, Number(args.limit) || 40));
+  const result = async (name: string, query: any) => {
+    const { data, error } = await query;
+    return error
+      ? { error: { area: name, message: error.message }, data: [] }
+      : { data: data || [], count: (data || []).length, limit, possibly_truncated: (data || []).length >= limit };
+  };
+
+  if (area === "profile") {
+    const [profile, subjects, examProfile] = await Promise.all([
+      result("profile", db.from("profiles").select("username, full_name, display_name, avatar_url, bio, study_goal_minutes, grutto_plus, is_private").eq("user_id", userId).limit(1)),
+      result("subjects", db.from("subjects").select("id, name, emoji, color, sort_order, source").eq("user_id", userId).order("sort_order").limit(limit)),
+      result("exam_profile", db.from("exam_profiles").select("level, exam_year, selected_subjects, updated_at").eq("user_id", userId).limit(1)),
+    ]);
+    return { area, profile: profile.data[0] || null, subjects: subjects.data, exam_profile: examProfile.data[0] || null, errors: [profile.error, subjects.error, examProfile.error].filter(Boolean) };
+  }
+
+  if (area === "lessons") {
+    let lessonQuery = db.from("lessons").select("id, subject_id, name, created_at, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(limit);
+    if (search) lessonQuery = lessonQuery.ilike("name", "%" + search + "%");
+    const lessons = await result("lessons", lessonQuery);
+    const ids = lessons.data.map((row: any) => row.id).filter(Boolean);
+    let items: any[] = [];
+    let itemError: string | null = null;
+    if (ids.length) {
+      const loaded = await result("lesson_items", db.from("lesson_items")
+        .select("id, lesson_id, item_type, title, content, youtube_url, file_id, sort_order, created_at, updated_at")
+        .eq("user_id", userId).in("lesson_id", ids).order("sort_order").limit(limit * 20));
+      items = loaded.data.map((item: any) => ({ ...item, content: String(item.content || "").slice(0, 5000) }));
+      itemError = loaded.error?.message || null;
+    }
+    return { area, lessons: lessons.data, lesson_items: items, count: { lessons: lessons.count, lesson_items: items.length }, possibly_truncated: lessons.possibly_truncated, errors: [lessons.error, itemError].filter(Boolean) };
+  }
+
+  if (area === "files") {
+    const [ownedResult, sharesResult, foldersResult] = await Promise.all([
+      result("owned_files", db.from("files").select("id, filename, file_type, file_size, folder_id, is_favorite, upload_date, updated_at").eq("owner_id", userId).is("deleted_at", null).order("upload_date", { ascending: false }).limit(limit)),
+      result("file_shares", db.from("file_shares").select("file_id, shared_by_user_id, shared_date").eq("shared_with_user_id", userId).limit(limit)),
+      result("folders", db.from("folders").select("id, name, color, parent_folder_id, created_at, updated_at").eq("owner_id", userId).is("deleted_at", null).order("name").limit(limit)),
+    ]);
+    const sharedIds = sharesResult.data.map((row: any) => row.file_id).filter(Boolean);
+    let sharedFiles: any[] = [];
+    let sharedError: string | null = null;
+    if (sharedIds.length) {
+      let sharedQuery = db.from("files").select("id, filename, file_type, file_size, folder_id, is_favorite, upload_date, updated_at")
+        .in("id", sharedIds).is("deleted_at", null).limit(limit);
+      if (search) sharedQuery = sharedQuery.ilike("filename", "%" + search + "%");
+      const loaded = await sharedQuery;
+      sharedFiles = loaded.data || [];
+      sharedError = loaded.error?.message || null;
+    }
+    const owned = search ? ownedResult.data.filter((file: any) => file.filename.toLocaleLowerCase("nl-NL").includes(search.toLocaleLowerCase("nl-NL"))) : ownedResult.data;
+    const merged = [...new Map([...owned, ...sharedFiles].map((file: any) => [file.id, file])).values()];
+    return { area, files: merged, folders: foldersResult.data, shared_grants: sharesResult.data.length, count: merged.length, possibly_truncated: ownedResult.possibly_truncated || sharesResult.possibly_truncated, errors: [ownedResult.error, sharesResult.error, foldersResult.error, sharedError].filter(Boolean) };
+  }
+
+  if (area === "notes") {
+    let q = db.from("notes").select("id, title, content, is_pinned, folder_name, created_at, updated_at")
+      .eq("user_id", userId).order("updated_at", { ascending: false }).limit(limit);
+    if (search) q = q.or("title.ilike.%" + search + "%,content.ilike.%" + search + "%");
+    const notes = await result("notes", q);
+    return { area, ...notes, data: notes.data.map((note: any) => ({ ...note, content: String(note.content || "").slice(0, 5000) })) };
+  }
+
+  if (area === "notifications") {
+    const notifications = await result("notifications", db.from("notifications")
+      .select("id, sender_id, type, message, file_id, read_status, created_at, group_id, group_message_id")
+      .eq("recipient_id", userId).order("created_at", { ascending: false }).limit(limit));
+    return { area, ...notifications };
+  }
+
+  if (area === "calendar") {
+    const now = new Date();
+    const from = args.from || new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
+    const to = args.to || new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const [calendar, invitations, icsConnections, googleConnections] = await Promise.all([
+      listCalendarEventsForUser(db, userId, { from, to }, SUPABASE_URL, SERVICE_ROLE),
+      result("event_invitations", db.from("event_invitations").select("id, event_id, inviter_id, invitee_id, status, created_at, responded_at")
+        .or("inviter_id.eq." + userId + ",invitee_id.eq." + userId).order("created_at", { ascending: false }).limit(limit)),
+      result("calendar_connections", db.from("calendar_connections").select("provider, display_name, connected_at, updated_at").eq("user_id", userId).limit(limit)),
+      result("google_calendar_connections", db.from("google_calendar_connections").select("google_email, google_name, token_expiry, connected_at, updated_at").eq("user_id", userId).limit(5)),
+    ]);
+    return { area, events: calendar.data || [], sources: calendar.sources, calendar_errors: calendar.errors,
+      invitations: invitations.data, connections: { ics: icsConnections.data, google: googleConnections.data },
+      window: calendar.window, errors: [invitations.error, icsConnections.error, googleConnections.error].filter(Boolean) };
+  }
+
+  if (area === "saved_sources") {
+    let q = db.from("starred_sources").select("id, title, link, venue, authors, published_date, source, citation, favicon, created_at")
+      .eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
+    if (search) q = q.or("title.ilike.%" + search + "%,venue.ilike.%" + search + "%");
+    const sources = await result("starred_sources", q);
+    return { area, ...sources };
+  }
+
+  if (area === "groups") {
+    const [owned, memberships] = await Promise.all([
+      result("owned_groups", db.from("study_groups").select("id, name, owner_id, created_at, updated_at, avatar_url, banner_url, bio").eq("owner_id", userId).limit(limit)),
+      result("group_memberships", db.from("group_members").select("group_id, status, invited_by, created_at, responded_at, request_type").eq("user_id", userId).limit(limit)),
+    ]);
+    const acceptedIds = memberships.data.filter((row: any) => row.status === "accepted").map((row: any) => row.group_id);
+    const groupIds = [...new Set([...owned.data.map((row: any) => row.id), ...acceptedIds].filter(Boolean))];
+    if (!groupIds.length) return { area, groups: [], memberships: memberships.data, count: 0, errors: [owned.error, memberships.error].filter(Boolean) };
+    const [groups, admins, materials, stories, messages, polls] = await Promise.all([
+      result("groups", db.from("study_groups").select("id, name, owner_id, created_at, updated_at, avatar_url, banner_url, bio").in("id", groupIds).limit(limit)),
+      result("group_admins", db.from("group_admins").select("group_id, user_id, created_at").in("group_id", groupIds).limit(limit * 5)),
+      result("group_materials", db.from("group_materials").select("id, group_id, uploaded_by, filename, file_type, file_size, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("group_stories", db.from("group_stories").select("id, group_id, user_id, image_url, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("group_messages", db.from("group_messages").select("id, group_id, sender_id, content, file_id, task_id, created_at, image_url, file_name, video_url, is_pinned, study_set_id")
+        .in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+      result("polls", db.from("polls").select("id, group_id, created_by, question, created_at").in("group_id", groupIds).order("created_at", { ascending: false }).limit(limit)),
+    ]);
+    const messageIds = messages.data.map((row: any) => row.id).filter(Boolean);
+    const pollIds = polls.data.map((row: any) => row.id).filter(Boolean);
+    const [comments, reactions, options, votes] = await Promise.all([
+      messageIds.length ? result("group_message_comments", db.from("group_message_comments").select("id, message_id, user_id, content, created_at, updated_at").in("message_id", messageIds).limit(limit * 5)) : Promise.resolve({ data: [], count: 0 }),
+      messageIds.length ? result("post_reactions", db.from("post_reactions").select("id, message_id, user_id, emoji, created_at").in("message_id", messageIds).limit(limit * 10)) : Promise.resolve({ data: [], count: 0 }),
+      pollIds.length ? result("poll_options", db.from("poll_options").select("id, poll_id, option_text, sort_order").in("poll_id", pollIds).order("sort_order").limit(limit * 5)) : Promise.resolve({ data: [], count: 0 }),
+      pollIds.length ? result("poll_votes", db.from("poll_votes").select("id, poll_id, option_id, user_id, created_at").in("poll_id", pollIds).limit(limit * 10)) : Promise.resolve({ data: [], count: 0 }),
+    ]);
+    return {
+      area, groups: groups.data, memberships: memberships.data, admins: admins.data,
+      materials: materials.data, stories: stories.data, messages: messages.data.map((row: any) => ({ ...row, content: String(row.content || "").slice(0, 4000) })),
+      comments: comments.data, reactions: reactions.data, polls: polls.data, poll_options: options.data, poll_votes: votes.data,
+      count: { groups: groups.count, messages: messages.count, materials: materials.count, stories: stories.count, polls: polls.count },
+      possibly_truncated: [groups,admins,materials,stories,messages,polls,comments,reactions,options,votes].some((x: any) => x.possibly_truncated),
+      errors: [owned.error, memberships.error, groups.error, admins.error, materials.error, stories.error, messages.error, polls.error].filter(Boolean),
+    };
+  }
+
+  if (area === "social") {
+    const [following, followers, requests, publications, ownComments] = await Promise.all([
+      result("following", db.from("follows").select("following_id, created_at").eq("follower_id", userId).limit(limit)),
+      result("followers", db.from("follows").select("follower_id, created_at").eq("following_id", userId).limit(limit)),
+      result("follow_requests", db.from("follow_requests").select("id, requester_id, target_id, status, created_at")
+        .or("requester_id.eq." + userId + ",target_id.eq." + userId).order("created_at", { ascending: false }).limit(limit)),
+      result("publications", db.from("publications").select("id, content, image_url, file_url, file_name, video_url, created_at, updated_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit)),
+      result("publication_comments", db.from("publication_comments").select("id, publication_id, content, created_at, updated_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit)),
+    ]);
+    return { area, following: following.data, followers: followers.data, requests: requests.data,
+      publications: publications.data, comments_written: ownComments.data,
+      count: { following: following.count, followers: followers.count, publications: publications.count },
+      errors: [following.error,followers.error,requests.error,publications.error,ownComments.error].filter(Boolean) };
+  }
+
+  if (area === "shared_study_sets") {
+    const [direct, ownedGroups, memberships] = await Promise.all([
+      result("study_set_shares", db.from("study_set_shares").select("set_id, shared_by_user_id, shared_at, share_mode, snapshot, can_edit")
+        .eq("shared_with_user_id", userId).order("shared_at", { ascending: false }).limit(limit)),
+      result("owned_groups", db.from("study_groups").select("id").eq("owner_id", userId).limit(limit)),
+      result("accepted_groups", db.from("group_members").select("group_id").eq("user_id", userId).eq("status", "accepted").limit(limit)),
+    ]);
+    const groupIds = [...new Set([...ownedGroups.data.map((r: any) => r.id), ...memberships.data.map((r: any) => r.group_id)].filter(Boolean))];
+    const groupShares = groupIds.length
+      ? await result("study_set_group_shares", db.from("study_set_group_shares").select("id, set_id, group_id, shared_by_user_id, shared_at").in("group_id", groupIds).limit(limit))
+      : { data: [], count: 0 };
+    const setIds = [...new Set([...direct.data.map((r: any) => r.set_id), ...groupShares.data.map((r: any) => r.set_id)].filter(Boolean))];
+    const sets = setIds.length
+      ? await result("shared_study_sets", db.from("study_sets").select("id, owner_id, title, description, emoji, subject_id, created_at, updated_at").in("id", setIds).limit(limit))
+      : { data: [], count: 0 };
+    return { area, direct_shares: direct.data, group_shares: groupShares.data, sets: sets.data,
+      snapshots: direct.data.filter((row: any) => row.share_mode === "snapshot").map((row: any) => ({ set_id: row.set_id, snapshot: row.snapshot })),
+      count: { direct: direct.count, group: groupShares.count, sets: sets.count },
+      possibly_truncated: direct.possibly_truncated || groupShares.possibly_truncated || sets.possibly_truncated,
+      errors: [direct.error, ownedGroups.error, memberships.error, groupShares.error, sets.error].filter(Boolean) };
+  }
+
+  if (area === "study_data") {
+    const [grades, sessions, examProgress, examSessions, studySets] = await Promise.all([
+      runPersonalTool("list_grades", { subject: search || undefined }, userId, null, null),
+      runPersonalTool("list_study_sessions", { subject: search || undefined }, userId, null, null),
+      runPersonalTool("list_exam_progress", { subject: search || undefined }, userId, null, null),
+      runPersonalTool("list_exam_sessions", { subject: search || undefined }, userId, null, null),
+      listStudySets(userId, search, false),
+    ]);
+    return { area, grades, study_sessions: sessions, exam_progress: examProgress, exam_sessions: examSessions, study_sets: studySets };
+  }
+
+  if (area === "all") {
+    const areas = ["profile","lessons","files","notes","notifications","calendar","saved_sources","groups","social","shared_study_sets","study_data"];
+    const results = await Promise.all(areas.map((name) => getGruttoData(userId, { area: name, limit: Math.min(limit, 30) })));
+    return { area, sections: Object.fromEntries(results.map((entry: any) => [entry.area, entry])), note: "Persoonlijke gegevens plus expliciet toegankelijke groeps- en gedeelde gegevens. Gevoelige integratietokens zijn uitgesloten." };
+  }
+
+  return { error: "Onbekend Grutto-gegevensgebied: " + area };
+}
+
 async function runTool(name: string, args: any, userId: string, whiteboard: any, examContext: any): Promise<any> {
   if (name === "search_scholar") return await openAlexSearch(args);
   if (name === "search_news") return await firecrawlNewsSearch(args);
@@ -904,6 +1096,7 @@ async function runTool(name: string, args: any, userId: string, whiteboard: any,
   if (name === "get_study_set") return await getStudySet(userId, args.set_id);
   if (name === "create_study_set") return await createStudySetTool(userId, args);
   if (name === "update_study_set") return await updateStudySetTool(userId, args);
+  if (name === "get_grutto_data") return await getGruttoData(userId, args);
   const personal = await runPersonalTool(name, args, userId, whiteboard, examContext);
   if (personal) return personal;
   return { error: `Onbekende tool: ${name}` };
