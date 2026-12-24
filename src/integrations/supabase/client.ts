@@ -14,5 +14,8 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
     storage: brokeredPreviewStorage(),
     persistSession: true,
     autoRefreshToken: true,
+    // Use Supabase's PKCE callback exchange for Google sign-in.
+    flowType: 'pkce',
+    detectSessionInUrl: true,
   }
 });
