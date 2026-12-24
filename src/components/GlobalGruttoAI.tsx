@@ -850,9 +850,11 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                         <Plus className="h-[18px] w-[18px]" />
                       </Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full border border-[#e7e7e7] bg-white text-[#555555] hover:bg-[#f1f1f1] hover:text-[#222222]" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
-                      <X className="h-[22px] w-[22px]" />
-                    </Button>
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
+                      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
+                        <X className="h-[22px] w-[22px]" />
+                      </Button>
+                    </div>
                   </div>
                 </header>
 
