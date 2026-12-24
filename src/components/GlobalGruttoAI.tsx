@@ -837,19 +837,40 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                 <header className="flex h-[76px] shrink-0 items-center justify-between pl-6 pr-5">
                   <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
                   <div className="flex shrink-0 items-center gap-2">
-                    <div className="flex h-11 items-center gap-0.5 rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
+                    <motion.div
+                      layout
+                      transition={{ layout: { type: "spring", stiffness: 520, damping: 38, mass: 0.72 } }}
+                      className="flex h-11 items-center gap-0.5 rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm"
+                    >
                       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={toggleHistory} aria-label="Gespreksgeschiedenis" title="Geschiedenis" aria-expanded={historyOpen}>
                         <History className="h-[18px] w-[18px]" />
                       </Button>
-                      {messages.length > 0 && (
-                        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => void shareConversation()} aria-label="Deel volledig gesprek" title="Deel gesprek">
-                          <Share2 className="h-[18px] w-[18px]" />
-                        </Button>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {messages.length > 0 && (
+                          <motion.div
+                            key="share-conversation-action"
+                            layout
+                            initial={{ width: 0, opacity: 0, x: 14, scale: 0.82 }}
+                            animate={{ width: 36, opacity: 1, x: 0, scale: 1 }}
+                            exit={{ width: 0, opacity: 0, x: 14, scale: 0.82 }}
+                            transition={{
+                              width: { type: "spring", stiffness: 520, damping: 38, mass: 0.72 },
+                              opacity: { duration: 0.16, ease: "easeOut" },
+                              x: { type: "spring", stiffness: 520, damping: 34 },
+                              scale: { type: "spring", stiffness: 520, damping: 34 },
+                            }}
+                            className="flex h-9 shrink-0 items-center justify-center overflow-hidden"
+                          >
+                            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => void shareConversation()} aria-label="Deel volledig gesprek" title="Deel gesprek">
+                              <Share2 className="h-[18px] w-[18px]" />
+                            </Button>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full bg-[#dedede] text-[#333333] shadow-sm hover:bg-[#d2d2d2] hover:text-[#222222]" onClick={newConversation} aria-label="Nieuw gesprek" title="Nieuw gesprek">
                         <Plus className="h-[18px] w-[18px]" />
                       </Button>
-                    </div>
+                    </motion.div>
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e7e7e7] bg-muted/50 p-1 shadow-sm">
                       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/80 hover:text-foreground" onClick={() => { setHistoryOpen(false); setOpen(false); }} aria-label="Sluiten" title="Sluiten">
                         <X className="h-[22px] w-[22px]" />
