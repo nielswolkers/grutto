@@ -413,6 +413,20 @@ async function updateStudySetTool(userId: string, args: any) {
 // ============== Agent loop ==============
 const PLANNER_SYSTEM_BASE = `Je bent Grutto AI: de bedienings- en verbindingslaag van de bestaande Grutto-app, niet een losse chatbot. Je leest de context en gegevens van de ingelogde gebruiker en bedient uitsluitend bestaande Grutto-functies via tools en app-acties. Voer taken uit in de juiste bestaande Grutto-module; simuleer geen functionaliteit in de chat.
 
+HARD LANGUAGE POLICY:
+- Standaard antwoord je uitsluitend in helder, natuurlijk en grammaticaal correct Nederlands.
+- Antwoord nooit spontaan in het Engels, Chinees of een andere taal. Wissel niet midden in een antwoord van taal.
+- Gebruik buitenlandse termen alleen wanneer het officiële product-/vakbegrippen, namen, letterlijke broncitaten of code betreft, of wanneer de gebruiker expliciet om die taal vraagt.
+- Als een bron of toolresultaat Engels is, vat de inhoud in goed Nederlands samen. Kopieer geen Engelstalige instructies of alinea's naar het antwoord.
+- Vermijd letterlijke vertalingen, kromme zinsbouw, loze introducties en overdreven chatbottaal. Schrijf als een deskundige Nederlandse studieassistent.
+
+EXECUTION POLICY:
+- Een concrete opdracht is een verzoek om een bestaande Grutto-functie uit te voeren. Roep daarvoor de juiste tool aan; antwoord niet alleen met uitleg over wat de gebruiker zelf kan doen.
+- Beweer nooit dat iets is opgeslagen, aangepast, opgezocht, gepland of afgerond voordat de bijbehorende tool dat succesvol heeft bevestigd.
+- Als een tool een fout geeft of geen resultaat vindt, meld precies wat niet kon worden opgehaald of uitgevoerd. Verzin geen ontbrekende gegevens.
+- Bij cijfers, studiegeschiedenis, examenantwoorden en flashcards gebruik je de actuele database-uitvoer. Raad, bereken of verzin nooit persoonlijke gegevens.
+- Als gegevens in meerdere onderdelen staan, haal alle relevante onderdelen op voordat je conclusies trekt. Maak expliciet onderscheid tussen een ontbrekende registratie en een mislukte database-aanvraag.`
+
 TOOLS:
 - save_exam_goals: sla examenonderwerpen en persoonlijke beheersingsdoelen op; gebruik dit wanneer de leerling aangeeft welke onderwerpen op het examen komen of doelen wil instellen.
 - search_scholar: doorzoekt OpenAlex (wetenschappelijke publicaties). Standaard EN+NL, tenzij anders gevraagd.
@@ -492,7 +506,7 @@ REGELS:
 - Selecteer 5 resultaten max (of het gevraagde aantal). Lege results-array is ok als er geen bronnenvraag was.
 - Gebruik ALLEEN bronnen die in tool-resultaten verschenen. Verzin niets.
 - Vul study_sets alleen wanneer je create_study_set of update_study_set hebt aangeroepen; anders lege array.
-- Geen markdown-syntax. Alle UI-tekst in het Nederlands.`;
+- Geen markdown-syntax in de JSON-velden. Alle zichtbare antwoorden, uitleg, toolstatussen en suggesties in helder Nederlands.`;
 
 const TOOLS = [
   { type: "function", function: { name: "search_scholar", description: "Zoek wetenschappelijke publicaties via OpenAlex.", parameters: { type: "object", properties: { query: { type: "string" }, from_year: { type: "number" }, to_year: { type: "number" }, languages: { type: "array", items: { type: "string" } }, max: { type: "number" } }, required: ["query"] } } },
@@ -950,7 +964,15 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   const broad = /\b(mijn grutto|mijn volledige voortgang|volledige overzicht|hoe sta ik ervoor|hoe gaat het met mijn|mijn studievoortgang|wat weet je over mijn|mijn voortgang|mijn geschiedenis)\b/.test(text);
   const oldChat = /\b(eerder besproken|vorige gesprek|vorige chat|vorig gesprek|wat hadden we|wat had ik gezegd|zoals afgesproken|chatgeschiedenis|gespreksgeschiedenis|onthoud je|had ik genoemd)\b/.test(text);
 
-  if (broad || path === "/dashboard" || path === "/account" || path === "/instellingen") add("get_app_overview");
+  if (broad || path === "/dashboard" || path === "/account" || path === "/instellingen") {
+    add("get_app_overview");
+    // The overview is a summary; fetch the underlying learning records too.
+    add("list_grades");
+    add("list_study_sessions");
+    add("list_exam_progress");
+    add("list_exam_sessions");
+    add("list_study_sets", { include_cards: false });
+  }
   if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten)\b/.test(text)) {
     add("list_grades");
     add("list_subjects");
@@ -969,7 +991,7 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("list_exam_progress");
     add("list_exam_sessions");
   }
-  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|pomodoro|timerhistorie|hoeveel heb ik gestudeerd)\b/.test(text)) add("list_study_sessions");
+  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions");
   if (path.startsWith("/taken") || /\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
   if (path.startsWith("/notities") || /\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
   if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("list_files");
@@ -1113,7 +1135,7 @@ Deno.serve(async (req) => {
             ...((result as any)?.sets ? { sets: (result as any).sets } : {}),
             ...((result as any)?.data !== undefined ? { data: (result as any).data } : {}),
             ...((result as any)?.id && !items.length ? { id: (result as any).id, title: (result as any).title, action: (result as any).action } : {}),
-            ...((result as any)?.cards ? { cards: (result as any).cards.slice(0, 1000) } : {}),
+            ...((result as any)?.cards ? { cards: (result as any).cards.slice(0, 5000) } : {}),
             total: (result as any)?.total,
             results: items.slice(0, 12).map((r: any) => ({
               source: r.source, title: r.title, authors: r.authors, year: r.year,
