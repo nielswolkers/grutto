@@ -358,14 +358,14 @@ const Taken = () => {
   if (!user) return null;
 
   return (
-    <div className="w-full max-w-full h-[calc(100vh-7rem)] flex flex-col overflow-hidden">
+    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] min-h-0 w-full max-w-full flex-col overflow-hidden md:h-[calc(100vh-7rem)]">
       {/* Header with navigation */}
-      <div className="flex items-start justify-between mb-6 flex-shrink-0">
+      <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
         <div className="min-w-0">
           <PageTitle>Taken</PageTitle>
           <p className="mt-1 truncate text-sm font-medium capitalize text-muted-foreground">{formatDateHeader()}</p>
         </div>
-        <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+        <div className="inline-flex min-h-[46px] flex-shrink-0 items-center self-end overflow-visible rounded-full border bg-muted p-1 sm:mr-24 sm:self-auto">
           <div
             aria-hidden={isToday(selectedDate)}
             className={cn(
