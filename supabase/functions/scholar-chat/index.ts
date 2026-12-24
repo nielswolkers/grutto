@@ -1807,6 +1807,8 @@ Deno.serve(async (req) => {
         payload.intro = "Ik kon de studieset niet opslaan: " + studySetErrors.join("; ");
       } else if (studySetErrors.length) {
         payload.comparison = [payload.comparison, "Niet alle gevraagde wijzigingen zijn gelukt: " + studySetErrors.join("; ")].filter(Boolean).join("\n\n");
+      } else if (forceStudySetCreation && !mergedSets.length) {
+        payload.intro = "Ik heb nog geen studieset opgeslagen: de aanmaakactie is niet door de database bevestigd. Geef eventueel het gewenste vak erbij, dan kan ik de set aan het juiste vak koppelen.";
       }
 
       return new Response(JSON.stringify({ ...payload, ai_usage: requestUsage, search: { rounds: searchLog.length, log: searchLog, totalCandidates: allResults.length } }),
