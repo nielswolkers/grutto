@@ -7,6 +7,13 @@ import {
   listStudySets as readStudySets,
   searchChatHistory,
 } from "./grutto-context.ts";
+import {
+  GRUTTO_AI_SKILLSET,
+  buildGradePresentation,
+  isCapabilityOnlyAnswer,
+  isGradePrompt,
+  isStudySetCreationPrompt,
+} from "./skills.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -544,7 +551,9 @@ NA ZOEKEN:
   "results": [{ "title": string, "authors": string[], "year": number|null, "venue": string|null, "cited_by_count": number, "open_access": boolean, "link": string, "reason": string, "citation": string, "source": "scholar"|"news", "published_date": string|null }],
   "comparison": string,
   "followUps": [string, string, string],
-  "study_sets": [{ "id": string, "title": string, "emoji": string, "action": "created"|"updated" }]
+  "study_sets": [{ "id": string, "title": string, "emoji": string, "action": "created"|"updated" }],
+  "data_cards": [{ "type": "grade", "title": string, "value": string, "subtitle": string, "details": [{ "label": string, "value": string }], "href": string }],
+  "charts": [{ "type": "line"|"bar", "title": string, "subtitle": string, "x_key": string, "x_label": string, "y_min": number, "y_max": number, "series": [{ "data_key": string, "label": string }], "data": [object] }]
 }
 
 REGELS:
@@ -1386,8 +1395,11 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("list_exam_sessions", { summary_only: true });
     add("list_study_sets", { include_cards: false });
   }
-  if (path.startsWith("/cijfers") || /\b(cijfers?|gemiddeld(?:e|en)?|magister|rapportcijfers?|mijn resultaten|wat sta ik voor|waar sta ik voor|mijn cijfer|mijn gemiddelde|welk cijfer heb ik)\b/.test(text)) {
+  if (path.startsWith("/cijfers") || isGradePrompt(text)) {
     add("list_grades");
+    add("list_subjects");
+  }
+  if (isStudySetCreationPrompt(text)) {
     add("list_subjects");
   }
   if (path.startsWith("/studiesets") || path.startsWith("/studieset/") || /\b(studiesets?|flashcards?|flashcard|kaartjes|leerkaarten)\b/.test(text)) {
@@ -1558,11 +1570,12 @@ Deno.serve(async (req) => {
     const examContext = body.exam_context && typeof body.exam_context === "object" && body.exam_context.purpose === "examentraining" ? body.exam_context : null;
     const appContext = body.app_context && typeof body.app_context === "object" ? body.app_context : null;
     const forceExamPractice = isExamPracticePrompt(prompt);
+    const forceStudySetCreation = isStudySetCreationPrompt(prompt);
     const contextSystem = appContext
       ? `\n\nGRUTTO-PAGINACONTEXT (actuele pagina en eventuele geselecteerde inhoud):\n${JSON.stringify(appContext).slice(0, 14000)}\nGebruik dit om verwijzingen als "dit", "hier" en "deze pagina" te begrijpen. Raadpleeg de relevante tools voor actuele gegevens; de paginacontext is geen volledige databasekopie.`
       : "";
     const examSystem = examContext ? `\n\nEXAMENTRAINER-CONTEXT (gebruik dit als actuele persoonlijke context):\n${JSON.stringify(examContext).slice(0, 12000)}\n\nIn deze chat ben je specifiek de examencoach. Gebruik het automatische HAVO/VWO-niveau en de vakken uit deze context. Bij verzoeken om doelen of examenstof vast te leggen, sla de concreet genoemde thema's op met save_exam_goals voor het geselecteerde vak (of een expliciet genoemd ander vak). Als het vak of thema onduidelijk is, vraag één gerichte verduidelijking in plaats van iets te verzinnen. Genereer of toon nooit zelf een oefen- of examenopgave in deze chat. Wanneer de leerling wil oefenen, gebruik je uitsluitend de bestaande app-actie start_exam_practice; de bestaande Examentraining-module haalt de originele opgaven op en controleert de antwoorden. Geef geen vraagtekst of zelfbedachte score in de chat. Gebruik de meegegeven echte voortgang om zwakke thema's aan te wijzen, maar wijzig geen nakijkscores.` : "";
-    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}${contextSystem}${examSystem}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
+    const convo: any[] = [{ role: "system", content: `${PLANNER_SYSTEM_BASE}\n\n${GRUTTO_AI_SKILLSET}${contextSystem}${examSystem}\n\nHuidige datum/tijd (Europe/Amsterdam): ${nowNl}.` }];
     for (let i = 0; i < history.length; i++) {
       const m = history[i];
       const isLast = i === history.length - 1;
@@ -1625,6 +1638,14 @@ Deno.serve(async (req) => {
         searchLog.push({ tool: "auto:" + request.name, args: request.args, count: 0 });
       }
     }
+    const gradePresentation = buildGradePresentation(autoContext, prompt);
+    if (gradePresentation.status !== "not_requested") {
+      convo.splice(1, 0, {
+        role: "system",
+        content: "DETERMINISTISCHE CIJFERANALYSE UIT DE OPGEHAALDE MAGISTER-DATA. Dit resultaat is berekend op de actuele tooluitvoer en is leidend voor waarden en schooljaren. Gebruik de exacte waarden; presenteer geen alternatieve, verzonnen of ongewogen gemiddelden.\n" + JSON.stringify(gradePresentation),
+      });
+    }
+
     if (autoContext.length) {
       convo.splice(1, 0, {
         role: "system",
@@ -1644,7 +1665,10 @@ Deno.serve(async (req) => {
         messages: convo,
         tools: isLastRound ? undefined : TOOLS,
         tool_choice: isLastRound ? undefined : (round === 0 && forceExamPractice
-          ? { type: "function", function: { name: "start_exam_practice" } } : "auto"),
+          ? { type: "function", function: { name: "start_exam_practice" } }
+          : round === 0 && forceStudySetCreation
+            ? { type: "function", function: { name: "create_study_set" } }
+            : "auto"),
       });
       requestUsage.prompt_tokens += aiJson.usage.prompt_tokens;
       requestUsage.completion_tokens += aiJson.usage.completion_tokens;
@@ -1710,6 +1734,21 @@ Deno.serve(async (req) => {
 
       payload.intro = stripUiMarkup(payload.intro) || "";
       payload.comparison = stripUiMarkup(payload.comparison) || "";
+      payload.data_cards = Array.isArray(payload.data_cards) ? payload.data_cards : [];
+      payload.charts = Array.isArray(payload.charts) ? payload.charts : [];
+      if (gradePresentation.status !== "not_requested") {
+        payload.data_cards = gradePresentation.data_cards;
+        payload.charts = gradePresentation.charts;
+        if (gradePresentation.direct_answer && (
+          gradePresentation.force_direct_answer
+          || gradePresentation.status === "empty"
+          || gradePresentation.status === "error"
+          || isCapabilityOnlyAnswer(payload.intro)
+        )) {
+          payload.intro = gradePresentation.direct_answer;
+          payload.comparison = "";
+        }
+      }
       const appAction = appActions[appActions.length - 1] || null;
       if (appAction?.type === "start_exam_practice") {
         payload.intro = "Ik open nu Oefenen in Examentraining. Daar worden bestaande examenopgaven uit de beschikbare bronnen gebruikt en kun je je antwoorden met de bestaande nakijkfunctie laten controleren.";
