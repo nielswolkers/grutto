@@ -103,7 +103,7 @@ export async function listStudySets(db: any, userId: string, searchTerm = "", in
     sets: matchingSets,
     total_sets: sets.length,
     matching_sets: matchingSets.length,
-    total_cards: allCards.length,
+    total_cards: includeCards ? allCards.length : null,
     cards_returned: includedCards,
     cards_included: includeCards,
     cards_complete: includeCards && !cardsQueryTruncated
