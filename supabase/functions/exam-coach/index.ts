@@ -302,8 +302,8 @@ Deno.serve(async (req) => {
         "Beantwoord de vraag stap voor stap en leg uit hoe de opgave, het eigen antwoord en de eerdere feedback met elkaar samenhangen. Als de bron het antwoord niet ondersteunt, zeg dat eerlijk; verzin geen feiten of beoordelingsregels.",
         "Geef geen nieuwe score, wijzig geen punten en herbeoordeel niet automatisch. De leerling vraagt nu om uitleg, niet om een nieuwe beoordeling.",
         "Gebruik helder, natuurlijk Nederlands en correcte Nederlandse vaktaal. Gebruik geen Engels of Chinees, behalve officiële vaktermen, broncitaten of wanneer de leerling expliciet om een andere taal vraagt.",
-        "Antwoord als JSON: {\\\"score\\\":null,\\\"max_points\\\":null,\\\"verdict\\\":\\\"\\\",\\\"criteria\\\":[],\\\"explanation\\\":\\\"...\\\",\\\"next_step\\\":\\\"...\\\",\\\"confidence\\\":\\\"hoog|gemiddeld|laag\\\",\\\"source_note\\\":\\\"...\\\\"}.",
-      ].join("\\n");
+        "Antwoord als JSON: {\"score\":null,\"max_points\":null,\"verdict\":\"\",\"criteria\":[],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\\"}.",
+      ].join("\n");
     } else {
       task = [
         "Je bent een uiterst nauwkeurige corrector voor de OEFENEN-modus van Grutto.",
@@ -320,8 +320,8 @@ Deno.serve(async (req) => {
         "Geef per afzonderlijk beoordelingscriterium uit het antwoordmodel aan hoeveel punten dit antwoord verdient en waarom. Verzin geen criteria. Pas doorwerkregels, eenheid-/significantie-eisen en eventuele aftrek precies toe; trek geen punten dubbel af.",
         "Als alleen een vakinhoudelijk uitwerkingenmodel en geen officiële puntenschaal beschikbaar is, geef een transparante AI-inschatting op 10 punten (max_points=10) en noem deze nadrukkelijk geen officiële CE-score. Zonder antwoordmodel of correctievoorschrift: score en max_points zijn null.",
         "Noem expliciet dat je alleen vraag " + (questionNumber || "het geselecteerde onderdeel") + " hebt beoordeeld. Geef uitleg in helder, natuurlijk Nederlands. Geen Engels of Chinees, tenzij expliciet gevraagd.",
-        "Antwoord als JSON: {\\\"score\\\":number|null,\\\"max_points\\\":number|null,\\\"verdict\\\":\\\"...\\\",\\\"criteria\\\":[{\\\"criterion\\\":\\\"...\\\",\\\"earned\\\":number|null,\\\"available\\\":number|null,\\\"feedback\\\":\\\"...\\\"}],\\\"explanation\\\":\\\"...\\\",\\\"next_step\\\":\\\"...\\\",\\\"confidence\\\":\\\"hoog|gemiddeld|laag\\\",\\\"source_note\\\":\\\"...\\\\"}.",
-      ].join("\\n");
+        "Antwoord als JSON: {\"score\":number|null,\"max_points\":number|null,\"verdict\":\"...\",\"criteria\":[{\"criterion\":\"...\",\"earned\":number|null,\"available\":number|null,\"feedback\":\"...\"}],\"explanation\":\"...\",\"next_step\":\"...\",\"confidence\":\"hoog|gemiddeld|laag\",\"source_note\":\"...\\"}.",
+      ].join("\n");
     }
 
     task = task + "\n\n" + FORMULA_OUTPUT_GUIDANCE;
