@@ -35,10 +35,41 @@ Deno.test("returns the highest historical subject grade and a detail card", () =
   }], "Wat is mijn hoogste cijfer ooit voor natuurkunde?", new Date("2026-04-01T10:00:00Z"));
 
   if (result.status !== "ok" || !result.force_direct_answer) throw new Error("Expected an authoritative grade answer");
-  if (!result.direct_answer?.includes("9,4")) throw new Error("Highest grade was not calculated");
+  if (!result.direct_answer?.includes("9,4") || !result.direct_answer.includes("Natuurkunde") || !result.direct_answer.includes("2025–2026")) {
+    throw new Error("The direct answer must include grade, subject and school year");
+  }
+  if (result.direct_answer.includes("Behaald op") || result.direct_answer.includes("Toets elektriciteit")) {
+    throw new Error("Unrequested date and assessment details should be omitted");
+  }
   if (result.data_cards[0]?.value !== "9,4") throw new Error("Highest-grade card is missing");
-  if (!result.data_cards[0]?.details.some((detail) => detail.label === "PTA" && detail.value === "Ja")) {
-    throw new Error("PTA detail is missing");
+  if (!result.data_cards[0]?.subtitle.includes("Natuurkunde") || !result.data_cards[0]?.subtitle.includes("2025–2026")) {
+    throw new Error("The card must show subject and school year");
+  }
+  if (result.data_cards[0]?.details.length !== 0) {
+    throw new Error("Unrequested grade metadata should not clutter the default card");
+  }
+});
+
+Deno.test("adds date and assessment only when the user asks for details", () => {
+  const result = buildGradePresentation([{
+    tool: "list_grades",
+    result: {
+      data: [{
+        label: "2025–2026",
+        begin_date: "2025-08-01",
+        end_date: "2026-07-31",
+        grades: [{ course: "Natuurkunde", grade: "9,4", date: "2026-03-02", title: "Toets elektriciteit" }],
+        course_averages: [],
+      }],
+    },
+  }], "Wat is mijn hoogste cijfer ooit voor natuurkunde, met datum en toets?", new Date("2026-04-01T10:00:00Z"));
+
+  if (!result.direct_answer?.includes("2 maart 2026") || !result.direct_answer.includes("Toets elektriciteit")) {
+    throw new Error("Explicitly requested grade details should be included");
+  }
+  const labels = result.data_cards[0]?.details.map((detail) => detail.label) || [];
+  if (!labels.includes("Datum") || !labels.includes("Toets")) {
+    throw new Error("The result card should include the requested date and assessment");
   }
 });
 
