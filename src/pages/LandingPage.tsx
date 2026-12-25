@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpenCheck, CalendarDays, GraduationCap, Layers3, MessageCircle, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BookOpenCheck, CalendarDays, Cloud, GraduationCap, Layers3, MessageCircle, Sparkles, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
 
@@ -60,9 +60,15 @@ export default function LandingPage() {
         <div className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-[#e6f4ef] blur-3xl" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:px-10 lg:py-28">
           <div className="max-w-2xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#cfe3d3] bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#28633c] shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-[#45a76a]" />
-              Jouw schoolwerk, overzichtelijk bij elkaar
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#cfe3d3] bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#28633c] shadow-sm">
+                <span className="h-2 w-2 rounded-full bg-[#45a76a]" />
+                Jouw schoolwerk, overzichtelijk bij elkaar
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#d8e5f3] bg-[#f5f9ff] px-3 py-1.5 text-[11px] font-semibold text-[#42688f] shadow-sm">
+                <Cloud className="h-3.5 w-3.5" />
+                Beveiligd door Cloudflare
+              </div>
             </div>
             <h1 className="text-5xl font-semibold leading-[1.06] tracking-[-0.045em] text-[#173322] sm:text-6xl lg:text-7xl">
               Meer overzicht.
