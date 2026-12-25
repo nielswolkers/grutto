@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LinkifiedText, extractMentions } from "@/components/LinkifiedText";
+import { LinkifiedText } from "@/components/LinkifiedText";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedUsers } from "@/hooks/useVerifiedStatus";
 import { PostReactions } from "./PostReactions";
@@ -637,34 +637,7 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         senderId: user.id,
       });
 
-      // Handle @mentions - send notifications
-      const mentions = extractMentions(newContent);
-      if (mentions.length > 0) {
-        // Get user IDs from usernames
-        const { data: mentionedProfiles } = await supabase
-          .from("profiles")
-          .select("user_id, username")
-          .in("username", mentions);
-
-        // Get group name
-        const { data: groupData } = await supabase
-          .from("study_groups")
-          .select("name")
-          .eq("id", groupId)
-          .single();
-
-        // Send notifications
-        for (const profile of mentionedProfiles || []) {
-          if (profile.user_id !== user.id) {
-            await supabase.from("notifications").insert({
-              recipient_id: profile.user_id,
-              sender_id: user.id,
-              type: "mention",
-              message: `heeft je genoemd in een gesprek in ${groupData?.name || 'een studiegroep'}`,
-            });
-          }
-        }
-      }
+      // Mention notifications are created by a database trigger after the post is inserted.
 
       toast.success("Post geplaatst!");
       setNewContent("");
