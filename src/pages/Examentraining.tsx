@@ -22,6 +22,7 @@ import {
 import { getCurrentMagisterExamCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
 import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
+import { ExamPracticeAssistant } from "@/components/ExamPracticeAssistant";
 import { FormulaText } from "@/components/FormulaText";
 import { recognizeImageText } from "@/lib/imageTextRecognition";
 import { PageTitle } from "@/components/PageTitle";
@@ -1418,6 +1419,7 @@ function ExamSessionRunner({
   const [studentQuestion, setStudentQuestion] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.question || "");
   const [questionResponse, setQuestionResponse] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.questionResponse || "");
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
+  const [examAiOpen, setExamAiOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [askingQuestion, setAskingQuestion] = useState(false);
@@ -1440,6 +1442,8 @@ function ExamSessionRunner({
   const hasSameReviewedAnswer = Boolean(saved?.review) && (saved?.answer || "") === answer;
   const reviewLimitReached = reviewAttempts >= 2;
   const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 0);
+
+  useEffect(() => { setExamAiOpen(false); }, [item?.id]);
 
   useEffect(() => {
     answersRef.current = session.answers || {};
@@ -1775,6 +1779,7 @@ function ExamSessionRunner({
   };
 
   const changeItem = async (nextIndex: number) => {
+    setExamAiOpen(false);
     const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
     const savedOk = await persistCurrent(answer, studentQuestion, review, boundedIndex, true);
     if (!savedOk) return;
@@ -1884,7 +1889,18 @@ function ExamSessionRunner({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" onClick={() => void closeAndSave()} className="-ml-2"><ArrowLeft className="mr-2 h-4 w-4" /> Terug naar overzicht</Button>
+          <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => void closeAndSave()}
+              className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              title="Terug naar Examentrainer"
+              aria-label="Terug naar Examentrainer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </div>
           <div className="text-sm text-muted-foreground">{session.subject} · {session.level} · {session.topic_title || "Oefenmix"}</div>
           <Button variant="outline" className="rounded-full" onClick={() => void finishPractice()}><CheckCircle2 className="mr-2 h-4 w-4" /> Sessie afronden</Button>
         </div>
@@ -1905,6 +1921,27 @@ function ExamSessionRunner({
         </Card>
 
         <Card className="min-h-0 overflow-hidden rounded-2xl">
+          <AnimatePresence mode="wait" initial={false}>
+            {!isFullExam && examAiOpen && item ? (
+              <ExamPracticeAssistant
+                key={"exam-ai-" + item.id}
+                sessionId={session.id}
+                userId={session.user_id}
+                subject={session.subject}
+                level={session.level}
+                item={{ id: item.id, number: item.number, title: item.title, domain: item.domain }}
+                answer={answer}
+                onClose={() => setExamAiOpen(false)}
+              />
+            ) : (
+              <motion.div
+                key="exam-answer-panel"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 12 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+                className="h-full min-h-0"
+              >
           <CardContent className="flex h-full flex-col gap-4 p-4 md:p-5">
             <div className="shrink-0">
               <h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2>
@@ -2016,34 +2053,18 @@ function ExamSessionRunner({
                     )}
                   </div>
                 )}
-                {review && answer.trim() && (
-                  <div className="space-y-3 border-t pt-4">
-                    <h3 className="text-sm font-semibold">Stel een vraag over deze opgave</h3>
-                    <Textarea
-                      value={studentQuestion}
-                      onChange={(event) => {
-                        setStudentQuestion(event.target.value);
-                        setQuestionResponse("");
-                      }}
-                      placeholder="Waar wil je meer uitleg over?"
-                      rows={3}
-                      className="resize-y rounded-xl"
-                    />
+                {!isFullExam && (
+                  <div className="relative isolate">
+                    <span aria-hidden="true" className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[2px] rounded-xl" />
                     <Button
-                      className="w-full rounded-xl"
+                      type="button"
                       variant="outline"
-                      onClick={() => void askAboutQuestion()}
-                      disabled={askingQuestion || !studentQuestion.trim()}
+                      className="relative z-10 h-11 w-full rounded-xl border border-[#e5e5e5] bg-white text-[#202020] shadow-sm hover:bg-white hover:text-[#202020]"
+                      onClick={() => setExamAiOpen(true)}
                     >
-                      {askingQuestion ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                      Vraag stellen
+                      <Sparkles className="mr-2 h-4 w-4" />
+                      Vraag Grutto AI
                     </Button>
-                    {questionResponse && (
-                      <div className="rounded-xl border bg-muted/30 p-4">
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uitleg van Grutto</p>
-                        <div className="text-sm"><FormulaText text={questionResponse} /></div>
-                      </div>
-                    )}
                   </div>
                 )}
               </>
@@ -2065,6 +2086,9 @@ function ExamSessionRunner({
                     </Button>}
             </div>
           </CardContent>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </Card>
 
       </div>
