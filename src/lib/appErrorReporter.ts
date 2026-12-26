@@ -19,7 +19,7 @@ const APP_ERROR_EVENT = "grutto-app-error";
 function sanitizeText(value: string, limit: number) {
   return value
     .replace(
-      /\\b(authorization|access[_-]?token|refresh[_-]?token|api[_-]?key|secret|password|cookie)\\b(\\s*[:=]\\s*)["']?[^\\s,"']+["']?/gi,
+      /\b(authorization|access[_-]?token|refresh[_-]?token|api[_-]?key|secret|password|cookie)\b(\s*[:=]\s*)["']?[^\s,"']+["']?/gi,
       "$1$2[REDACTED]",
     )
     .slice(0, limit);
@@ -50,7 +50,7 @@ export function isAiCreditError(error: unknown) {
     ? String((error as { code?: unknown }).code || "").toLowerCase()
     : "";
   return code === "daily_budget_exceeded"
-    || /dagelijks(?:e)?\\s+cloudflare\\s+ai[-\\s]?budget|cloudflare\\s+ai[-\\s]?budget\\s+(?:is\\s+)?bereikt|daily\\s+(?:cloudflare\\s+)?ai\\s+(?:budget|credit)|ai\\s+credits?\\s+(?:exhausted|depleted|reached)|insufficient\\s+(?:ai\\s+)?credits?|free\\s+budget.*(?:renew|reset)|daily\\s+free\\s+neurons|neuron\\s+quota|quota.*(?:ai|neuron)/i.test(message);
+    || /dagelijks(?:e)?\s+cloudflare\s+ai[-\s]?budget|cloudflare\s+ai[-\s]?budget\s+(?:is\s+)?bereikt|daily\s+(?:cloudflare\s+)?ai\s+(?:budget|credit)|ai\s+credits?\s+(?:exhausted|depleted|reached)|insufficient\s+(?:ai\s+)?credits?|free\s+budget.*(?:renew|reset)|daily\s+free\s+neurons|neuron\s+quota|quota.*(?:ai|neuron)/i.test(message);
 }
 
 export function reportAppError(
