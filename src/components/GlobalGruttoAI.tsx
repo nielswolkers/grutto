@@ -346,6 +346,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [historyLoading, setHistoryLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [progressLabel, setProgressLabel] = useState("Je vraag analyseren");
+  const progressSequenceRef = useRef(0);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [starred, setStarred] = useState<StarredRow[]>([]);
   const [pageContext, setPageContext] = useState<PageContext>({
@@ -620,11 +621,14 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     let progressChannel: any = null;
     try {
       setProgressLabel("Je vraag analyseren");
+      progressSequenceRef.current = 0;
       const progressTopic = `grutto-ai:progress:${threadId}`;
       progressChannel = supabase
         .channel(progressTopic, { config: { private: true } })
         .on("broadcast", { event: "progress" }, ({ payload }) => {
-          if (typeof payload?.label === "string" && payload.label.trim()) {
+          const sequence = Number(payload?.sequence) || 0;
+          if (sequence > progressSequenceRef.current && typeof payload?.label === "string" && payload.label.trim()) {
+            progressSequenceRef.current = sequence;
             setProgressLabel(payload.label);
           }
         })
