@@ -115,7 +115,7 @@ export async function cloudflareChat(input: { messages: any[]; tools?: any[]; to
     daily_free_neurons: 10_000,
   }));
   if (!message || (!message.content && !message.tool_calls?.length)) throw new CloudflareError("Cloudflare gaf geen volledig antwoord. Probeer het opnieuw met een gerichtere vraag.", 502, "empty_completion");
-  if (result.choices[0].finish_reason === "length") throw new CloudflareError("Het antwoord is te lang om volledig te verwerken. Splits de vraag; er is geen onvolledig resultaat opgeslagen.", 502, "completion_truncated");
+  if (result.choices[0].finish_reason === "length") throw new CloudflareError("Het AI-antwoord werd afgebroken. Eerdere acties kunnen al zijn opgeslagen; controleer je taken en agenda voordat je opnieuw probeert.", 502, "completion_truncated");
   return { ...result, usage };
 }
 export function providerErrorResponse(error: unknown, cors: Record<string, string>) {
