@@ -134,6 +134,19 @@ type SessionRow = {
   updated_at: string;
 };
 
+type ExamQuestionDirection = "previous" | "next";
+type ExamQuestionMotionData = { direction: ExamQuestionDirection; isFullExam: boolean };
+
+const examQuestionVariants = {
+  enter: ({ direction, isFullExam }: ExamQuestionMotionData) => isFullExam
+    ? { opacity: 0, y: 16, scale: 0.992 }
+    : { opacity: 0, x: direction === "previous" ? -64 : 64 },
+  center: { opacity: 1, x: 0, y: 0, scale: 1 },
+  exit: ({ direction, isFullExam }: ExamQuestionMotionData) => isFullExam
+    ? { opacity: 0, y: -8, scale: 0.996 }
+    : { opacity: 0, x: direction === "previous" ? 64 : -64 },
+};
+
 const db = supabase as any;
 
 function normalized(value: string) {
@@ -1453,6 +1466,7 @@ function ExamSessionRunner({
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
   const [examAiOpen, setExamAiOpen] = useState(false);
   const [changingItem, setChangingItem] = useState(false);
+  const [navigationDirection, setNavigationDirection] = useState<ExamQuestionDirection>("next");
   const [checking, setChecking] = useState(false);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [askingQuestion, setAskingQuestion] = useState(false);
@@ -1826,6 +1840,7 @@ function ExamSessionRunner({
       const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
       const savedOk = await persistCurrent(answer, studentQuestion, review, boundedIndex, true);
       if (!savedOk) return;
+      setNavigationDirection(boundedIndex < index ? "previous" : "next");
       setIndex(boundedIndex);
     } finally {
       setChangingItem(false);
@@ -1952,13 +1967,15 @@ function ExamSessionRunner({
         </div>
       )}
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} custom={{ direction: navigationDirection, isFullExam }}>
         <motion.div
           key={item.id}
-          initial={{ opacity: 0, y: 16, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -8, scale: 0.996 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          custom={{ direction: navigationDirection, isFullExam }}
+          variants={examQuestionVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ duration: 0.18, ease: "easeInOut" }}
           className="flex min-h-0 flex-1 flex-col gap-3"
         >
       <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "space-y-2"}>
