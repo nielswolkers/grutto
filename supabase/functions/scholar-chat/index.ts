@@ -1558,7 +1558,7 @@ async function publishGruttoProgress(threadId: string, label: string, sequence: 
         messages: [{
           topic: `grutto-ai:progress:${threadId}`,
           event: "progress",
-          payload: { label, sequence: progressSequence },
+          payload: { label, sequence },
           private: true,
         }],
       }),
@@ -1576,33 +1576,52 @@ function progressLabelForTool(name: string, args: any): string {
     case "openalex_search": return "Relevante bronnen doorzoeken";
     case "open_url": case "fetch_url": case "read_webpage": return "Bronnen en details controleren";
     case "list_grades":
-      return subject ? `Cijfers voor ${subject} ophalen` : "Je cijfers en resultaten ophalen";
-    case "get_app_overview": return "Je Grutto-werkruimte in kaart brengen";
+      return subject ? `Cijfers voor ${subject} ophalen` : "Je cijfers ophalen";
+    case "get_app_overview": return "Je Grutto-overzicht ophalen";
     case "get_grutto_data": return "Je Grutto-gegevens ophalen";
     case "list_subjects": return "Je vakken ophalen";
-    case "list_tasks": return "Je taken en deadlines controleren";
+    case "list_tasks": return "Je taken ophalen";
     case "create_task": return "Je taak aanmaken";
     case "complete_task": return "Je taak bijwerken";
-    case "list_calendar_events": return "Je agenda controleren";
-    case "create_calendar_event": return "Je agenda-afspraak aanmaken";
-    case "list_study_sessions": return "Je studietijd analyseren";
+    case "list_calendar_events": return "Je agenda lezen";
+    case "create_calendar_event": return "Je agenda bijwerken";
+    case "list_study_sessions": return "Je studietijd ophalen";
     case "list_study_sets": case "get_study_set":
       return "Je studiesets en flashcards ophalen";
-    case "create_study_set": return "Je nieuwe studieset opslaan";
+    case "create_study_set": return "Je studieset opslaan";
     case "update_study_set": return "Je studieset bijwerken";
     case "save_exam_goals": return "Je examendoelen bijwerken";
     case "list_exam_catalog": return "De beschikbare examenstof controleren";
     case "list_exam_progress": case "list_exam_sessions":
-      return "Je examenvoortgang analyseren";
+      return "Je examenvoortgang ophalen";
     case "start_exam_practice": return "Examentraining voorbereiden";
-    case "list_notes": case "create_note": return "Je notities verwerken";
+    case "list_notes": return "Je notities ophalen";
+    case "create_note": return "Je notitie opslaan";
     case "list_files": return "Je bestanden doorzoeken";
-    case "list_study_groups": case "list_group_posts": return "Je studiegroep controleren";
-    case "search_chat_history": return "Eerdere Grutto AI-gesprekken doorzoeken";
+    case "list_study_groups": case "list_group_posts": return "Je studiegroep ophalen";
+    case "search_chat_history": return "Eerdere gesprekken doorzoeken";
     case "list_notifications": return "Je meldingen ophalen";
-    case "get_whiteboard": return "Je whiteboard controleren";
+    case "get_whiteboard": return "Je whiteboard ophalen";
     default: return "Grutto-gegevens verwerken";
   }
+}
+
+function progressLabelForAutoContext(requests: Array<{ name: string; args: any }>, prompt: string, path: string): string {
+  const text = String(prompt || "").toLocaleLowerCase("nl-NL");
+  const currentPath = String(path || "").toLocaleLowerCase("nl-NL");
+  const names = new Set(requests.map((request) => request.name));
+  if (names.has("list_calendar_events") && (currentPath.startsWith("/agenda") || /agenda|planning|afspraken|gepland|deadline/.test(text))) return "Je agenda lezen";
+  if (names.has("list_grades") && (currentPath.startsWith("/cijfers") || /cijfers?|gemiddelde|rapport|beoordeling|resultaten/.test(text))) return "Je cijfers ophalen";
+  if (names.has("list_study_sessions") && /studietijd|studiegeschiedenis|pomodoro|timer|gestudeerd|studiesessies?/.test(text)) return "Je studietijd ophalen";
+  if (names.has("list_study_sets") && /studiesets?|flashcards?|leerkaarten?/.test(text)) return "Je studiesets en flashcards ophalen";
+  if (names.has("list_tasks") && /taken?|huiswerk|deadlines?/.test(text)) return "Je taken ophalen";
+  if (names.has("list_exam_progress") || names.has("list_exam_sessions")) {
+    if (currentPath.startsWith("/examentraining") || /examen|oefensessie|oefenexamen/.test(text)) return "Je examenvoortgang ophalen";
+  }
+  if (names.has("get_grutto_data")) return "Je Grutto-gegevens ophalen";
+  if (names.has("get_app_overview")) return "Je Grutto-overzicht ophalen";
+  const first = requests[0];
+  return first ? progressLabelForTool(first.name, first.args) : "Je vraag analyseren";
 }
 
 Deno.serve(async (req) => {
@@ -1722,7 +1741,7 @@ Deno.serve(async (req) => {
     const autoContextStartedAt = performance.now();
     const autoContext: any[] = [];
     const autoContextRequests = getAutoContextRequests(prompt, appContext, examContext);
-    if (autoContextRequests.length) setProgress("Je Grutto-gegevens ophalen");
+    if (autoContextRequests.length) setProgress(progressLabelForAutoContext(autoContextRequests, prompt, String(appContext?.pathname || "")));
     const autoContextResults = await Promise.all(autoContextRequests.map(async (request) => {
       try {
         const result = await runTool(request.name, request.args, userId, whiteboard, examContext);
