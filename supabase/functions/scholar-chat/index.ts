@@ -1575,18 +1575,32 @@ function progressLabelForTool(name: string, args: any): string {
     case "search_web": case "search_news": case "search_research": case "search_scholar":
     case "openalex_search": return "Relevante bronnen doorzoeken";
     case "open_url": case "fetch_url": case "read_webpage": return "Bronnen en details controleren";
-    case "get_grades": case "get_grade_history": case "get_grade_statistics":
+    case "list_grades":
       return subject ? `Cijfers voor ${subject} ophalen` : "Je cijfers en resultaten ophalen";
-    case "get_attendance": return "Je aanwezigheid controleren";
-    case "get_study_time": case "get_study_sessions": return "Je studietijd analyseren";
-    case "get_calendar_events": case "list_calendar_events": return "Je agenda controleren";
-    case "list_study_sets": case "get_study_set": case "get_flashcards":
+    case "get_app_overview": return "Je Grutto-werkruimte in kaart brengen";
+    case "get_grutto_data": return "Je Grutto-gegevens ophalen";
+    case "list_subjects": return "Je vakken ophalen";
+    case "list_tasks": return "Je taken en deadlines controleren";
+    case "create_task": return "Je taak aanmaken";
+    case "complete_task": return "Je taak bijwerken";
+    case "list_calendar_events": return "Je agenda controleren";
+    case "create_calendar_event": return "Je agenda-afspraak aanmaken";
+    case "list_study_sessions": return "Je studietijd analyseren";
+    case "list_study_sets": case "get_study_set":
       return "Je studiesets en flashcards ophalen";
     case "create_study_set": return "Je nieuwe studieset opslaan";
     case "update_study_set": return "Je studieset bijwerken";
     case "save_exam_goals": return "Je examendoelen bijwerken";
+    case "list_exam_catalog": return "De beschikbare examenstof controleren";
+    case "list_exam_progress": case "list_exam_sessions":
+      return "Je examenvoortgang analyseren";
     case "start_exam_practice": return "Examentraining voorbereiden";
-    case "get_user_profile": case "get_profile": return "Je Grutto-profiel ophalen";
+    case "list_notes": case "create_note": return "Je notities verwerken";
+    case "list_files": return "Je bestanden doorzoeken";
+    case "list_study_groups": case "list_group_posts": return "Je studiegroep controleren";
+    case "search_chat_history": return "Eerdere Grutto AI-gesprekken doorzoeken";
+    case "list_notifications": return "Je meldingen ophalen";
+    case "get_whiteboard": return "Je whiteboard controleren";
     default: return "Grutto-gegevens verwerken";
   }
 }
