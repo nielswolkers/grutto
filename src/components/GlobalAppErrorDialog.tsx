@@ -118,6 +118,7 @@ export function GlobalAppErrorDialog() {
         error_message: issue.message.slice(0, 1800),
         error_source: issue.source,
         error_name: issue.errorName || null,
+        error_code: issue.code || null,
         route: window.location.pathname.slice(0, 500),
         stack_trace: issue.stack || null,
         component_stack: issue.componentStack || null,
