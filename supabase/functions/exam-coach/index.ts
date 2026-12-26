@@ -182,6 +182,26 @@ function extractExamQuestionSection(sourceText: string, questionNumber: string, 
   return excerpt.length >= 30 ? excerpt.slice(0, maxChars) : "";
 }
 
+/** Remove obvious filler. A model sees only a plausible attempt and decides if it is useful for tutoring. */
+function isObviouslyUnusableSubmittedAnswer(value: string) {
+  const clean = String(value || "").normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  const normalized = clean.toLowerCase().replace(/[.!?;,]+$/g, "").trim();
+  const fillers = new Set([
+    "ik weet het niet", "weet ik niet", "geen idee", "geen antwoord",
+    "n v t", "nvt", "n a", "na", "overgeslagen", "blanco", "skip",
+    "idk", "asdf", "qwerty", "test", "onzin", "hallo", "???", "??",
+    "-", "—", "...", "…", "0", "123", "12345",
+  ]);
+  if (fillers.has(normalized)) return true;
+  const compact = normalized.replace(/\s/g, "");
+  if (compact.length >= 5 && /^(.)\1+$/u.test(compact)) return true;
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) || [];
+  if (!words.length) return true;
+  if (words.length >= 8 && new Set(words).size <= 2) return true;
+  return false;
+}
+
 
 const FORMULA_OUTPUT_GUIDANCE = String.raw`
 FORMULENOTATIE: gebruik volledige, correcte wiskundige en natuurwetenschappelijke notatie wanneer die inhoudelijk helpt. Forceer geen formules als gewone uitleg duidelijker is.
@@ -239,7 +259,7 @@ Deno.serve(async (req) => {
 
       const { data: examSession, error: sessionError } = await verifier
         .from("exam_sessions")
-        .select("id,user_id,subject,level,items")
+        .select("id,user_id,subject,level,items,answers")
         .eq("id", sessionId)
         .eq("user_id", auth.user.id)
         .maybeSingle();
@@ -248,6 +268,30 @@ Deno.serve(async (req) => {
       const selectedItem = (Array.isArray(examSession.items) ? examSession.items : [])
         .find((entry: any) => String(entry?.id || "") === examItemId);
       if (!selectedItem) return json({ error: "Deze examenopgave hoort niet bij de huidige examensessie." }, 404);
+
+      const savedItemAnswer = (examSession.answers && typeof examSession.answers === "object")
+        ? (examSession.answers as any)[examItemId] || {}
+        : {};
+      const selectedAnswerType = String(selectedItem.answerType || selectedItem.answer_type || "");
+      const selectedChoices = Array.isArray(selectedItem.choices) ? selectedItem.choices : [];
+      let submittedAnswerForChat = String(
+        savedItemAnswer.reviewedAnswerText
+        || savedItemAnswer.reviewed_answer_text
+        || savedItemAnswer.answer
+        || "",
+      ).trim().slice(0, 4000);
+
+      if (selectedAnswerType === "multiple_choice" && /^[A-F]$/i.test(submittedAnswerForChat)) {
+        const selectedLetter = submittedAnswerForChat.toUpperCase();
+        const matchedChoice = selectedChoices.find((choice: any) =>
+          String(choice?.label || choice?.letter || "").toUpperCase() === selectedLetter
+        );
+        submittedAnswerForChat = matchedChoice
+          ? selectedLetter + ". " + String(matchedChoice.text || matchedChoice.content || "").trim().slice(0, 600)
+          : "";
+      } else if (isObviouslyUnusableSubmittedAnswer(submittedAnswerForChat)) {
+        submittedAnswerForChat = "";
+      }
 
       const chatMessages = (Array.isArray(body.messages) ? body.messages : [])
         .slice(-12)
