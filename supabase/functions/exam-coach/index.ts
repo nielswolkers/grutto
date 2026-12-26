@@ -886,10 +886,10 @@ Deno.serve(async (req) => {
         "Bekijk de volledige vraag-PDF/bron en gebruik indien aanwezig het officiële correctievoorschrift.",
         "Geef uitsluitend vraagonderdelen terug die aantoonbaar in de aangeleverde bron staan. Verzin, herschrijf of genereer GEEN examenvragen.",
         "Gebruik de exacte vraag- en deelvraagnummering zoals in de bron (bijv. 4, 4a, 4b).",
-        "Geef per gevonden vraag de volledige letterlijke vraagtekst inclusief alle instructiewoorden, deelvragen en antwoordopties. Neem echte antwoordopties met hun letter A-E en volledige tekst exact over. Verzin of herschrijf geen opties; neem geen opties van een volgende vraag mee. Geef choices als lege array wanneer geen echte gelabelde meerkeuzeopties aanwezig zijn.",
+        "Geef per gevonden vraag de volledige letterlijke vraagtekst inclusief alle instructiewoorden, deelvragen en antwoordopties. Neem echte antwoordopties met hun letter A-F en volledige tekst exact over. Verzin of herschrijf geen opties; neem geen opties van een volgende vraag mee. Geef choices als lege array wanneer geen echte gelabelde meerkeuzeopties aanwezig zijn.",
         "Sla een item over als het vraagnummer of de koppeling met het onderwerp niet zeker is. Verzin geen paginanummers of punten.",
         "Antwoord als JSON: {\"questions\":[{\"number\":\"4a\",\"title\":\"...\",\"domain\":\"...\",\"question_text\":\"volledige letterlijke vraagtekst\",\"choices\":[{\"label\":\"A\",\"text\":\"letterlijke antwoordoptie\"}],\"max_points\":2|null,\"page\":12|null,\"crop\":{\"x\":0,\"y\":0,\"width\":1000,\"height\":500}|null,\"reason\":\"...\"}],\"note\":\"...\",\"duration_minutes\":180|null,\"total_max_points\":80|null}. Geef crop alleen als de begrenzing van dit vraagonderdeel duidelijk herkenbaar is; gebruik genormaliseerde coordinaten 0-1000 op de pagina, met wat witruimte rondom de volledige opgave inclusief figuren/tabellen. Anders null.",
-        "BELANGRIJK: een vraag met 'leg uit', 'licht toe', 'verklaar', 'beargumenteer', 'motiveer' of 'onderbouw' moet als OPEN worden behandeld, ook als er antwoordopties A-E op de pagina staan. De server bepaalt het uiteindelijke antwoordtype aan de hand van de volledige vraagtekst; laat deze instructiewoorden niet weg uit question_text.",
+        "BELANGRIJK: een vraag met 'leg uit', 'licht toe', 'verklaar', 'beargumenteer', 'motiveer' of 'onderbouw' moet als OPEN worden behandeld, ook als er antwoordopties A-F op de pagina staan. De server bepaalt het uiteindelijke antwoordtype aan de hand van de volledige vraagtekst; laat deze instructiewoorden niet weg uit question_text.",
         topic ? "Neem alle gevonden vraagonderdelen van uitsluitend dit gekozen onderwerp/deze deelvaardigheid op." : "Haal alle vraagonderdelen uit het volledige examen, niet slechts een selectie. Maximaal 120 vraagonderdelen.",
         topic ? "Examenduur en totaal aantal scorepunten hoeven bij gerichte oefening niet te worden vastgesteld." : "Lees de officiële examenduur UITSLUITEND van het officiële voorblad. Controleer ook het afzonderlijk meegegeven 'alles in één'-bundelbestand als dat aanwezig is; de losse opgaven-PDF kan het voorblad missen. Herken zowel tekst als begin-/eindtijden. Als er bijvoorbeeld '13.30–16.30 uur' of '13:30 uur tot 16:30 uur' staat, bereken exact 180 minuten. Herken ook 'Examenduur: 2,5 uur', '150 minuten' en 'Je hebt drie uur de tijd'. Geef uitsluitend een expliciet uit de officiële bron afleidbare duur terug. Als het voorblad ontbreekt of de duur niet letterlijk leesbaar is, geef null; nooit gokken.",
         "Geef bij elk onderdeel de exacte maximumscore uit het officiële correctievoorschrift, ook wanneer het 0 is; verzin niets.",
@@ -971,9 +971,9 @@ Deno.serve(async (req) => {
           const choices = rawChoices.map((choice: any) => ({
             label: String(choice?.label || choice?.letter || "").trim().toUpperCase(),
             text: String(choice?.text || choice?.content || "").trim().slice(0, 700),
-          })).filter((choice: any) => /^[A-E]$/.test(choice.label) && choice.text.length > 0);
-          const validSequence = choices.length >= 2 && choices.length <= 5
-            && choices.every((choice: any, index: number) => choice.label === "ABCDE"[index]);
+          })).filter((choice: any) => /^[A-F]$/.test(choice.label) && choice.text.length > 0);
+          const validSequence = choices.length >= 2 && choices.length <= 6
+            && choices.every((choice: any, index: number) => choice.label === "ABCDEF"[index]);
           const requiresWrittenExplanation = /\b(?:leg\s+(?:kort\s+)?uit|licht\s+(?:je\s+)?(?:antwoord\s+)?toe|verklaar|beargumenteer|motiveer|onderbouw|geef\s+een\s+verklaring|beschrijf\s+waarom)\b/i.test(questionText);
           const useChoiceSelector = questionText.length >= 10 && validSequence && !requiresWrittenExplanation;
           return {
