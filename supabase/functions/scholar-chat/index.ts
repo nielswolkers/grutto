@@ -295,10 +295,31 @@ function containsCjkText(value: unknown): boolean {
   return typeof value === "string" && /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u.test(value);
 }
 
+function isLikelyEnglishText(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const words = value.toLocaleLowerCase("nl-NL").match(/[a-z]+/g) || [];
+  if (words.length < 10) return false;
+  const englishWords = new Set([
+    "the","and","you","your","for","with","this","that","these","those","are","can","will","have","has",
+    "which","when","where","because","what","how","from","their","there","they","them","does","but","also",
+    "than","then","therefore","using","used","should","would","could","must","without","between","through",
+    "about","into","its","yourself","here","however","although","while","after","before",
+  ]);
+  const dutchWords = new Set([
+    "de","het","een","en","van","voor","met","dat","ik","jij","je","jouw","mijn","naar","door","bij","wordt",
+    "zijn","was","waren","heeft","hebben","niet","wel","ook","omdat","dus","maar","als","deze","dit","die",
+    "welke","waar","hoe","waarom","kan","kunnen","zou","zullen","dan","er","geen","nog","alle","uit","over",
+    "op","aan","om","meer","minder","vaak","bijvoorbeeld","gebruik","gegevens","cijfers","gemiddelde",
+  ]);
+  const englishCount = words.filter((word) => englishWords.has(word)).length;
+  const dutchCount = words.filter((word) => dutchWords.has(word)).length;
+  return englishCount >= 5 && englishCount >= dutchCount * 2;
+}
+
 async function enforceDutchResponse(payload: any, requestUsage: Usage, sessionAffinity?: string) {
   const followUps = Array.isArray(payload.followUps) ? payload.followUps : [];
-  const needsRepair = containsCjkText(payload.intro) || containsCjkText(payload.comparison)
-    || followUps.some((value: unknown) => containsCjkText(value));
+  const visibleText = [payload.intro, payload.comparison, ...followUps];
+  const needsRepair = visibleText.some((value: unknown) => containsCjkText(value) || isLikelyEnglishText(value));
   if (!needsRepair) return payload;
 
   try {
@@ -2224,7 +2245,7 @@ Deno.serve(async (req) => {
         payload.intro = "Ik heb nog geen studieset opgeslagen: de aanmaakactie is niet door de database bevestigd. Geef eventueel het gewenste vak erbij, dan kan ik de set aan het juiste vak koppelen.";
       }
 
-      if (!/(?:中文|汉语|chinese|in het chinees)/i.test(prompt)) {
+      if (!/(?:中文|汉语|chinese|in het chinees|in het engels|in english|answer in english)/i.test(prompt)) {
         await enforceDutchResponse(payload, requestUsage, sessionAffinity);
       }
 
