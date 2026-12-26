@@ -189,9 +189,9 @@ function isObviouslyUnusableSubmittedAnswer(value: string) {
   const normalized = clean.toLowerCase().replace(/[.!?;,]+$/g, "").trim();
   const fillers = new Set([
     "ik weet het niet", "weet ik niet", "geen idee", "geen antwoord",
-    "n v t", "nvt", "n a", "na", "overgeslagen", "blanco", "skip",
+    "n v t", "nvt", "n a", "overgeslagen", "blanco", "skip",
     "idk", "asdf", "qwerty", "test", "onzin", "hallo", "???", "??",
-    "-", "—", "...", "…", "0", "123", "12345",
+    "-", "—", "...", "…",
   ]);
   if (fillers.has(normalized)) return true;
   const compact = normalized.replace(/\s/g, "");
