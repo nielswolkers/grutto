@@ -1,7 +1,7 @@
 import {
   ArrowRight, BookOpenCheck, CalendarDays, CheckCircle2, ChevronDown,
   ChevronLeft, ChevronRight, Clock3, GraduationCap, Layers3, ListTodo,
-  MessageCircle, ShieldCheck, Sparkles, TrendingUp, Users,
+  ShieldCheck, Sparkles, TrendingUp,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
