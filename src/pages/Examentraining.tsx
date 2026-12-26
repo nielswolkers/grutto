@@ -1904,7 +1904,7 @@ function ExamSessionRunner({
   }
 
   return (
-    <div className={isFullExam ? "exam-session-runner fixed inset-0 z-[10000] flex min-h-0 flex-col overflow-hidden bg-background" : "exam-session-runner mx-auto flex h-full min-h-0 max-w-7xl flex-col gap-3 overflow-hidden"}>
+    <div className={isFullExam ? "exam-fullscreen-runner fixed inset-0 z-[10000] flex min-h-0 flex-col overflow-hidden bg-background" : "exam-session-runner mx-auto flex h-full min-h-0 max-w-7xl flex-col gap-3 overflow-hidden"}>
       {isFullExam ? (
         <div className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-3 md:px-8">
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{session.title}</p><p className="text-xs text-muted-foreground">{session.subject} · {session.level} · Volledig examen</p></div>
