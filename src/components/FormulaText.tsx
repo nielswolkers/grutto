@@ -77,7 +77,7 @@ function renderMath(expression: string, display: boolean) {
 }
 
 function renderInlineMarkdown(value: string) {
-  const tokens = value.split(/(\\*\\*[^*\\n]+?\\*\\*|\\*[^*\\n]+?\\*)/g);
+  const tokens = value.split(/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)/g);
   return tokens.map((token, index) => {
     if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
       return <strong key={index}>{token.slice(2, -2)}</strong>;
