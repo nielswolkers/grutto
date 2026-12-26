@@ -536,3 +536,15 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
     color: #8a8a8a;
   }
 }
+
+/* The exam runner owns the viewport while a question is open. Each pane
+   scrolls internally, so the browser page itself does not move. */
+@supports selector(main:has(.exam-session-runner)) {
+  main:has(.exam-session-runner) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+  }
+}
