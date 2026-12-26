@@ -16,44 +16,68 @@ serve(async (req) => {
   try {
     const { access_token, refresh_token, time_min, time_max } = await req.json();
 
-    let token = access_token;
+    let token = String(access_token || "").trim();
+    let tokenExpiresAt: string | null = null;
+    if (!token) {
+      return new Response(JSON.stringify({ error: "Google Calendar access token ontbreekt.", code: "missing_access_token" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    // Try to refresh token if access token doesn't work
+    // Validate the access token with a bounded request before fetching calendars.
     const testResponse = await fetch(
       `https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=1`,
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) }
     );
 
-    if (!testResponse.ok && refresh_token) {
+    if (!testResponse.ok && [401, 403].includes(testResponse.status) && refresh_token) {
       if (!CLIENT_SECRET) {
         return new Response(
-          JSON.stringify({ error: "Google OAuth server secret is not configured", new_token: null }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ error: "Google Calendar-token is verlopen, maar GOOGLE_CLIENT_SECRET ontbreekt in Supabase Edge Function Secrets.", code: "google_oauth_secret_missing", reconnect_required: true }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      // Refresh the token
       const refreshResponse = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
           client_id: CLIENT_ID,
           client_secret: CLIENT_SECRET,
-          refresh_token: refresh_token,
+          refresh_token: String(refresh_token),
           grant_type: "refresh_token",
         }),
+        signal: AbortSignal.timeout(10_000),
       });
 
-      if (refreshResponse.ok) {
-        const refreshData = await refreshResponse.json();
-        token = refreshData.access_token;
+      if (!refreshResponse.ok) {
+        const refreshError = await refreshResponse.json().catch(() => ({}));
+        console.error("Google Calendar token refresh rejected:", refreshResponse.status, String(refreshError.error || "unknown"));
+        return new Response(
+          JSON.stringify({ error: "Google Calendar-autorisatie is verlopen. Koppel Google Calendar opnieuw.", code: "google_refresh_rejected", reconnect_required: true }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
+      const refreshData = await refreshResponse.json();
+      if (!refreshData.access_token) {
+        return new Response(JSON.stringify({ error: "Google gaf geen nieuw toegangstoken terug.", code: "google_refresh_empty" }), {
+          status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      token = String(refreshData.access_token);
+      const expiresIn = Math.max(60, Number(refreshData.expires_in) || 3600);
+      tokenExpiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+    } else if (!testResponse.ok) {
+      return new Response(
+        JSON.stringify({ error: "Google Calendar kon de toegang niet valideren.", code: "google_access_denied", google_status: testResponse.status, reconnect_required: [401, 403].includes(testResponse.status) }),
+        { status: [401, 403].includes(testResponse.status) ? 401 : 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Get calendar list
     const calendarsResponse = await fetch(
       "https://www.googleapis.com/calendar/v3/users/me/calendarList",
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(12_000) }
     );
 
     if (!calendarsResponse.ok) {
@@ -81,6 +105,7 @@ serve(async (req) => {
 
         const eventsResponse = await fetch(eventsUrl.toString(), {
           headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(12_000),
         });
 
         if (eventsResponse.ok) {
@@ -105,7 +130,7 @@ serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ events: allEvents, new_token: token !== access_token ? token : null }),
+      JSON.stringify({ events: allEvents, new_token: token !== access_token ? token : null, new_token_expiry: tokenExpiresAt }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
