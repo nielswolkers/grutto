@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-apple-silicon:
     name: Build Apple Silicon DMG
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
