@@ -914,43 +914,38 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
     };
   }
   if (name === "list_exam_sessions") {
-    let q = db.from("exam_sessions")
-      .select("id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points", { count: "exact" })
-      .eq("user_id", userId).order("updated_at", { ascending: false });
-    if (args.subject) q = q.eq("subject", args.subject);
-    if (args.status === "active" || args.status === "completed") q = q.eq("status", args.status);
     const summaryOnly = args.summary_only !== false;
+    // Summary requests must never download every saved question and answer.
+    // That JSON payload was dominating prompt size and model latency (60k+ tokens).
+    const columns = summaryOnly
+      ? "id, title, subject, level, mode, status, started_at, completed_at, updated_at, earned_points, total_points"
+      : "id, title, subject, level, mode, status, topic_code, topic_title, source_name, items, answers, started_at, completed_at, updated_at, earned_points, total_points";
+    const makeQuery = () => {
+      let query = db.from("exam_sessions").select(columns, { count: "exact" })
+        .eq("user_id", userId).order("updated_at", { ascending: false });
+      if (args.subject) query = query.eq("subject", args.subject);
+      if (args.status === "active" || args.status === "completed") query = query.eq("status", args.status);
+      return query;
+    };
     const maximumRows = 2000;
     if (summaryOnly) {
-      const pageSize = 100;
-      const rows: any[] = [];
-      let queryError: string | null = null;
-      let totalCount = 0;
-      for (let offset = 0; offset < maximumRows; offset += pageSize) {
-        const { data: page, error, count } = await q.range(offset, offset + pageSize - 1);
-        if (error) { queryError = error.message; break; }
-        rows.push(...(page || []));
-        totalCount = count ?? rows.length;
-        if ((page || []).length < pageSize) break;
+      const pageSize = 1000;
+      const first = await makeQuery().range(0, pageSize - 1);
+      if (first.error) return { error: first.error.message };
+      const rows: any[] = [...(first.data || [])];
+      const totalCount = first.count ?? rows.length;
+      if (rows.length === pageSize && totalCount > pageSize) {
+        const second = await makeQuery().range(pageSize, maximumRows - 1);
+        if (second.error) return { error: second.error.message };
+        rows.push(...(second.data || []));
       }
-      if (queryError) return { error: queryError };
-      const summary = rows.reduce((result: any, session: any) => {
-        const items = Array.isArray(session.items) ? session.items : [];
-        const answers = session.answers && typeof session.answers === "object" ? session.answers : {};
-        const answered = Object.entries(answers).filter(([key, value]: [string, any]) =>
-          key !== "__meta" && value != null
-          && String(typeof value === "string" ? value : value?.answer ?? value?.text ?? "").trim().length > 0
-        ).length;
-        return {
-          sessions: result.sessions + 1,
-          active_sessions: result.active_sessions + (session.status === "active" ? 1 : 0),
-          question_count: result.question_count + items.length,
-          answered_count: result.answered_count + answered,
-          scored_sessions: result.scored_sessions + (session.earned_points != null && session.total_points != null ? 1 : 0),
-          earned_points: result.earned_points + Number(session.earned_points || 0),
-          total_points: result.total_points + Number(session.total_points || 0),
-        };
-      }, { sessions: 0, active_sessions: 0, question_count: 0, answered_count: 0, scored_sessions: 0, earned_points: 0, total_points: 0 });
+      const summary = rows.reduce((result: any, session: any) => ({
+        sessions: result.sessions + 1,
+        active_sessions: result.active_sessions + (session.status === "active" ? 1 : 0),
+        scored_sessions: result.scored_sessions + (session.earned_points != null && session.total_points != null ? 1 : 0),
+        earned_points: result.earned_points + Number(session.earned_points || 0),
+        total_points: result.total_points + Number(session.total_points || 0),
+      }), { sessions: 0, active_sessions: 0, scored_sessions: 0, earned_points: 0, total_points: 0 });
       return {
         summary_only: true, ...summary, total_sessions: totalCount, sessions_loaded: rows.length,
         score_percentage: summary.total_points > 0 ? Math.round(summary.earned_points / summary.total_points * 1000) / 10 : null,
@@ -960,12 +955,13 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
           completed_at: session.completed_at, earned_points: session.earned_points,
           total_points: session.total_points,
         })),
+        details_included: false,
         possibly_truncated: totalCount > rows.length || rows.length >= maximumRows,
       };
     }
     const offset = Math.max(0, Number(args.offset) || 0);
     const pageSize = Math.max(1, Math.min(100, Number(args.limit) || 25));
-    const { data, error, count } = await q.range(offset, offset + pageSize - 1);
+    const { data, error, count } = await makeQuery().range(offset, offset + pageSize - 1);
     if (error) return { error: error.message };
     const sessions = (data || []).map((session: any) => ({
       ...session,
@@ -1029,20 +1025,59 @@ async function runPersonalTool(name: string, args: any, userId: string, whiteboa
     return error ? { error: error.message } : { data };
   }
   if (name === "create_task") {
-    const { data, error } = await db.from("tasks").insert({ user_id: userId, title: args.title, description: args.description ?? null, due_date: args.due_date, due_time: args.due_time ?? null, priority: args.priority ?? "medium" }).select("id, title, due_date, due_time, priority").single();
-    return error ? { error: error.message } : { data };
+    const title = String(args.title || "").trim().slice(0, 180);
+    const dueDate = String(args.due_date || "").trim();
+    const dueTime = args.due_time == null ? null : String(args.due_time).trim();
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+      && !Number.isNaN(Date.parse(dueDate + "T00:00:00Z"))
+      && new Date(dueDate + "T00:00:00Z").toISOString().slice(0, 10) === dueDate;
+    if (!title) return { error: "Geef een titel op voordat ik de taak aanmaak." };
+    if (!validDate) return { error: "Er is een geldige deadline nodig (YYYY-MM-DD). Vraag de gebruiker om de deadline; verzin deze niet." };
+    if (dueTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) return { error: "De tijd moet HH:MM zijn." };
+    const priority = ["low", "medium", "high"].includes(String(args.priority)) ? args.priority : "medium";
+    const { data, error } = await db.from("tasks").insert({
+      user_id: userId, title, description: args.description ?? null,
+      due_date: dueDate, due_time: dueTime, priority,
+    }).select("id, title, due_date, due_time, priority").single();
+    if (error) {
+      console.error(JSON.stringify({ event: "grutto_ai_write_failed", tool: name, code: error.code || null, message: error.message.slice(0, 240) }));
+      return { error: "Taak niet opgeslagen: " + error.message };
+    }
+    return { success: true, data };
   }
   if (name === "complete_task") {
     const done = args.completed !== false;
     const { data, error } = await db.from("tasks").update({ completed: done, completed_at: done ? new Date().toISOString() : null }).eq("id", args.task_id).eq("user_id", userId).select("id, title, completed").maybeSingle();
-    return error ? { error: error.message } : data ? { data } : { error: "Taak niet gevonden" };
+    return error ? { error: error.message } : data ? { success: true, data } : { error: "Taak niet gevonden" };
   }
   if (name === "list_calendar_events") {
     return await listCalendarEventsForUser(db, userId, args, SUPABASE_URL, SERVICE_ROLE);
   }
   if (name === "create_calendar_event") {
-    const { data, error } = await db.from("calendar_events").insert({ user_id: userId, title: args.title, start_time: args.start_time, end_time: args.end_time, description: args.description ?? null, location: args.location ?? null, all_day: args.all_day ?? false, ...(args.event_type ? { event_type: args.event_type } : {}) }).select("id, title, start_time, end_time").single();
-    return error ? { error: error.message } : { data };
+    const title = String(args.title || "").trim().slice(0, 180);
+    const start = String(args.start_time || "").trim();
+    const end = String(args.end_time || "").trim();
+    const allDay = args.all_day === true;
+    const validAllDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && !Number.isNaN(Date.parse(value + "T00:00:00Z"))
+      && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+    const validTimed = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+      && Number.isFinite(Date.parse(value));
+    if (!title) return { error: "Geef een titel op voordat ik de agenda-afspraak aanmaak." };
+    if (allDay ? (!validAllDay(start) || !validAllDay(end)) : (!validTimed(start) || !validTimed(end))) {
+      return { error: allDay ? "Gebruik geldige datums voor de hele-dagafspraak." : "Gebruik ISO-datums met tijdzone voor begin en einde." };
+    }
+    if (Date.parse(end) <= Date.parse(start)) return { error: "De eindtijd moet na de begintijd liggen." };
+    const { data, error } = await db.from("calendar_events").insert({
+      user_id: userId, title, start_time: start, end_time: end,
+      description: args.description ?? null, location: args.location ?? null,
+      all_day: allDay, ...(args.event_type ? { event_type: args.event_type } : {}),
+    }).select("id, title, start_time, end_time, all_day").single();
+    if (error) {
+      console.error(JSON.stringify({ event: "grutto_ai_write_failed", tool: name, code: error.code || null, message: error.message.slice(0, 240) }));
+      return { error: "Agenda-afspraak niet opgeslagen: " + error.message };
+    }
+    return { success: true, data };
   }
   if (name === "list_notes") {
     let q = db.from("notes").select("id, title, content, folder_name, is_pinned, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(50);
@@ -1911,19 +1946,46 @@ Deno.serve(async (req) => {
       const toolCalls = msg.tool_calls;
       if (toolCalls?.length && !isLastRound) {
         convo.push({ role: "assistant", content: msg.content ?? "", tool_calls: toolCalls });
-        for (const call of toolCalls) {
-          let args: any = {};
-          let result: any;
+        const mutatingTools = new Set([
+          "create_study_set", "update_study_set", "save_exam_goals",
+          "create_task", "complete_task", "create_calendar_event", "create_note",
+        ]);
+        const parsedCalls = toolCalls.map((call: any) => ({
+          call,
+          name: String(call.function?.name || ""),
+          args: JSON.parse(call.function?.arguments ?? "{}"),
+        }));
+        const executeOne = async (item: any) => {
+          const startedAt = performance.now();
           try {
-            args = JSON.parse(call.function?.arguments ?? "{}");
-            setProgress(progressLabelForTool(String(call.function?.name || ""), args));
-            result = await runTool(call.function?.name, args, userId, whiteboard, examContext);
+            const result = await runTool(item.name, item.args, userId, whiteboard, examContext);
+            console.info(JSON.stringify({
+              event: "grutto_ai_tool_latency", tool: item.name,
+              duration_ms: Math.round(performance.now() - startedAt),
+              result_bytes: JSON.stringify(result ?? null).length,
+              failed: Boolean(result?.error),
+            }));
+            return { ...item, result };
           } catch (error) {
             const message = error instanceof Error ? error.message : "Onbekende fout";
-            console.error(JSON.stringify({ event: "grutto_ai_tool_error", tool: call.function?.name || "unknown", message: message.slice(0, 300) }));
-            result = { error: "Deze Grutto-gegevens of actie konden niet worden verwerkt. " + message.slice(0, 300) };
+            console.error(JSON.stringify({ event: "grutto_ai_tool_error", tool: item.name || "unknown", message: message.slice(0, 300) }));
+            return { ...item, result: { error: "Deze Grutto-gegevens of actie konden niet worden verwerkt. " + message.slice(0, 300) } };
           }
-          if (call.function?.name === "start_exam_practice" && (result as any)?.app_action?.type === "start_exam_practice") {
+        };
+        let executedCalls: any[];
+        const independentReads = parsedCalls.length > 1 && parsedCalls.every((item: any) => !mutatingTools.has(item.name));
+        if (independentReads) {
+          setProgress("Je Grutto-gegevens ophalen");
+          executedCalls = await Promise.all(parsedCalls.map(executeOne));
+        } else {
+          executedCalls = [];
+          for (const item of parsedCalls) {
+            setProgress(progressLabelForTool(item.name, item.args));
+            executedCalls.push(await executeOne(item));
+          }
+        }
+        for (const { call, name, args, result } of executedCalls) {
+          if (name === "start_exam_practice" && (result as any)?.app_action?.type === "start_exam_practice") {
             appActions.push((result as any).app_action);
           }
           const items = (result?.results ?? []) as any[];
@@ -1931,14 +1993,14 @@ Deno.serve(async (req) => {
             const key = (r.link || r.title || "").toString().toLowerCase();
             if (key && !seenLinks.has(key)) { seenLinks.add(key); allResults.push(r); }
           }
-          if (call.function?.name === "create_study_set" || call.function?.name === "update_study_set") {
+          if (name === "create_study_set" || name === "update_study_set") {
             if ((result as any)?.id) {
               studySetActions.push({ id: (result as any).id, title: (result as any).title, emoji: (result as any).emoji, action: (result as any).action });
             } else if ((result as any)?.error) {
               studySetErrors.push(String((result as any).error));
             }
           }
-          searchLog.push({ tool: call.function?.name, args, count: items.length });
+          searchLog.push({ tool: name, args, count: items.length });
           const extraFields = Object.fromEntries(
             Object.entries(result || {}).filter(([key]) =>
               !["error", "sets", "data", "id", "title", "action", "cards", "results", "total"].includes(key)
