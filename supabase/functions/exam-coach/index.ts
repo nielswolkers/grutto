@@ -144,6 +144,44 @@ function sourceContentPart(source: any) {
   return { type: "text", text: "[Leesbare bron: " + source.url + "]\n" + source.text };
 }
 
+function normalizeExamQuestionNumber(value: string) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function readExamQuestionHeading(line: string): string | null {
+  const clean = String(line || "").trim();
+  if (!clean || clean.length > 240) return null;
+  const scoreFirst = clean.match(/^\d{1,2}\s*p(?:unten)?\s+(\d{1,3}[a-z]?)\b/i);
+  if (scoreFirst) return normalizeExamQuestionNumber(scoreFirst[1]);
+  const numberFirst = clean.match(/^(?:vraag\s*)?(\d{1,3}[a-z]?)\s*(?:[.):]|(?=\s+\d{1,2}\s*p(?:unten)?\b)|$)/i);
+  return numberFirst ? normalizeExamQuestionNumber(numberFirst[1]) : null;
+}
+
+function extractExamQuestionSection(sourceText: string, questionNumber: string, maxChars = 6500) {
+  const target = normalizeExamQuestionNumber(questionNumber);
+  if (!target || !sourceText) return "";
+  const lines = String(sourceText).replace(/\r/g, "").split("\n");
+  const starts: number[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    if (readExamQuestionHeading(lines[index]) === target) starts.push(index);
+  }
+  if (!starts.length) return "";
+  const titleScore = (line: number) => lines.slice(Math.max(0, line - 5), Math.min(lines.length, line + 8))
+    .join(" ").toLowerCase().split(/\s+/).filter((word) => word.length > 4).length;
+  const start = starts.sort((a, b) => titleScore(b) - titleScore(a))[0];
+  const endLimit = Math.min(lines.length, start + 140);
+  let end = endLimit;
+  for (let index = start + 1; index < endLimit; index++) {
+    const nextNumber = readExamQuestionHeading(lines[index]);
+    if (nextNumber && nextNumber !== target) {
+      end = index;
+      break;
+    }
+  }
+  const excerpt = lines.slice(Math.max(0, start - 4), end).join("\n").trim();
+  return excerpt.length >= 30 ? excerpt.slice(0, maxChars) : "";
+}
+
 
 const FORMULA_OUTPUT_GUIDANCE = String.raw`
 FORMULENOTATIE: gebruik volledige, correcte wiskundige en natuurwetenschappelijke notatie wanneer die inhoudelijk helpt. Forceer geen formules als gewone uitleg duidelijker is.
@@ -181,6 +219,7 @@ function calculateCeGrade(score: number, maximum: number, nTerm: number): number
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const json = (body: any, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  let requestedMode = "";
   try {
     const authHeader = req.headers.get("Authorization");
     const verifier = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -189,6 +228,7 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const validModes = ["find", "review", "explain", "exam-chat", "source-page", "grade-exam"];
     const mode = validModes.includes(String(body.mode)) ? String(body.mode) : "explain";
+    requestedMode = mode;
 
     // This route is intentionally isolated from scholar-chat and every other Grutto data source.
     // It may load only the authenticated user's selected exam session and the exact selected item.
@@ -225,13 +265,30 @@ Deno.serve(async (req) => {
       const markingUrl = String(selectedItem.markingUrl || selectedItem.marking_url || "").trim();
       if (!questionUrl) return json({ error: "De bron van deze examenopgave ontbreekt." }, 400);
 
-      const questionSource = await fetchSource(questionUrl);
-      const resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
-      const markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
+      let questionSource: any;
+      let markingSource: any = null;
+      let resolvedMarkingUrl = markingUrl;
+      try {
+        questionSource = await fetchSource(questionUrl);
+        resolvedMarkingUrl = markingUrl || (questionSource as any).answerUrl || "";
+        markingSource = resolvedMarkingUrl ? await fetchSource(resolvedMarkingUrl) : null;
+      } catch {
+        return json({
+          in_scope: true,
+          answer: "Ik kan de examenbron of bijbehorende uitwerking op dit moment niet ophalen. Controleer je internetverbinding en probeer het opnieuw.",
+          source_note: "",
+          difficulty_logged: false,
+        });
+      }
       const embeddedModelAnswer = questionSource.kind === "text"
         && /uitwerking|modelantwoord|antwoordmodel|correcte uitwerking|oplossing stap/i.test(String(questionSource.text || ""));
       if (!markingSource && !embeddedModelAnswer) {
-        return json({ error: "Voor deze opgave is geen leesbaar uitwerkingenmodel beschikbaar. De afgeschermde examencoach kan daarom geen betrouwbare uitleg geven." }, 422);
+        return json({
+          in_scope: true,
+          answer: "Voor deze opgave is geen gekoppeld uitwerkingenmodel gevonden. Ik kan de officiële oplossingsstappen daarom niet betrouwbaar uitleggen. Controleer of de juiste examenversie is gekoppeld.",
+          source_note: "",
+          difficulty_logged: false,
+        });
       }
 
       const questionNumber = String(selectedItem.number || "").slice(0, 80);
@@ -264,8 +321,19 @@ Deno.serve(async (req) => {
         ? String(sourceMessages[1]?.content || "").trim()
         : questionDocumentText;
       if (!questionDocumentText || !markingDocumentText) {
-        return json({ error: "De examenbron of het uitwerkingenmodel kon niet als leesbare tekst worden verwerkt." }, 422);
+        return json({
+          in_scope: true,
+          answer: "De examenopgave of uitwerking kon niet naar leesbare tekst worden omgezet. Probeer het nog een keer; ik verzin geen ontbrekende oplossingsstappen.",
+          source_note: "",
+          difficulty_logged: false,
+        });
       }
+
+      const questionSection = extractExamQuestionSection(questionDocumentText, String(selectedItem.number || ""));
+      const markingSection = extractExamQuestionSection(markingDocumentText, String(selectedItem.number || ""));
+      const hasTargetedSections = questionSection.length >= 40 && markingSection.length >= 20;
+      const extractionQuestionText = hasTargetedSections ? questionSection : questionDocumentText;
+      const extractionMarkingText = hasTargetedSections ? markingSection : markingDocumentText;
 
       // Scope is checked against the selected exam and the student's words only.
       // General Cito/correction instructions are deliberately not part of this check.
@@ -317,8 +385,9 @@ Deno.serve(async (req) => {
               "Je bent een nauwkeurige documentextractor voor een Nederlandse centrale-examenvraag.",
               "Je taak is UITSLUITEND de originele inhoud te selecteren; geef zelf nog geen uitleg, beoordeling of samenvatting.",
               "De geselecteerde vraag heeft nummer: " + questionNumber + ".",
-              "Zoek in het document EXAMENOPGAVEN exact deze vraag en neem de volledige vraagtekst, relevante voorafgaande context, subvragen en bijbehorende figuur-/tabelbijschriften over.",
-              "Zoek in het document OFFICIEEL CORRECTIEVOORSCHRIFT exact het antwoordmodel bij hetzelfde vraagnummer. Neem alleen de inhoudelijke antwoordcriteria, stappen, eventuele voorbeeldantwoorden en de bij die vraag horende opmerkingen over.",
+              "De documenten kunnen al zijn teruggebracht tot de regels rond één vraagnummer. Als de tekst begint met een score zoals '2p " + questionNumber + "', behandel dan het tweede getal als vraagnummer. In het correctievoorschrift kan het nummer vóór de score staan.",
+              "Zoek in EXAMENOPGAVEN uitsluitend de volledige tekst van vraag " + questionNumber + ", inclusief alle antwoordopties, instructiewoorden, voorafgaande context en bijbehorende figuur-/tabelgegevens.",
+              "Zoek in OFFICIEEL CORRECTIEVOORSCHRIFT uitsluitend de oplossingsstappen en inhoudelijke beoordelingscriteria bij vraag " + questionNumber + ". Neem geen algemene correctie-instructies, punten voor andere vragen of buurvragen over.",
               "NEGEER volledig: algemene voorbladen, correctie-instructies, regels voor examinatoren, uitleg over Cito, normering, puntenregels die niet specifiek bij deze vraag horen, inhoudsopgaven en alle andere vraagnummers.",
               "Verwar een verwijzing naar vraag " + questionNumber + " in een andere passage niet met de eigenlijke genummerde vraagsectie. Gebruik het antwoordmodel met exact hetzelfde vraagnummer.",
               "Als er grafieken, tabellen, afbeeldingen, formules of gegevens worden genoemd, neem alle daadwerkelijk aanwezige labels, waarden en bijschriften over. Verzin geen gegevens die niet als tekst in de bron staan. Vermeld expliciet wanneer een figuur alleen wordt genoemd maar de inhoud niet uit de tekstextractie blijkt.",
@@ -336,8 +405,8 @@ Deno.serve(async (req) => {
               "VAK: " + subject + " · NIVEAU: " + level,
               "VRAAGNUMMER: " + questionNumber,
               "TITEL/ONDERWERP: " + questionTitle + " · " + topic,
-              "\n<<< BEGIN EXAMENOPGAVEN >>>\n" + questionDocumentText + "\n<<< EINDE EXAMENOPGAVEN >>>",
-              "\n<<< BEGIN OFFICIEEL ANTWOORDMODEL >>>\n" + markingDocumentText + "\n<<< EINDE OFFICIEEL ANTWOORDMODEL >>>",
+              "\n<<< BEGIN EXAMENOPGAVEN — UITSLUITEND VRAAG " + questionNumber + " >>>\n" + extractionQuestionText + "\n<<< EINDE EXAMENOPGAVEN >>>",
+              "\n<<< BEGIN OFFICIEEL ANTWOORDMODEL — UITSLUITEND VRAAG " + questionNumber + " >>>\n" + extractionMarkingText + "\n<<< EINDE OFFICIEEL ANTWOORDMODEL >>>",
             ].join("\n\n"),
           },
         ],
