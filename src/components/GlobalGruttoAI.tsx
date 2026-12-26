@@ -623,16 +623,30 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
       setProgressLabel("Je vraag analyseren");
       progressSequenceRef.current = 0;
       const progressTopic = `grutto-ai:progress:${threadId}`;
-      progressChannel = supabase
-        .channel(progressTopic, { config: { private: true } })
-        .on("broadcast", { event: "progress" }, ({ payload }) => {
-          const sequence = Number(payload?.sequence) || 0;
-          if (sequence > progressSequenceRef.current && typeof payload?.label === "string" && payload.label.trim()) {
-            progressSequenceRef.current = sequence;
-            setProgressLabel(payload.label);
-          }
-        })
-        .subscribe();
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(subscriptionTimeout);
+          resolve();
+        };
+        const subscriptionTimeout = window.setTimeout(finish, 900);
+        progressChannel = supabase
+          .channel(progressTopic, { config: { private: true } })
+          .on("broadcast", { event: "progress" }, ({ payload }) => {
+            const sequence = Number(payload?.sequence) || 0;
+            if (sequence > progressSequenceRef.current && typeof payload?.label === "string" && payload.label.trim()) {
+              progressSequenceRef.current = sequence;
+              setProgressLabel(payload.label);
+            }
+          })
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              finish();
+            }
+          });
+      });
 
       if (previous.length === 0) {
         const title = (prompt || names[0] || "Nieuw gesprek").slice(0, 60);
