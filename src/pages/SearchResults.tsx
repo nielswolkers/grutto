@@ -215,8 +215,7 @@ export default function SearchResults() {
           supabase
             .from("study_groups")
             .select("id, name, avatar_url, owner_id, is_public")
-            .ilike("name", pattern)
-            .eq("is_public", true)
+            .or("name.ilike." + pattern + ",bio.ilike." + pattern)
             .limit(10),
           supabase
             .from("publications")
