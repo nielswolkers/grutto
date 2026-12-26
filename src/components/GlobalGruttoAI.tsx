@@ -1013,20 +1013,14 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                     </div>
                   )}
                   {sending && (
-                    <motion.div
-                      key={progressLabel}
-                      initial={{ opacity: 0, y: 5, filter: "blur(3px)" }}
-                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                      exit={{ opacity: 0, y: -3, filter: "blur(2px)" }}
-                      transition={{ duration: 0.22, ease: "easeOut" }}
-                      className="mt-12 flex min-h-7 items-center gap-2.5"
+                    <div
+                      className="mt-12 min-h-7"
                       role="status"
                       aria-live="polite"
                       aria-atomic="true"
                     >
-                      <Sparkles className="h-[17px] w-[17px] shrink-0 text-[#4b86e8]" />
                       <span className="grutto-ai-progress-shimmer text-[15px] leading-6 font-medium">{progressLabel}</span>
-                    </motion.div>
+                    </div>
                   )}
                 </div>
 
