@@ -1721,7 +1721,8 @@ function ExamSessionRunner({
         title: examItem.title,
         domain: examItem.domain,
         max_points: examItem.maxPoints,
-        answer: finalAnswers[examItem.id]?.answer || "",
+        answer: getSubmittedExamAnswer(examItem, finalAnswers[examItem.id]?.answer || ""),
+        answer_type: examItem.answerType || "open",
       }));
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
