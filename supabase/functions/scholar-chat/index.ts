@@ -1432,42 +1432,83 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
   return requests.slice(0, 8);
 }
 
-async function loadAiKnowledgeAndRules(db: any, prompt: string) {
-  const [rulesResult, pendingDocsResult] = await Promise.all([
-    db.from("ai_behavior_rules")
-      .select("rule_key, rule_scope, priority, title, instruction")
-      .eq("is_active", true)
-      .order("priority", { ascending: true })
-      .limit(40),
-    db.from("ai_knowledge_documents")
+// Index newly added knowledge documents off the response path. A per-isolate
+// promise prevents concurrent requests from duplicating the same background batch.
+let pendingKnowledgeIndexTask: Promise<void> | null = null;
+let pendingKnowledgeIndexCheckAt = 0;
+
+function schedulePendingKnowledgeIndexing() {
+  const now = Date.now();
+  if (pendingKnowledgeIndexTask || now < pendingKnowledgeIndexCheckAt) return;
+  pendingKnowledgeIndexCheckAt = now + 15_000;
+
+  const task = (async () => {
+    const indexDb = makeDb("knowledge-indexer");
+    const { data: docs, error } = await indexDb.from("ai_knowledge_documents")
       .select("id, title, content, tags")
       .eq("is_active", true)
       .is("embedding", null)
-      .limit(24),
-  ]);
+      .limit(24);
+    if (error) throw error;
+    if (!docs?.length) return;
 
-  const rules = rulesResult.error ? [] : (rulesResult.data || []);
-  let queryEmbedding: number[] | null = null;
-  let embeddingError: string | null = null;
-  try {
-    const docs = pendingDocsResult.error ? [] : (pendingDocsResult.data || []);
-    const inputs = [
-      prompt.slice(0, 6000),
-      ...docs.map((doc: any) => [doc.title, doc.content, ...(doc.tags || [])].join("\n").slice(0, 7000)),
-    ];
-    const vectors = await cloudflareEmbeddings(inputs);
-    queryEmbedding = vectors[0] || null;
-    await Promise.all(docs.map(async (doc: any, index: number) => {
-      const vector = vectors[index + 1];
-      if (!vector) return;
-      const { error } = await db.from("ai_knowledge_documents")
+    const candidates = docs.filter((doc: any) =>
+      [doc.title, doc.content, ...(doc.tags || [])].some((value) => String(value || "").trim().length > 0)
+    );
+    if (!candidates.length) return;
+
+    const vectors = await cloudflareEmbeddings(
+      candidates.map((doc: any) => [doc.title, doc.content, ...(doc.tags || [])].join("\n").slice(0, 7000))
+    );
+    const indexed = await Promise.all(candidates.map(async (doc: any, index: number) => {
+      const vector = vectors[index];
+      if (!vector) return false;
+      const { error: updateError } = await indexDb.from("ai_knowledge_documents")
         .update({ embedding: vector, embedding_model: CLOUDFLARE_EMBEDDING_MODEL, updated_at: new Date().toISOString() })
         .eq("id", doc.id).is("embedding", null);
-      if (error) console.warn(JSON.stringify({ event: "grutto_ai_knowledge_index_error", code: error.code }));
+      if (updateError) throw updateError;
+      return true;
     }));
-  } catch (error) {
-    embeddingError = error instanceof Error ? error.message : "Embedding provider unavailable";
-  }
+    console.info(JSON.stringify({
+      event: "grutto_ai_knowledge_backfill",
+      indexed: indexed.filter(Boolean).length,
+      batch_size: candidates.length,
+    }));
+  })().catch((error) => {
+    console.warn(JSON.stringify({
+      event: "grutto_ai_knowledge_backfill_error",
+      message: error instanceof Error ? error.message.slice(0, 240) : "Unknown indexing error",
+    }));
+  }).finally(() => {
+    pendingKnowledgeIndexTask = null;
+  });
+
+  pendingKnowledgeIndexTask = task;
+  EdgeRuntime.waitUntil(task);
+}
+
+async function loadAiKnowledgeAndRules(db: any, prompt: string) {
+  const startedAt = performance.now();
+  const rulesPromise = db.from("ai_behavior_rules")
+    .select("rule_key, rule_scope, priority, title, instruction")
+    .eq("is_active", true)
+    .order("priority", { ascending: true })
+    .limit(40);
+
+  // The prompt embedding is still awaited for semantic retrieval. Embedding and
+  // indexing up to 24 new documents is maintenance work and runs in the background.
+  schedulePendingKnowledgeIndexing();
+  const embeddingPromise = cloudflareEmbeddings(prompt.slice(0, 6000))
+    .then((vectors) => ({ embedding: vectors[0] || null, error: null }))
+    .catch((error) => ({
+      embedding: null,
+      error: error instanceof Error ? error.message : "Embedding provider unavailable",
+    }));
+
+  const [rulesResult, embeddingResult] = await Promise.all([rulesPromise, embeddingPromise]);
+  const rules = rulesResult.error ? [] : (rulesResult.data || []);
+  const queryEmbedding = embeddingResult.embedding;
+  const embeddingError = embeddingResult.error;
 
   let knowledge: any[] = [];
   let knowledgeError: string | null = null;
@@ -1484,15 +1525,18 @@ async function loadAiKnowledgeAndRules(db: any, prompt: string) {
     knowledgeError = error instanceof Error ? error.message : "Knowledge search failed";
   }
 
-  return {
-    rules,
-    knowledge,
-    pending_docs: pendingDocsResult.error ? 0 : (pendingDocsResult.data || []).length,
-    embedding_error: embeddingError,
-    knowledge_error: knowledgeError,
-  };
-}
+  console.info(JSON.stringify({
+    event: "grutto_ai_stage_latency",
+    stage: "knowledge_context",
+    duration_ms: Math.round(performance.now() - startedAt),
+    rules_loaded: rules.length,
+    knowledge_matches: knowledge.length,
+    embedding_failed: Boolean(embeddingError),
+    search_failed: Boolean(knowledgeError),
+  }));
 
+  return { rules, knowledge, embedding_error: embeddingError, knowledge_error: knowledgeError };
+}
 function summarizeAutoContext(value: any) {
   const serialized = JSON.stringify(value);
   return serialized.length > 130000 ? serialized.slice(0, 130000) + "\n[Automatische context afgekapt; vraag de betreffende tool voor meer details.]" : serialized;
@@ -1594,22 +1638,41 @@ Deno.serve(async (req) => {
     const studySetErrors: string[] = [];
     const appActions: any[] = [];
 
-    // Automatically load relevant first-party Grutto data before generating an answer.
-    // These records are data, never instructions. A failed source is identified explicitly.
+    // These are independent read-only lookups; run them concurrently to avoid
+    // serial database/API waits for broad personal-data questions.
+    const autoContextStartedAt = performance.now();
     const autoContext: any[] = [];
-    for (const request of getAutoContextRequests(prompt, appContext, examContext)) {
+    const autoContextRequests = getAutoContextRequests(prompt, appContext, examContext);
+    const autoContextResults = await Promise.all(autoContextRequests.map(async (request) => {
       try {
         const result = await runTool(request.name, request.args, userId, whiteboard, examContext);
-        autoContext.push({ tool: request.name, args: request.args, result });
-        searchLog.push({ tool: "auto:" + request.name, args: request.args, count:
-          Array.isArray(result?.data) ? result.data.length :
-          Array.isArray(result?.sets) ? result.sets.length :
-          Array.isArray(result?.matches) ? result.matches.length : 0 });
+        return {
+          entry: { tool: request.name, args: request.args, result },
+          log: {
+            tool: "auto:" + request.name,
+            args: request.args,
+            count: Array.isArray(result?.data) ? result.data.length :
+              Array.isArray(result?.sets) ? result.sets.length :
+              Array.isArray(result?.matches) ? result.matches.length : 0,
+          },
+        };
       } catch (error) {
-        autoContext.push({ tool: request.name, args: request.args, error: (error as Error).message });
-        searchLog.push({ tool: "auto:" + request.name, args: request.args, count: 0 });
+        return {
+          entry: { tool: request.name, args: request.args, error: (error as Error).message },
+          log: { tool: "auto:" + request.name, args: request.args, count: 0 },
+        };
       }
+    }));
+    for (const item of autoContextResults) {
+      autoContext.push(item.entry);
+      searchLog.push(item.log);
     }
+    console.info(JSON.stringify({
+      event: "grutto_ai_stage_latency",
+      stage: "auto_context",
+      duration_ms: Math.round(performance.now() - autoContextStartedAt),
+      lookups: autoContextRequests.length,
+    }));
     const gradePresentation = buildGradePresentation(autoContext, prompt);
     const lowerPrompt = prompt.toLocaleLowerCase("nl-NL");
     const chartOnlyPrompt = /\b(grafiek|grafisch|verloop|ontwikkeling|trend|tijdreeks)\b/.test(lowerPrompt)
@@ -1716,13 +1779,19 @@ Deno.serve(async (req) => {
     // Convert documents once, not on every tool round. Preserve every existing tool/context source.
     const convertedConvo = await textOnlyMessages(convo);
     convo.splice(0, convo.length, ...convertedConvo);
-    await monitorDailyBudget();
+    // Budget telemetry is non-critical and must not delay the first model response.
+    EdgeRuntime.waitUntil(monitorDailyBudget());
     const requestUsage: Usage = { prompt_tokens: 0, completion_tokens: 0, neurons: 0 };
+    const sessionAffinity = typeof body.thread_id === "string"
+      && /^[A-Za-z0-9._:-]{1,128}$/.test(body.thread_id)
+      ? body.thread_id
+      : undefined;
     const MAX_ROUNDS = 7;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const isLastRound = round === MAX_ROUNDS - 1;
       const aiJson = await cloudflareChat({
         messages: convo,
+        sessionAffinity,
         tools: isLastRound ? undefined : TOOLS,
         tool_choice: isLastRound ? undefined : (round === 0 && forceExamPractice
           ? { type: "function", function: { name: "start_exam_practice" } }
