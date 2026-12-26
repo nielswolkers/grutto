@@ -88,10 +88,8 @@ serve(async (req) => {
     }
 
     const calendars = await calendarsResponse.json();
-    const allEvents: any[] = [];
-
-    // Fetch events from all calendars
-    for (const calendar of calendars.items || []) {
+    // Calendars are independent: fetch them concurrently instead of serially.
+    const calendarResults = await Promise.all((calendars.items || []).map(async (calendar: any) => {
       try {
         const eventsUrl = new URL(
           `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar.id)}/events`
@@ -99,7 +97,6 @@ serve(async (req) => {
         eventsUrl.searchParams.set("maxResults", "250");
         eventsUrl.searchParams.set("singleEvents", "true");
         eventsUrl.searchParams.set("orderBy", "startTime");
-        
         if (time_min) eventsUrl.searchParams.set("timeMin", time_min);
         if (time_max) eventsUrl.searchParams.set("timeMax", time_max);
 
@@ -107,27 +104,26 @@ serve(async (req) => {
           headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(12_000),
         });
-
-        if (eventsResponse.ok) {
-          const eventsData = await eventsResponse.json();
-          for (const event of eventsData.items || []) {
-            if (event.status !== "cancelled") {
-              allEvents.push({
-                id: event.id,
-                title: event.summary || "(Geen titel)",
-                start: event.start?.dateTime || event.start?.date,
-                end: event.end?.dateTime || event.end?.date,
-                allDay: !event.start?.dateTime,
-                calendarName: calendar.summary,
-                calendarColor: calendar.backgroundColor,
-              });
-            }
-          }
+        if (!eventsResponse.ok) {
+          console.warn("Google Calendar events request failed:", eventsResponse.status);
+          return [];
         }
-      } catch (e) {
-        console.error(`Failed to fetch events for calendar ${calendar.id}:`, e);
+        const eventsData = await eventsResponse.json();
+        return (eventsData.items || []).filter((event: any) => event.status !== "cancelled").map((event: any) => ({
+          id: event.id,
+          title: event.summary || "(Geen titel)",
+          start: event.start?.dateTime || event.start?.date,
+          end: event.end?.dateTime || event.end?.date,
+          allDay: !event.start?.dateTime,
+          calendarName: calendar.summary,
+          calendarColor: calendar.backgroundColor,
+        }));
+      } catch (error) {
+        console.error("Google Calendar calendar fetch failed:", error instanceof Error ? error.message : "unknown");
+        return [];
       }
-    }
+    }));
+    const allEvents: any[] = calendarResults.flat();
 
     return new Response(
       JSON.stringify({ events: allEvents, new_token: token !== access_token ? token : null, new_token_expiry: tokenExpiresAt }),
