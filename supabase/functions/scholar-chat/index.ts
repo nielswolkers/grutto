@@ -290,6 +290,61 @@ function extractJsonObject(raw: string) {
   return JSON.parse(cleaned);
 }
 
+
+function containsCjkText(value: unknown): boolean {
+  return typeof value === "string" && /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u.test(value);
+}
+
+async function enforceDutchResponse(payload: any, requestUsage: Usage, sessionAffinity?: string) {
+  const followUps = Array.isArray(payload.followUps) ? payload.followUps : [];
+  const needsRepair = containsCjkText(payload.intro) || containsCjkText(payload.comparison)
+    || followUps.some((value: unknown) => containsCjkText(value));
+  if (!needsRepair) return payload;
+
+  try {
+    const repair = await cloudflareChat({
+      sessionAffinity,
+      max_completion_tokens: 3000,
+      messages: [
+        {
+          role: "system",
+          content: "Je bent de Nederlandstalige eindredacteur van Grutto. Herschrijf uitsluitend de aangeleverde zichtbare antwoordtekst in vloeiend, grammaticaal correct en natuurlijk Nederlands. Verwijder onbedoelde Chinese tekens en spontane taalwisselingen. Behoud feiten, cijfers, vaktermen, nuance en betekenis exact; voeg niets toe en verander geen gegevens. Geef alleen geldig JSON terug met de velden intro (string), comparison (string) en followUps (array van strings).",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            intro: String(payload.intro || ""),
+            comparison: String(payload.comparison || ""),
+            followUps,
+          }),
+        },
+      ],
+    });
+    requestUsage.prompt_tokens += repair.usage.prompt_tokens;
+    requestUsage.completion_tokens += repair.usage.completion_tokens;
+    requestUsage.neurons = requestUsage.neurons !== null && repair.usage.neurons !== null
+      ? requestUsage.neurons + repair.usage.neurons : null;
+    const fixed = extractJsonObject(repair.choices?.[0]?.message?.content || "{}");
+    const nextIntro = typeof fixed.intro === "string" ? fixed.intro.trim() : "";
+    const nextComparison = typeof fixed.comparison === "string" ? fixed.comparison.trim() : "";
+    const nextFollowUps = Array.isArray(fixed.followUps) ? fixed.followUps.filter((item: unknown) => typeof item === "string").slice(0, 3) : [];
+    if (containsCjkText(nextIntro) || containsCjkText(nextComparison) || nextFollowUps.some(containsCjkText)) {
+      throw new Error("Dutch language repair still contained CJK text");
+    }
+    payload.intro = nextIntro;
+    payload.comparison = nextComparison;
+    payload.followUps = nextFollowUps;
+    console.info(JSON.stringify({ event: "grutto_ai_language_repair", status: "repaired" }));
+    return payload;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "grutto_ai_language_repair", status: "fallback", message: error instanceof Error ? error.message.slice(0, 160) : "repair_failed" }));
+    payload.intro = "Ik kon mijn antwoord niet betrouwbaar in het Nederlands afronden. Stel je vraag nogmaals; je opgeslagen gegevens en uitgevoerde acties blijven behouden.";
+    payload.comparison = "";
+    payload.followUps = [];
+    return payload;
+  }
+}
+
 // ============== Study set tools (#17, #18) ==============
 function makeDb(userId: string) {
   return createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
@@ -2167,6 +2222,10 @@ Deno.serve(async (req) => {
         payload.comparison = [payload.comparison, "Niet alle gevraagde wijzigingen zijn gelukt: " + studySetErrors.join("; ")].filter(Boolean).join("\n\n");
       } else if (forceStudySetCreation && !mergedSets.length) {
         payload.intro = "Ik heb nog geen studieset opgeslagen: de aanmaakactie is niet door de database bevestigd. Geef eventueel het gewenste vak erbij, dan kan ik de set aan het juiste vak koppelen.";
+      }
+
+      if (!/(?:中文|汉语|chinese|in het chinees)/i.test(prompt)) {
+        await enforceDutchResponse(payload, requestUsage, sessionAffinity);
       }
 
       return new Response(JSON.stringify({ ...payload, ai_usage: requestUsage, search: { rounds: searchLog.length, log: searchLog, totalCandidates: allResults.length } }),
