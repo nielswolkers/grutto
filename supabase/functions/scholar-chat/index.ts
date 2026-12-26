@@ -1545,7 +1545,7 @@ function summarizeAutoContext(value: any) {
 
 // Live progress is broadcast only to the authenticated owner of this thread.
 // The channel is private and the database SELECT policy checks scholar_threads ownership.
-async function publishGruttoProgress(threadId: string, label: string) {
+async function publishGruttoProgress(threadId: string, label: string, sequence: number) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(threadId)) return;
   try {
     await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
@@ -1558,7 +1558,7 @@ async function publishGruttoProgress(threadId: string, label: string) {
         messages: [{
           topic: `grutto-ai:progress:${threadId}`,
           event: "progress",
-          payload: { label },
+          payload: { label, sequence: progressSequence },
           private: true,
         }],
       }),
@@ -1678,8 +1678,12 @@ Deno.serve(async (req) => {
         .select("id").eq("id", progressThreadId).eq("user_id", userId).maybeSingle();
       canPublishProgress = Boolean(ownedProgressThread);
     }
+    let progressSequence = 0;
     const setProgress = (label: string) => {
-      if (canPublishProgress) void publishGruttoProgress(progressThreadId, label);
+      if (canPublishProgress) {
+        progressSequence += 1;
+        void publishGruttoProgress(progressThreadId, label, progressSequence);
+      }
     };
     setProgress("Je vraag analyseren");
 
