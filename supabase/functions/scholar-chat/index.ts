@@ -2075,8 +2075,8 @@ Deno.serve(async (req) => {
           });
           const intro = createdTasks.length
             ? "Ik heb " + createdTasks.length + " van " + parsedCalls.length + " taken opgeslagen:"
-              + "\\n\\n" + taskLines.join("\\n")
-              + (taskErrors.length ? "\\n\\nNiet gelukt: " + taskErrors.join("; ") : "")
+              + "\n\n" + taskLines.join("\n")
+              + (taskErrors.length ? "\n\nNiet gelukt: " + taskErrors.join("; ") : "")
             : "Ik kon de taken niet opslaan: " + (taskErrors.join("; ") || "de database heeft geen opgeslagen taken bevestigd.");
           setProgress("Je taken zijn opgeslagen");
           return new Response(JSON.stringify({
