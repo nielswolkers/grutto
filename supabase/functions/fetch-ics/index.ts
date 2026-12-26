@@ -1,4 +1,5 @@
 const allowedOrigins = new Set([
+  "https://gruttostudy.pages.dev",
   "https://grutto-2yd.pages.dev",
   "https://grutto.pages.dev",
   "http://localhost:5173",
@@ -8,7 +9,7 @@ const allowedOrigins = new Set([
 function corsHeaders(origin: string | null) {
   const allowedOrigin = origin && allowedOrigins.has(origin)
     ? origin
-    : "https://grutto-2yd.pages.dev";
+    : "https://gruttostudy.pages.dev";
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
