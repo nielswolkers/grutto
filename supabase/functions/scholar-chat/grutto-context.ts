@@ -201,21 +201,25 @@ function parseCalendarIcs(content: string, provider: string, displayName: string
 
 export async function listCalendarEventsForUser(db: any, userId: string, args: any, supabaseUrl: string, serviceRole: string) {
   const now = new Date();
-  const from = args.from || new Date(now.getTime() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString();
-  const to = args.to || new Date(now.getTime() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString();
+  // Keep the default AI agenda window useful and bounded; callers can request a wider range explicitly.
+  const from = args.from || new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  const to = args.to || new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000).toISOString();
 
-  const [localResult, tasksResult, connectionsResult] = await Promise.all([
+  const [localResult, tasksResult, connectionsResult, googleConnectionsResult] = await Promise.all([
     db.from("calendar_events").select("id, title, description, start_time, end_time, all_day, location, event_type, color")
       .eq("user_id", userId).gte("start_time", from).lte("start_time", to).order("start_time").limit(1500),
     db.from("tasks").select("id, title, description, due_date, due_time, completed, priority, add_to_calendar")
       .eq("user_id", userId).eq("completed", false).eq("add_to_calendar", true).order("due_date").limit(1500),
     db.from("calendar_connections").select("provider, display_name, ics_url").eq("user_id", userId),
+    db.from("google_calendar_connections").select("id, google_email, google_name, access_token, refresh_token")
+      .eq("user_id", userId),
   ]);
 
   const errors: string[] = [];
   if (localResult.error) errors.push("Grutto-agenda: " + localResult.error.message);
   if (tasksResult.error) errors.push("Agenda-taken: " + tasksResult.error.message);
   if (connectionsResult.error) errors.push("Agenda-koppelingen: " + connectionsResult.error.message);
+  if (googleConnectionsResult.error) errors.push("Google Calendar-koppelingen: " + googleConnectionsResult.error.message);
 
   const events: any[] = (localResult.data || []).map((event: any) => ({
     id: event.id, title: event.title, description: event.description,
@@ -232,20 +236,54 @@ export async function listCalendarEventsForUser(db: any, userId: string, args: a
     });
   }
 
-  const icsResults = await Promise.all((connectionsResult.data || []).map(async (connection: any) => {
-    try {
-      const response = await edgeFunctionRequest(supabaseUrl, serviceRole, "fetch-ics", { url: connection.ics_url });
-      return parseCalendarIcs(response.content || "", connection.provider || "external", connection.display_name, from, to);
-    } catch (error) {
-      errors.push((connection.provider || "Externe agenda") + ": " + (error as Error).message);
-      return [];
-    }
-  }));
+  const [icsResults, googleResults] = await Promise.all([
+    Promise.all((connectionsResult.data || []).map(async (connection: any) => {
+      try {
+        const response = await edgeFunctionRequest(supabaseUrl, serviceRole, "fetch-ics", { url: connection.ics_url });
+        return parseCalendarIcs(response.content || "", connection.provider || "external", connection.display_name, from, to);
+      } catch (error) {
+        errors.push((connection.provider || "Externe agenda") + ": " + (error as Error).message);
+        return [];
+      }
+    })),
+    Promise.all((googleConnectionsResult.data || []).map(async (connection: any) => {
+      try {
+        const response = await edgeFunctionRequest(supabaseUrl, serviceRole, "google-calendar-events", {
+          access_token: connection.access_token,
+          refresh_token: connection.refresh_token,
+          time_min: from,
+          time_max: to,
+        });
+        if (response.new_token) {
+          const { error: updateError } = await db.from("google_calendar_connections")
+            .update({
+              access_token: response.new_token,
+              token_expiry: response.new_token_expiry || new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", connection.id).eq("user_id", userId);
+          if (updateError) errors.push("Google Calendar-token vernieuwd maar niet opgeslagen: " + updateError.message);
+        }
+        return (response.events || []).map((event: any) => ({
+          id: "google-" + String(event.id || ""),
+          title: event.title || "(Geen titel)",
+          start_time: event.start,
+          end_time: event.end,
+          all_day: event.allDay === true,
+          location: null,
+          event_type: "google_calendar",
+          color: event.calendarColor || null,
+          calendar_name: event.calendarName || connection.google_name || connection.google_email || "Google Calendar",
+          source: "google_calendar",
+        }));
+      } catch (error) {
+        errors.push("Google Calendar (" + (connection.google_email || "gekoppeld account") + "): " + (error as Error).message);
+        return [];
+      }
+    })),
+  ]);
   for (const imported of icsResults) events.push(...imported);
-
-  // Google Calendar API data is deliberately excluded from AI context.
-  // Google events remain available in the user's Agenda page through its dedicated UI flow.
-
+  for (const imported of googleResults) events.push(...imported);
 
   const seen = new Set<string>();
   const unique = events.filter((event) => {
@@ -262,7 +300,9 @@ export async function listCalendarEventsForUser(db: any, userId: string, args: a
       grutto_events: localResult.data?.length || 0,
       task_deadlines: tasksResult.data?.length || 0,
       external_calendar_connections: connectionsResult.data?.length || 0,
-      google_calendar_included_in_ai_context: false,
+      google_calendar_connections: googleConnectionsResult.data?.length || 0,
+      google_calendar_events: googleResults.reduce((total: number, rows: any[]) => total + rows.length, 0),
+      google_calendar_included_in_ai_context: (googleConnectionsResult.data || []).length > 0,
     },
     errors,
     window: { from, to, timezone: "Europe/Amsterdam" },
