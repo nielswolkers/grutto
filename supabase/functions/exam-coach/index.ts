@@ -149,7 +149,7 @@ function normalizeExamQuestionNumber(value: string) {
 }
 
 function readExamQuestionHeading(line: string): string | null {
-  const clean = String(line || "").trim();
+  const clean = String(line || "").trim().replace(/^#{1,6}\s*/, "").replace(/^[>*•\-]+\s*/, "");
   if (!clean || clean.length > 240) return null;
   const scoreFirst = clean.match(/^\d{1,2}\s*p(?:unten)?\s+(\d{1,3}[a-z]?)\b/i);
   if (scoreFirst) return normalizeExamQuestionNumber(scoreFirst[1]);
@@ -422,15 +422,65 @@ Deno.serve(async (req) => {
           question_number: questionNumber,
           question_found: selectedQuestionText.length >= 20,
           marking_found: selectedAnswerModel.length >= 10,
+          used_targeted_sections: hasTargetedSections,
+          question_excerpt_chars: questionSection.length,
+          marking_excerpt_chars: markingSection.length,
         }));
-        return json({
-          error: "Ik kan de exacte vraag en het bijbehorende antwoordmodel niet betrouwbaar uit de bronbestanden isoleren. Daarom geef ik geen algemene of verzonnen uitleg. Controleer of de juiste examenversie is geselecteerd.",
-          code: "exam_source_extraction_failed",
-        }, 422);
+
+        // A second, smaller extraction attempt is useful when the first response
+        // is not valid JSON or misses the exact question / marking answer.
+        if (hasTargetedSections) {
+          const retryResult = await cloudflareChat({
+            max_completion_tokens: 1800,
+            messages: [
+              {
+                role: "system",
+                content: [
+                  "Je haalt één bestaande Nederlandse examenvraag en uitsluitend het bijbehorende officiële antwoordmodel uit twee korte bronfragmenten.",
+                  "De vraag heeft nummer " + questionNumber + ". De bron is al per vraag verkleind. Neem de vraagtekst en alle concrete antwoordopties volledig over.",
+                  "Neem uit het antwoordmodel de inhoudelijke modelstappen en criteria over. first_step_excerpt is de eerste inhoudelijke stap of, als er geen stappen zijn, het eerste inhoudelijke criterium.",
+                  "Verwar score-aanduidingen niet met vraagnummering: '2p " + questionNumber + "' betekent 2 punten bij vraag " + questionNumber + ".",
+                  "Als de passages niet aantoonbaar bij dit vraagnummer horen, zet found=false. Verzin geen gegevens.",
+                  'Antwoord uitsluitend als JSON met exact: found, question_extract, official_answer_model, first_step_excerpt, figure_and_data, extraction_note.',
+                ].join("\n"),
+              },
+              {
+                role: "user",
+                content: [
+                  "VAK: " + subject + " · NIVEAU: " + level + " · VRAAGNUMMER: " + questionNumber,
+                  "<<< EXAMENOPGAVE >>>\n" + questionSection,
+                  "<<< OFFICIEEL ANTWOORDMODEL >>>\n" + markingSection,
+                ].join("\n\n"),
+              },
+            ],
+          });
+          try {
+            extracted = parseJson(retryResult.choices?.[0]?.message?.content || "{}");
+          } catch {
+            extracted = null;
+          }
+        }
       }
+
+      const finalQuestionText = String(extracted?.question_extract || "").trim();
+      const finalAnswerModel = String(extracted?.official_answer_model || "").trim();
+      if (extracted?.found !== true || finalQuestionText.length < 20 || finalAnswerModel.length < 10) {
+        return json({
+          in_scope: true,
+          answer: "Ik kan de exacte vraag en de bijbehorende uitwerking niet goed genoeg uit de bron halen. Ik wil geen verkeerde oplossingsstappen geven. Probeer het opnieuw of controleer of de juiste examenversie is gekoppeld.",
+          source_note: "De bronextractie van vraag " + questionNumber + " was niet betrouwbaar genoeg.",
+          difficulty_logged: false,
+        });
+      }
+      const finalFirstStep = String(extracted?.first_step_excerpt || "").trim().slice(0, 2200);
+      const finalFigureData = String(extracted?.figure_and_data || "").trim();
 
       // No web search is used here. The selected official answer model is the
       // authority; unrelated web snippets previously added noise to this narrow task.
+      const selectedQuestionText = finalQuestionText;
+      const selectedAnswerModel = finalAnswerModel;
+      const selectedFirstStep = finalFirstStep;
+      const selectedFigureData = finalFigureData;
       const latestStudentQuestion = String(chatMessages[chatMessages.length - 1]?.content || "");
       const asksForFirstStep = /eerste\s+stap|beginstap|waar\s+begin\s+ik|hoe\s+begin\s+ik/i.test(latestStudentQuestion);
       const firstStepDirective = asksForFirstStep
@@ -454,7 +504,9 @@ Deno.serve(async (req) => {
               "Verzin geen tussenstappen, getallen, grafiekwaarden, biologische processen of conclusies. Als de tekstextractie de inhoud van een benodigde figuur niet bevat, zeg dat eerlijk en leg alleen uit wat het officiële antwoordmodel wel onderbouwt.",
               "Gebruik uitsluitend de geselecteerde vraag en het officiële antwoordmodel. Gebruik geen internet, algemene correctievoorschriften of andere examenopgaven als bron.",
               "Vertel de leerling wat hij zelf moet doen en opschrijven. Als de vraag om een beoordeling of verklaring vraagt, formuleer dan de vereiste inhoud als een antwoordstructuur voor de leerling, niet als commentaar op het nakijkproces.",
-              "Antwoord in helder, natuurlijk Nederlands, zonder meta-commentaar. Wees concreet en didactisch; geen wollige inleiding. Gebruik opsomming alleen wanneer dat de stappen duidelijker maakt.",
+              "Antwoord in helder, natuurlijk Nederlands, zonder meta-commentaar. Begin direct met de inhoud en gebruik 2 tot 4 overzichtelijke alinea's.",
+              "Scheid iedere alinea met een lege regel (twee newline-tekens). Gebruik **vet** voor belangrijke begrippen of korte tussenkopjes en *cursief* spaarzaam voor nadruk.",
+              "Vermijd een muur van tekst. Vertel concreet wat de leerling moet doen, welke gegevens hij gebruikt en hoe de stap volgt uit de opgave.",
               firstStepDirective,
               "Log alleen een leerprobleem als de leerling expliciet laat merken welk concept of welke stap hij niet begrijpt. Verzin geen leerprobleem.",
               'Output uitsluitend JSON met exact: answer (string), source_note (string), learning_gap_summary (string of lege string), difficulty_tags (string array), confidence (hoog|gemiddeld|laag).',
@@ -477,9 +529,23 @@ Deno.serve(async (req) => {
       });
       let answerPayload: any;
       try { answerPayload = parseJson(answerResult.choices?.[0]?.message?.content || "{}"); }
-      catch { return json({ error: "Grutto kon geen controleerbare uitleg samenstellen. Probeer je vraag opnieuw te formuleren." }, 502); }
+      catch {
+        return json({
+          in_scope: true,
+          answer: "Grutto kon deze uitleg niet goed opmaken. Stel je vraag nog een keer; je gesprek blijft bewaard.",
+          source_note: "",
+          difficulty_logged: false,
+        });
+      }
       const answerText = String(answerPayload.answer || "").trim().slice(0, 10000);
-      if (!answerText) return json({ error: "Grutto gaf geen uitleg terug." }, 502);
+      if (!answerText) {
+        return json({
+          in_scope: true,
+          answer: "Grutto kon nog geen uitleg samenstellen. Probeer het nog een keer met een iets gerichtere vraag.",
+          source_note: "",
+          difficulty_logged: false,
+        });
+      }
 
       const learningGap = String(answerPayload.learning_gap_summary || "").trim().slice(0, 1200);
       const difficultyTags = Array.isArray(answerPayload.difficulty_tags)
@@ -973,6 +1039,19 @@ Deno.serve(async (req) => {
       marking_url: resolvedMarkingUrl || null,
     });
   } catch (error) {
+    if (requestedMode === "exam-chat") {
+      const providerResponse = providerErrorResponse(error, CORS);
+      const providerMessage = error instanceof Error ? error.message : "Grutto AI is tijdelijk niet beschikbaar.";
+      console.error("exam_chat_failed", JSON.stringify({
+        error_name: error instanceof Error ? error.name : "unknown",
+      }));
+      return json({
+        in_scope: true,
+        answer: "De uitlegservice is tijdelijk niet beschikbaar. Je vraag en gesprek zijn niet verloren. Probeer het opnieuw.",
+        source_note: providerMessage,
+        difficulty_logged: false,
+      });
+    }
     const providerResponse = providerErrorResponse(error, CORS);
     if (providerResponse) return providerResponse;
     console.error("exam-coach request failed");
