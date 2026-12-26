@@ -3,7 +3,7 @@ import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUp, BookOpen, Copy, FileText, History, Image as ImageIcon,
-  Loader2, Maximize2, Minimize2, Paperclip, Plus, RefreshCw, Share2, Sparkles, Star, ThumbsDown, ThumbsUp, X,
+  Loader2, Maximize2, Minimize2, Paperclip, Plus, RefreshCw, Share2, Star, ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
 import {
   ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend,
