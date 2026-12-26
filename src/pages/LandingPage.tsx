@@ -1,190 +1,364 @@
-import { ArrowRight, BookOpenCheck, CalendarDays, GraduationCap, Layers3, MessageCircle, Sparkles, Users } from "lucide-react";
+import {
+  ArrowRight, BookOpenCheck, CalendarDays, CheckCircle2, ChevronDown,
+  ChevronLeft, ChevronRight, Clock3, GraduationCap, Layers3, ListTodo,
+  MessageCircle, ShieldCheck, Sparkles, TrendingUp, Users,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
+
+const navItems = [
+  { label: "Overzicht", icon: BookOpenCheck },
+  { label: "Agenda", icon: CalendarDays },
+  { label: "Taken", icon: ListTodo },
+  { label: "Cijfers", icon: TrendingUp },
+  { label: "Studiesets", icon: Layers3 },
+];
+
+function AppSidebar({ active }: { active: string }) {
+  return (
+    <aside className="hidden w-[112px] shrink-0 border-r border-[#edf0ed] bg-white px-2.5 py-3 sm:block">
+      <div className="mb-5 flex items-center gap-1.5 px-1">
+        <img src={gruttoLogo} alt="" className="h-5 w-auto object-contain" />
+        <span className="text-[11px] font-bold tracking-tight text-[#23372b]">Grutto</span>
+      </div>
+      <div className="space-y-1">
+        {navItems.map(({ label, icon: Icon }) => (
+          <div
+            key={label}
+            className={
+              "flex items-center gap-1.5 rounded-lg px-2 py-2 text-[9px] font-medium " +
+              (active === label
+                ? "bg-[#edf6ef] text-[#277144]"
+                : "text-[#7b887e]")
+            }
+          >
+            <Icon className="h-3 w-3 shrink-0" />
+            <span className="truncate">{label}</span>
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+function WindowChrome({ title }: { title: string }) {
+  return (
+    <div className="flex h-8 items-center gap-2 border-b border-[#e9ede9] bg-white px-3">
+      <span className="h-2 w-2 rounded-full bg-[#f1aaa2]" />
+      <span className="h-2 w-2 rounded-full bg-[#f1cf83]" />
+      <span className="h-2 w-2 rounded-full bg-[#9bcda7]" />
+      <div className="mx-auto max-w-[58%] truncate rounded-md bg-[#f5f7f5] px-5 py-1 text-[8px] text-[#9aa39b]">
+        app.grutto.nl / {title.toLowerCase()}
+      </div>
+      <span className="w-7" />
+    </div>
+  );
+}
+
+function CijfersPreview() {
+  const bars = [
+    { label: "NL", value: 7.8, height: "72%" },
+    { label: "EN", value: 8.4, height: "82%" },
+    { label: "WI", value: 7.2, height: "64%" },
+    { label: "NA", value: 8.1, height: "77%" },
+    { label: "SK", value: 7.6, height: "69%" },
+    { label: "BI", value: 8.7, height: "87%" },
+  ];
+  const grades = [
+    { subject: "Biologie", test: "Hoofdstuk 5 · Toets", grade: "8,7", active: true },
+    { subject: "Engels", test: "Writing assignment", grade: "8,4" },
+    { subject: "Natuurkunde", test: "Practicum", grade: "8,1" },
+  ];
+
+  return (
+    <div className="overflow-hidden rounded-[18px] border border-[#e5eae5] bg-white shadow-[0_24px_70px_rgba(27,57,37,0.12)]">
+      <WindowChrome title="cijfers" />
+      <div className="flex min-h-[250px] bg-[#fafbfa]">
+        <AppSidebar active="Cijfers" />
+        <div className="min-w-0 flex-1 p-3 sm:p-4">
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8b978d]">Mijn school</p>
+              <h3 className="mt-0.5 text-sm font-semibold tracking-tight text-[#24352a] sm:text-base">Cijfers</h3>
+            </div>
+            <div className="flex items-center gap-1 rounded-full border border-[#e7ebe7] bg-white px-2 py-1 text-[8px] text-[#69776c]">
+              6 VWO <ChevronDown className="h-2.5 w-2.5" />
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-[1.25fr_.85fr]">
+            <section className="rounded-xl border border-[#e8ece8] bg-white p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[10px] font-semibold text-[#35463a]">Gemiddeldes</p>
+                <span className="text-[8px] text-[#a0aaa2]">Per vak</span>
+              </div>
+              <div className="flex h-[106px] items-end justify-around gap-2 border-b border-[#edf0ed] px-1">
+                {bars.map((bar) => (
+                  <div key={bar.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                    <span className="text-[7px] font-medium tabular-nums text-[#839087]">{bar.value.toFixed(1).replace(".", ",")}</span>
+                    <div className="flex h-[74px] w-full items-end rounded-t-[4px] bg-[#f0f5f0]">
+                      <div className="w-full rounded-t-[4px] bg-[#50a56c]" style={{ height: bar.height }} />
+                    </div>
+                    <span className="text-[7px] font-medium text-[#89958c]">{bar.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[8px] text-[#89958c]">
+                <span>Schooljaar 2026–2027</span>
+                <span className="font-medium text-[#398552]">Alle vakken</span>
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-[#e8ece8] bg-white p-3">
+              <p className="mb-2 text-[10px] font-semibold text-[#35463a]">Laatste cijfers</p>
+              <div className="space-y-2.5">
+                {grades.map((grade) => (
+                  <div key={grade.subject} className="flex items-center justify-between gap-1 border-b border-[#f0f2f0] pb-2 last:border-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-[9px] font-semibold text-[#3d4d41]">{grade.subject}</p>
+                      <p className="truncate text-[7px] text-[#9aa49c]">{grade.test}</p>
+                    </div>
+                    <span className={"text-[12px] font-bold tabular-nums " + (grade.active ? "text-white bg-[#438f5c] rounded-md px-1.5 py-1" : "text-[#334638]")}>{grade.grade}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="mt-2 flex items-center justify-between rounded-xl border border-[#e8ece8] bg-white px-3 py-2">
+            <div>
+              <p className="text-[9px] font-semibold text-[#35463a]">Aanwezigheid</p>
+              <p className="mt-0.5 text-[7px] text-[#929d94]">Dit schooljaar</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-full p-[4px]" style={{ background: "conic-gradient(#4b9b66 0 94%, #edf1ed 94% 100%)" }}>
+                <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-[7px] font-bold text-[#3d8555]">94%</div>
+              </div>
+              <span className="text-[8px] text-[#77847a]">Aanwezig</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TakenPreview() {
+  const tasks = [
+    { title: "Nederlands lezen", detail: "Hoofdstuk 4 en 5", time: "15:30", priority: "Hoog", checked: false },
+    { title: "Natuurkunde", detail: "Opgaven § 3.2", time: "16:15", priority: "Normaal", checked: false },
+    { title: "Biologie samenvatten", detail: "Cellen en weefsels", time: "17:00", priority: "Laag", checked: true },
+  ];
+  return (
+    <div className="overflow-hidden rounded-[18px] border border-[#e5eae5] bg-white shadow-[0_18px_50px_rgba(27,57,37,0.12)]">
+      <WindowChrome title="taken" />
+      <div className="flex min-h-[190px] bg-[#fafbfa]">
+        <AppSidebar active="Taken" />
+        <div className="min-w-0 flex-1 p-3 sm:p-4">
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8b978d]">Mijn planning</p>
+              <h3 className="mt-0.5 text-sm font-semibold text-[#24352a] sm:text-base">Taken</h3>
+              <p className="mt-0.5 text-[8px] capitalize text-[#98a299]">Vandaag · dinsdag 15 december</p>
+            </div>
+            <div className="flex items-center gap-1 rounded-full border border-[#e7ebe7] bg-white p-1 text-[#768278]">
+              <span className="px-1 text-[7px]">Vandaag</span>
+              <ChevronLeft className="h-3 w-3" />
+              <ChevronRight className="h-3 w-3" />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            {tasks.map((task) => (
+              <div key={task.title} className={"flex items-center gap-2 rounded-xl border bg-white px-2.5 py-2 " + (task.checked ? "border-[#edf0ed] opacity-60" : "border-[#e8ece8]")}>
+                <span className={"flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border " + (task.checked ? "border-[#4b9b66] bg-[#4b9b66] text-white" : "border-[#cbd4cc]")}>
+                  {task.checked && <CheckCircle2 className="h-3 w-3" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={"truncate text-[9px] font-semibold " + (task.checked ? "text-[#96a099] line-through" : "text-[#3b4c3f]")}>{task.title}</p>
+                  <p className="truncate text-[7px] text-[#9aa49c]">{task.detail}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="flex items-center gap-0.5 text-[7px] text-[#89958c]"><Clock3 className="h-2.5 w-2.5" />{task.time}</span>
+                  {task.priority !== "Normaal" && <span className={"rounded-full px-1.5 py-0.5 text-[7px] font-semibold " + (task.priority === "Hoog" ? "bg-[#fff0e9] text-[#b66542]" : "bg-[#f0f3f0] text-[#758078]")}>{task.priority}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center justify-between px-1 text-[7px] text-[#98a299]">
+            <span>3 taken gepland</span>
+            <span className="font-semibold text-[#438f5c]">Voortgang bekijken</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const features = [
   {
     icon: CalendarDays,
-    title: "Plan je schoolwerk",
-    description: "Breng lessen, afspraken, deadlines en taken samen in één overzichtelijke agenda.",
+    title: "Weet wat je te doen staat",
+    description: "Zet taken, deadlines en afspraken op een rij en houd grip op je planning.",
   },
   {
     icon: GraduationCap,
-    title: "Houd grip op cijfers",
-    description: "Bekijk je resultaten per vak en schooljaar en houd zicht op je voortgang.",
+    title: "Zie hoe je ervoor staat",
+    description: "Volg je cijfers per vak en krijg inzicht in je resultaten en aanwezigheid.",
   },
   {
     icon: Layers3,
-    title: "Leer op jouw manier",
-    description: "Maak studiesets en flashcards en oefen gericht met examentraining.",
-  },
-  {
-    icon: Users,
-    title: "Leer samen",
-    description: "Werk in studiegroepjes, deel leermateriaal en bespreek vragen met elkaar.",
-  },
-  {
-    icon: MessageCircle,
-    title: "Blijf verbonden",
-    description: "Volg updates van je studiegroepen en houd belangrijke meldingen bij elkaar.",
-  },
-  {
-    icon: Sparkles,
-    title: "Krijg hulp van Grutto AI",
-    description: "Gebruik de optionele AI-assistent voor uitleg, onderzoek en hulp bij plannen en leren.",
+    title: "Leer op een manier die werkt",
+    description: "Oefen met studiesets, flashcards en bestaande examenopgaven.",
   },
 ];
 
 export default function LandingPage() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f7faf7] text-[#18261d]">
-      <header className="relative z-10 border-b border-[#e5ece6] bg-white/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10">
-          <Link to="/" className="flex items-center gap-3" aria-label="Grutto startpagina">
+    <main className="min-h-screen overflow-hidden bg-[#fbfcfa] text-[#1d2b21]">
+      <header className="relative z-20 border-b border-[#e9eee9] bg-white/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="Grutto startpagina">
             <img src={gruttoLogo} alt="Grutto" className="h-9 w-auto object-contain" />
-            <span className="text-sm font-semibold tracking-tight text-[#23372b]">Grutto</span>
+            <span className="text-[17px] font-semibold tracking-[-0.04em] text-[#24372a]">Grutto</span>
           </Link>
-          <nav className="hidden items-center gap-8 text-sm text-[#526258] md:flex">
-            <a href="#mogelijkheden" className="transition hover:text-[#173d25]">Mogelijkheden</a>
-            <a href="#hoe-het-werkt" className="transition hover:text-[#173d25]">Hoe het werkt</a>
-            <Link to="/privacy" className="transition hover:text-[#173d25]">Privacy</Link>
+          <nav className="hidden items-center gap-8 text-[13px] font-medium text-[#68756b] md:flex">
+            <a href="#mogelijkheden" className="transition-colors hover:text-[#286b40]">Mogelijkheden</a>
+            <a href="#inbeeld" className="transition-colors hover:text-[#286b40]">Bekijk de app</a>
+            <Link to="/privacy" className="transition-colors hover:text-[#286b40]">Privacy</Link>
           </nav>
-          <Link to="/auth" className="inline-flex items-center gap-2 rounded-full bg-[#1f6b3b] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#185831]">
-            Inloggen <ArrowRight className="h-4 w-4" />
+          <Link to="/auth" className="inline-flex items-center gap-2 rounded-full bg-[#286d43] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#205a37]">
+            Inloggen <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </header>
 
-      <section className="relative">
-        <div className="pointer-events-none absolute -right-36 -top-32 h-[34rem] w-[34rem] rounded-full bg-[#d9f0df] blur-3xl opacity-70" />
-        <div className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-[#e6f4ef] blur-3xl" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:px-10 lg:py-28">
-          <div className="max-w-2xl">
-            <div className="mb-6 flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#cfe3d3] bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#28633c] shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-[#45a76a]" />
-                Jouw schoolwerk, overzichtelijk bij elkaar
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e7e7e7] bg-white px-3 py-1.5 shadow-sm" aria-label="Beveiligd door Cloudflare">
-                <svg viewBox="0 0 24 24" className="h-[17px] w-[17px] shrink-0" role="img" aria-label="Cloudflare">
-                  <path fill="#F38020" d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.161.0-.238.0112-.056 0-.105.0415-.127.0976l-.3378 1.1744c-.1475.5068-.091.9707.1543 1.3164.225.3164.605.4989 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.028.043.035.107.0214.1562-.028.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.158.8867-2.5527 1.914l-.1406.3585c-.028.071.0215.1416.0986.1416h6.5977c.077 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/>
-                </svg>
-                <span className="text-xs font-medium text-[#555555]">Beveiligd door Cloudflare</span>
-              </div>
+      <section className="relative isolate">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_76%_18%,rgba(217,239,221,0.72),transparent_48%),linear-gradient(180deg,#f5faf5_0%,#fbfcfa_100%)]" />
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-16 sm:px-8 sm:pt-20 lg:grid-cols-[.82fr_1.18fr] lg:gap-10 lg:px-12 lg:pb-28 lg:pt-24">
+          <div className="relative z-10 max-w-xl">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dce9dd] bg-white/85 px-3.5 py-2 text-[11px] font-semibold text-[#477153] shadow-[0_2px_12px_rgba(36,74,45,0.04)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4b9b66]" />
+              Alles voor school, op één plek
             </div>
-            <h1 className="text-5xl font-semibold leading-[1.06] tracking-[-0.045em] text-[#173322] sm:text-6xl lg:text-7xl">
+            <h1 className="text-[42px] font-semibold leading-[1.07] tracking-[-0.055em] text-[#1e3526] sm:text-6xl lg:text-[66px]">
               Meer overzicht.
-              <span className="mt-2 block text-[#33814d]">Slimmer leren.</span>
+              <span className="mt-1 block text-[#4c9863]">Meer ruimte om te leren.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-[#5b6c60]">
-              Grutto brengt je schoolplanning, cijfers en leermateriaal samen. Plan je werk, volg je voortgang en leer zelfstandig of met anderen.
+            <p className="mt-6 max-w-lg text-[16px] leading-7 text-[#657368] sm:text-[17px]">
+              Van je planning en taken tot je cijfers en studiesets. Grutto brengt je schoolwerk samen in één rustige, overzichtelijke omgeving.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link to="/auth" className="inline-flex items-center gap-2 rounded-full bg-[#1f6b3b] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#1f6b3b]/15 transition hover:-translate-y-0.5 hover:bg-[#185831]">
-                Aan de slag <ArrowRight className="h-4 w-4" />
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link to="/auth" className="inline-flex items-center gap-2 rounded-full bg-[#286d43] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(40,109,67,0.18)] transition hover:-translate-y-0.5 hover:bg-[#205a37]">
+                Begin met Grutto <ArrowRight className="h-4 w-4" />
               </Link>
-              <a href="#mogelijkheden" className="rounded-full border border-[#d6e2d8] bg-white px-6 py-3.5 text-sm font-semibold text-[#34513d] transition hover:bg-[#f1f7f2]">
-                Ontdek Grutto
+              <a href="#inbeeld" className="inline-flex items-center gap-2 rounded-full border border-[#dce6dd] bg-white/85 px-6 py-3.5 text-sm font-semibold text-[#405c47] transition hover:bg-[#f1f7f1]">
+                Bekijk de app
               </a>
             </div>
-            <p className="mt-5 text-xs text-[#829087]">Je kunt de publieke informatiepagina’s bekijken zonder account.</p>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-[550px]" aria-label="Voorbeeld van het Grutto-dashboard">
-            <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-[#d9f1df] via-[#e7f2ed] to-[#e0ecf8] opacity-90 blur-2xl" />
-            <div className="relative rounded-[2rem] border border-white bg-white p-5 shadow-[0_30px_90px_rgba(27,65,41,0.12)] sm:p-7">
-              <div className="flex items-center justify-between border-b border-[#edf1ed] pb-5">
-                <div>
-                  <p className="text-xs font-medium text-[#87958b]">GRUTTO OVERZICHT</p>
-                  <p className="mt-1 text-xl font-semibold tracking-tight text-[#20372a]">Alles op een rij</p>
-                </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e8f5eb] text-[#2e8047]">
-                  <BookOpenCheck className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 py-5">
-                <div className="rounded-2xl bg-[#f2f8f3] p-4">
-                  <CalendarDays className="h-5 w-5 text-[#3d8b54]" />
-                  <p className="mt-4 text-sm font-semibold text-[#294533]">Agenda & taken</p>
-                  <p className="mt-1 text-xs leading-5 text-[#77877b]">Weet wat eraan komt</p>
-                </div>
-                <div className="rounded-2xl bg-[#f3f6fb] p-4">
-                  <GraduationCap className="h-5 w-5 text-[#5277a9]" />
-                  <p className="mt-4 text-sm font-semibold text-[#294055]">Cijfers</p>
-                  <p className="mt-1 text-xs leading-5 text-[#778391]">Volg je voortgang</p>
-                </div>
-                <div className="rounded-2xl bg-[#fbf7ed] p-4">
-                  <Layers3 className="h-5 w-5 text-[#b88738]" />
-                  <p className="mt-4 text-sm font-semibold text-[#51432a]">Studiesets</p>
-                  <p className="mt-1 text-xs leading-5 text-[#8e826b]">Oefen actief</p>
-                </div>
-                <div className="rounded-2xl bg-[#f6f1fa] p-4">
-                  <Users className="h-5 w-5 text-[#8b66a8]" />
-                  <p className="mt-4 text-sm font-semibold text-[#453553]">Studiegroepen</p>
-                  <p className="mt-1 text-xs leading-5 text-[#897e92]">Leer samen</p>
-                </div>
-              </div>
-              <div className="rounded-2xl border border-[#e7eee8] bg-white px-4 py-3.5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e7f4e9] text-[#35804b]">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[#2d4433]">Grutto AI</p>
-                    <p className="mt-0.5 text-xs text-[#829087]">Extra hulp wanneer jij die nodig hebt</p>
-                  </div>
-                  <span className="rounded-full bg-[#edf6ef] px-2.5 py-1 text-[10px] font-semibold text-[#428153]">Optioneel</span>
-                </div>
-              </div>
-              <p className="mt-3 text-center text-[10px] text-[#a0aaa2]">Schematische weergave van functies in Grutto</p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-[#819087]">
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#579168]" /> Jouw schoolwerk op één plek</span>
+              <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-[#579168]" /> AI-hulp is optioneel</span>
             </div>
           </div>
+
+          <div className="relative mx-auto w-full max-w-[700px] pb-14 lg:pb-4">
+            <div className="absolute -inset-8 -z-10 rounded-[40px] bg-[radial-gradient(ellipse_at_50%_45%,rgba(188,224,195,0.48),transparent_68%)] blur-2xl" />
+            <div className="relative z-0 w-[94%]">
+              <CijfersPreview />
+            </div>
+            <div className="absolute -bottom-1 right-0 z-10 w-[65%] sm:-bottom-5 sm:right-[-1%] sm:w-[57%]">
+              <TakenPreview />
+            </div>
+            <div className="absolute -left-2 bottom-6 z-20 hidden items-center gap-2 rounded-full border border-[#e8eee8] bg-white px-3 py-2 text-[10px] font-medium text-[#647367] shadow-[0_8px_30px_rgba(30,60,37,0.08)] sm:flex">
+              <span className="h-2 w-2 rounded-full bg-[#54a66f]" /> Cijfers en taken in één app
+            </div>
+          </div>
+          <p className="text-center text-[9px] text-[#a0aaa2] lg:col-start-2">Voorbeeldweergaven van Grutto · de getoonde gegevens zijn illustratief</p>
         </div>
       </section>
 
-      <section id="mogelijkheden" className="relative bg-white py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
+      <section id="mogelijkheden" className="border-y border-[#edf1ed] bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#4a9660]">Eén plek voor je schoolwerk</p>
-            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[#1d3525] sm:text-4xl">Alles wat je nodig hebt om verder te komen</h2>
-            <p className="mt-4 text-base leading-7 text-[#718076]">Van dagelijkse planning tot samen voorbereiden op toetsen en examens.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4a9660]">Eén plek voor je schoolwerk</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[#203627] sm:text-4xl">Rust in je hoofd. Grip op je schoolwerk.</h2>
+            <p className="mt-4 text-sm leading-6 text-[#748177] sm:text-base">Alles wat je nodig hebt om te plannen, je voortgang te volgen en doelgericht te leren.</p>
           </div>
-          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ icon: Icon, title, description }) => (
-              <article key={title} className="rounded-3xl border border-[#e8eee8] bg-[#fbfdfb] p-6 transition hover:-translate-y-1 hover:border-[#cfe2d2] hover:shadow-lg hover:shadow-[#204b2d]/5">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#eaf5ec] text-[#37804c]">
-                  <Icon className="h-5 w-5" />
+          <div className="mt-12 grid gap-3 md:grid-cols-3">
+            {features.map(({ icon: Icon, title, description }, index) => (
+              <article key={title} className="group rounded-[22px] border border-[#e9eee9] bg-[#fcfdfc] p-6 transition duration-200 hover:-translate-y-1 hover:border-[#d3e4d6] hover:shadow-[0_16px_40px_rgba(30,60,37,0.06)]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[#edf6ef] text-[#438b58] transition group-hover:bg-[#e2f0e5]">
+                  <Icon className="h-[18px] w-[18px]" />
                 </div>
-                <h3 className="mt-5 text-lg font-semibold text-[#263b2b]">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-[#718076]">{description}</p>
+                <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#a0aaa2]">0{index + 1}</p>
+                <h3 className="mt-1 text-[16px] font-semibold tracking-tight text-[#2a3d2f]">{title}</h3>
+                <p className="mt-2 text-[13px] leading-6 text-[#77847a]">{description}</p>
               </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="hoe-het-werkt" className="bg-[#eff6f0] py-16 sm:py-20">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-6 md:flex-row md:items-center lg:px-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#4a9660]">Begin waar je bent</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#1d3525]">Maak ruimte in je hoofd voor het leren.</h2>
-            <p className="mt-3 text-sm leading-6 text-[#718076]">Gebruik de functies die bij jouw manier van werken passen en houd je schoolwerk op één plek bij.</p>
+      <section id="inbeeld" className="bg-[#f6f9f6] py-16 sm:py-24">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+          <div className="mb-10 flex flex-col gap-3 sm:mb-14 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-xl">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4a9660]">Zo ziet overzicht eruit</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[#203627] sm:text-4xl">Niet meer zoeken. Gewoon zien.</h2>
+            </div>
+            <p className="max-w-sm text-sm leading-6 text-[#758278]">Bekijk in één oogopslag je resultaten en wat er vandaag op je planning staat.</p>
           </div>
-          <Link to="/auth" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1f6b3b] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#185831]">
-            Open Grutto <ArrowRight className="h-4 w-4" />
+
+          <div className="grid items-center gap-8 lg:grid-cols-[1.08fr_.92fr] lg:gap-16">
+            <div className="order-2 space-y-4 lg:order-1">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#e7f2e9] text-[#438b58]"><TrendingUp className="h-5 w-5" /></div>
+              <h3 className="text-2xl font-semibold tracking-[-0.035em] text-[#263b2b]">Je cijfers, helder in beeld.</h3>
+              <p className="max-w-md text-sm leading-7 text-[#728075]">Bekijk gemiddelden per vak, recente resultaten en je aanwezigheid. Zo zie je hoe je ervoor staat en waar je aandacht naartoe kan.</p>
+              <Link to="/auth" className="inline-flex items-center gap-2 pt-1 text-sm font-semibold text-[#34784a] transition hover:gap-3">Ontdek Grutto <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+            <div className="order-1 lg:order-2">
+              <CijfersPreview />
+              <p className="mt-2 text-center text-[9px] text-[#a1aaa3]">Cijfers · voorbeeldgegevens</p>
+            </div>
+          </div>
+
+          <div className="mt-16 grid items-center gap-8 lg:mt-24 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
+            <div className="space-y-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#e7f2e9] text-[#438b58]"><ListTodo className="h-5 w-5" /></div>
+              <h3 className="text-2xl font-semibold tracking-[-0.035em] text-[#263b2b]">Je taken, zonder chaos.</h3>
+              <p className="max-w-md text-sm leading-7 text-[#728075]">Zet opdrachten en deadlines overzichtelijk bij elkaar. Geef prioriteit aan wat belangrijk is en vink af wat je hebt afgerond.</p>
+              <Link to="/auth" className="inline-flex items-center gap-2 pt-1 text-sm font-semibold text-[#34784a] transition hover:gap-3">Plan je schoolwerk <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+            <div>
+              <TakenPreview />
+              <p className="mt-2 text-center text-[9px] text-[#a1aaa3]">Taken · voorbeeldgegevens</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-16 sm:py-20">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 rounded-[28px] border border-[#e4ece5] bg-[radial-gradient(ellipse_at_90%_15%,rgba(209,234,214,0.75),transparent_44%),#f7faf7] px-6 py-10 sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:px-14">
+          <div className="max-w-2xl">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4a9660]">Begin waar je bent</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[#203627] sm:text-4xl">Maak ruimte om te leren.</h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[#718076]">Gebruik de onderdelen die bij jouw manier van werken passen en houd je schoolwerk op één plek bij.</p>
+          </div>
+          <Link to="/auth" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#286d43] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#205a37]">
+            Start met Grutto <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
 
-      <footer className="border-t border-[#e5ece6] bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-7 text-sm text-[#748178] sm:flex-row sm:items-center sm:justify-between lg:px-10">
-          <div className="flex items-center gap-3">
+      <footer className="border-t border-[#e9eee9] bg-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 text-[12px] text-[#849087] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
+          <div className="flex items-center gap-2.5">
             <img src={gruttoLogo} alt="" className="h-7 w-auto object-contain" />
             <span>Grutto · Jouw schoolwerk op één plek</span>
           </div>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="font-medium text-[#45634d] hover:text-[#1f6b3b]">Privacybeleid</Link>
-            <Link to="/auth" className="font-medium text-[#45634d] hover:text-[#1f6b3b]">Inloggen</Link>
+            <Link to="/privacy" className="font-medium text-[#536b58] transition hover:text-[#286d43]">Privacybeleid</Link>
+            <Link to="/auth" className="font-medium text-[#536b58] transition hover:text-[#286d43]">Inloggen</Link>
           </div>
         </div>
       </footer>
