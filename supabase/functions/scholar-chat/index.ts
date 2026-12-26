@@ -1399,37 +1399,37 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     // exam sessions and study-set metadata. Avoid immediately fetching the same
     // domains again; the model can request a precise detail tool if needed.
   }
-  if (path.startsWith("/cijfers") || isGradePrompt(text)) {
+  if (isGradePrompt(text)) {
     add("list_grades", gradeFilters);
   }
   if (isStudySetCreationPrompt(text)) {
     add("list_subjects");
   }
-  if (path.startsWith("/studiesets") || path.startsWith("/studieset/") || /\b(studiesets?|flashcards?|flashcard|kaartjes|leerkaarten)\b/.test(text)) {
+  if (/\b(studiesets?|flashcards?|flashcard|kaartjes|leerkaarten)\b/.test(text)) {
     const setId = path.startsWith("/studieset/") ? path.split("/").filter(Boolean)[1] : "";
     if (setId && /^[0-9a-f-]{30,}$/i.test(setId)) add("get_study_set", { set_id: setId });
     else add("list_study_sets", { include_cards: !isStudySetCreationPrompt(text) });
   }
-  if (path.startsWith("/agenda") || /\b(agenda|planning|afspraken|deadlines|wat staat er gepland|wat heb ik gepland)\b/.test(text)) {
+  if (/\b(agenda|planning|afspraken|deadlines|wat staat er gepland|wat heb ik gepland)\b/.test(text)) {
     add("list_calendar_events");
     if (/\btaak|taken|huiswerk\b/.test(text)) add("list_tasks", {});
   }
-  if (path.startsWith("/examentraining") || /\b(examentrainer|examen|examenvoortgang|examenresultaten?|examenpunten|oefenpunten|score op (?:mijn )?oefenexamen|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text) || examContext) {
+  if (/\b(examentrainer|examen|examenvoortgang|examenresultaten?|examenpunten|oefenpunten|score op (?:mijn )?oefenexamen|beheersing|nagekeken|oefensessies|oefenexamen|examenprofiel)\b/.test(text)) {
     add("list_exam_catalog");
     add("list_exam_progress");
     add("list_exam_sessions", { summary_only: true });
   }
-  if (path === "/studie" || path.startsWith("/studie/") || /\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions", { summary_only: true });
-  if (path.startsWith("/taken") || /\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
-  if (path.startsWith("/notities") || /\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
-  if (path.startsWith("/bestanden") || /\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("get_grutto_data", { area: "files" });
-  if (path.startsWith("/lessen") || /\b(mijn lessen|lesmateriaal|lesonderdelen|lessen)\b/.test(text)) add("get_grutto_data", { area: "lessons" });
+  if (/\b(studietijd|studielogs?|studiesessies?|studiegeschiedenis|pomodoro|timerhistorie|hoeveel heb ik gestudeerd|hoeveel uur (?:heb )?ik|tijd besteed aan)\b/.test(text)) add("list_study_sessions", { summary_only: true });
+  if (/\b(mijn taken|openstaande taken|afgeronde taken)\b/.test(text)) add("list_tasks");
+  if (/\b(mijn notities|notitie|notities)\b/.test(text)) add("list_notes");
+  if (/\b(mijn bestanden|mijn documenten|bestandsnamen)\b/.test(text)) add("get_grutto_data", { area: "files" });
+  if (/\b(mijn lessen|lesmateriaal|lesonderdelen|lessen)\b/.test(text)) add("get_grutto_data", { area: "lessons" });
   if (/\b(opgeslagen bronnen|favoriete bronnen|bronnen opgeslagen)\b/.test(text)) add("get_grutto_data", { area: "saved_sources" });
   if (/\b(groepsmateriaal|groepspoll|peilingen in mijn groepen|reacties in mijn groepen)\b/.test(text)) add("get_grutto_data", { area: "groups" });
   if (/\b(volgers|volgend|mijn publicaties|sociale connecties)\b/.test(text)) add("get_grutto_data", { area: "social" });
-  if (path.startsWith("/communities") || /\b(mijn studiegroepen|studiegroepen|groepsberichten)\b/.test(text)) add("list_study_groups");
-  if (path.startsWith("/meldingen") || /\b(meldingen|notificaties)\b/.test(text)) add("list_notifications");
-  if (path.startsWith("/whiteboard")) add("get_whiteboard");
+  if (/\b(mijn studiegroepen|studiegroepen|groepsberichten)\b/.test(text)) add("list_study_groups");
+  if (/\b(meldingen|notificaties)\b/.test(text)) add("list_notifications");
+  if (/\b(whiteboard|whiteboardkaarten)\b/.test(text)) add("get_whiteboard");
   if (oldChat) add("search_chat_history", { search: prompt, limit: 30 });
   return requests.slice(0, 8);
 }
