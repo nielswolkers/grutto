@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { cloudflareChat, cloudflareEmbeddings, CLOUDFLARE_EMBEDDING_MODEL, textOnlyMessages, providerErrorResponse, monitorDailyBudget, type Usage } from "../_shared/cloudflare-ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
