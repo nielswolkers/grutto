@@ -66,6 +66,7 @@ async function fetchPage(url: string): Promise<string> {
   const response = await fetch(url, {
     headers: { "User-Agent": "GruttoExamTrainer/1.0 (+https://grutto.app)", "Accept": "text/html" },
     redirect: "follow",
+    signal: AbortSignal.timeout(12_000),
   });
   const finalHost = new URL(response.url || url).hostname.toLowerCase();
   if (!response.ok || !(finalHost === "alleexamens.nl" || finalHost.endsWith(".alleexamens.nl")
