@@ -1460,7 +1460,7 @@ function ExamSessionRunner({
   const saved = item ? answersRef.current?.[item.id] || session.answers?.[item.id] : undefined;
   const reviewAttempts = Math.max(0, Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)));
   const hasSameReviewedAnswer = Boolean(saved?.review) && (saved?.answer || "") === answer;
-  const answerChoices = (item?.choices || []).filter((choice) => /^[A-E]$/.test(choice.label) && choice.text?.trim());
+  const answerChoices = (item?.choices || []).filter((choice) => /^[A-F]$/.test(choice.label) && choice.text?.trim());
   const isMultipleChoice = item?.answerType === "multiple_choice" && answerChoices.length >= 2;
   const reviewLimitReached = reviewAttempts >= 2;
   const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 0);
