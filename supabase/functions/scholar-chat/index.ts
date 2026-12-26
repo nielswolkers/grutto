@@ -1542,6 +1542,55 @@ function summarizeAutoContext(value: any) {
   return serialized.length > 130000 ? serialized.slice(0, 130000) + "\n[Automatische context afgekapt; vraag de betreffende tool voor meer details.]" : serialized;
 }
 
+
+// Live progress is broadcast only to the authenticated owner of this thread.
+// The channel is private and the database SELECT policy checks scholar_threads ownership.
+async function publishGruttoProgress(threadId: string, label: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(threadId)) return;
+  try {
+    await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SERVICE_ROLE,
+      },
+      body: JSON.stringify({
+        messages: [{
+          topic: `grutto-ai:progress:${threadId}`,
+          event: "progress",
+          payload: { label },
+          private: true,
+        }],
+      }),
+      signal: AbortSignal.timeout(1200),
+    });
+  } catch (error) {
+    console.warn("Grutto AI progress broadcast unavailable:", error instanceof Error ? error.message : "unknown");
+  }
+}
+
+function progressLabelForTool(name: string, args: any): string {
+  const subject = typeof args?.subject === "string" ? args.subject : "";
+  switch (name) {
+    case "search_web": case "search_news": case "search_research": case "search_scholar":
+    case "openalex_search": return "Relevante bronnen doorzoeken";
+    case "open_url": case "fetch_url": case "read_webpage": return "Bronnen en details controleren";
+    case "get_grades": case "get_grade_history": case "get_grade_statistics":
+      return subject ? `Cijfers voor ${subject} ophalen` : "Je cijfers en resultaten ophalen";
+    case "get_attendance": return "Je aanwezigheid controleren";
+    case "get_study_time": case "get_study_sessions": return "Je studietijd analyseren";
+    case "get_calendar_events": case "list_calendar_events": return "Je agenda controleren";
+    case "list_study_sets": case "get_study_set": case "get_flashcards":
+      return "Je studiesets en flashcards ophalen";
+    case "create_study_set": return "Je nieuwe studieset opslaan";
+    case "update_study_set": return "Je studieset bijwerken";
+    case "save_exam_goals": return "Je examendoelen bijwerken";
+    case "start_exam_practice": return "Examentraining voorbereiden";
+    case "get_user_profile": case "get_profile": return "Je Grutto-profiel ophalen";
+    default: return "Grutto-gegevens verwerken";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
@@ -1608,6 +1657,18 @@ Deno.serve(async (req) => {
     }
 
     // Retrieve the persisted thread history, not only the last few messages sent by the UI.
+    const progressThreadId = typeof body.thread_id === "string" ? body.thread_id : "";
+    let canPublishProgress = false;
+    if (progressThreadId) {
+      const { data: ownedProgressThread } = await db.from("scholar_threads")
+        .select("id").eq("id", progressThreadId).eq("user_id", userId).maybeSingle();
+      canPublishProgress = Boolean(ownedProgressThread);
+    }
+    const setProgress = (label: string) => {
+      if (canPublishProgress) void publishGruttoProgress(progressThreadId, label);
+    };
+    setProgress("Je vraag analyseren");
+
     const persistedHistory = body.thread_id ? await getOwnedThreadHistory(db, userId, String(body.thread_id)) : null;
     const history = (persistedHistory?.length ? persistedHistory : incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-24));
     const whiteboard = body.whiteboard ?? null;
@@ -1643,6 +1704,7 @@ Deno.serve(async (req) => {
     const autoContextStartedAt = performance.now();
     const autoContext: any[] = [];
     const autoContextRequests = getAutoContextRequests(prompt, appContext, examContext);
+    if (autoContextRequests.length) setProgress("Je Grutto-gegevens ophalen");
     const autoContextResults = await Promise.all(autoContextRequests.map(async (request) => {
       try {
         const result = await runTool(request.name, request.args, userId, whiteboard, examContext);
@@ -1674,6 +1736,7 @@ Deno.serve(async (req) => {
       lookups: autoContextRequests.length,
     }));
     const gradePresentation = buildGradePresentation(autoContext, prompt);
+    setProgress("De juiste aanpak bepalen");
     const lowerPrompt = prompt.toLocaleLowerCase("nl-NL");
     const chartOnlyPrompt = /\b(grafiek|grafisch|verloop|ontwikkeling|trend|tijdreeks)\b/.test(lowerPrompt)
       && !/\b(analyseer|vergelijk|advies|waarom|verklaar|verbeter|hoe kan ik)\b/.test(lowerPrompt);
@@ -1789,6 +1852,7 @@ Deno.serve(async (req) => {
     const MAX_ROUNDS = 7;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const isLastRound = round === MAX_ROUNDS - 1;
+      setProgress(round === 0 ? "Je vraag zorgvuldig beoordelen" : "De resultaten samenbrengen");
       const aiJson = await cloudflareChat({
         messages: convo,
         sessionAffinity,
@@ -1813,6 +1877,7 @@ Deno.serve(async (req) => {
           let result: any;
           try {
             args = JSON.parse(call.function?.arguments ?? "{}");
+            setProgress(progressLabelForTool(String(call.function?.name || ""), args));
             result = await runTool(call.function?.name, args, userId, whiteboard, examContext);
           } catch (error) {
             const message = error instanceof Error ? error.message : "Onbekende fout";
@@ -1861,6 +1926,7 @@ Deno.serve(async (req) => {
       }
 
       // Final answer
+      setProgress("Het antwoord afronden");
       const raw = msg.content ?? "{}";
       let payload: any;
       try { payload = extractJsonObject(raw); } catch { payload = { intro: stripUiMarkup(raw), results: [], comparison: "", followUps: [] }; }
