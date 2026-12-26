@@ -92,7 +92,7 @@ type ExamReview = {
   source_note: string;
   score_basis?: "official" | "worked_solution" | "none";
 };
-type SessionAnswer = { answer?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; reviewed_at?: string; currentIndex?: number };
+type SessionAnswer = { answer?: string; reviewedAnswerText?: string; question?: string; questionResponse?: string; review?: ExamReview; reviewAttempts?: number; answerImageSubmitted?: boolean; reviewed_at?: string; currentIndex?: number };
 type SessionMetadata = {
     currentIndex?: number;
     durationMinutes?: number;
@@ -1461,12 +1461,14 @@ function ExamSessionRunner({
     nextQuestionResponse = questionResponse,
     nextReviewAttempts = Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)),
     nextAnswerImageSubmitted = saved?.answerImageSubmitted ?? false,
+    nextReviewedAnswerText = saved?.reviewedAnswerText ?? nextAnswer,
   ) => {
     if (!item) return false;
     const answers: SessionAnswers = {
       ...(answersRef.current || {}),
       [item.id]: {
         answer: nextAnswer,
+        reviewedAnswerText: nextReviewedAnswerText || undefined,
         question: nextQuestion || undefined,
         questionResponse: nextQuestionResponse || undefined,
         review: nextReview || undefined,
@@ -1528,7 +1530,7 @@ function ExamSessionRunner({
           question_title: item.title,
           question_max_points: item.maxPoints,
           topic: item.domain,
-          student_answer: answer,
+          student_answer: answer.trim() || photoText || "",
           student_answer_image: answerImageDataUrl || undefined,
           student_answer_image_text: photoText,
         },
@@ -1540,6 +1542,7 @@ function ExamSessionRunner({
       setQuestionResponse("");
       const savedOk = await persistCurrent(
         answer, "", nextReview, index, false, "", nextReviewAttempts, Boolean(answerImageDataUrl),
+        answer.trim() || photoText || "",
       );
       if (!savedOk) return;
 
@@ -1621,7 +1624,7 @@ function ExamSessionRunner({
   };
 
   const askAboutQuestion = async () => {
-    if (!item || isFullExam || askingQuestion || !review || !answer.trim()) {
+    if (!item || isFullExam || askingQuestion || !review) {
       toast.error("Dien eerst je antwoord in en laat het nakijken.");
       return;
     }
@@ -1642,7 +1645,7 @@ function ExamSessionRunner({
           question_title: item.title,
           question_max_points: item.maxPoints,
           topic: item.domain,
-          student_answer: answer,
+          student_answer: answer.trim() || saved?.reviewedAnswerText || saved?.answer || "",
           student_question: studentQuestion,
           previous_review: review,
         },
