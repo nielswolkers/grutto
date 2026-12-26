@@ -172,8 +172,8 @@ export default function Discover() {
         <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
 
         {/* The search stays separate from the Apps / Lesmateriaal selector. */}
-        <div className="flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
-          <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
+        <div className="relative mx-auto flex h-[46px] w-full max-w-[458px] items-center justify-center lg:col-start-2">
+          <div className="relative inline-flex h-[46px] w-[calc(100%_-_58px)] max-w-[400px] flex-none items-center overflow-hidden rounded-full border bg-muted p-1">
             <div
               className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
               style={{
@@ -198,15 +198,17 @@ export default function Discover() {
               Lesmateriaal
             </button>
           </div>
-          <ExpandableSearch
-            value={searchQuery}
-            onChange={setSearchQuery}
-            expanded={searchExpanded}
-            onExpandedChange={setSearchExpanded}
-            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-            placeholder="Zoek gebruikers, communities, posts en apps..."
-            expandedWidth="min(500px, calc(100vw - 48px))"
-          />
+          <div className="absolute right-0 top-0 z-30">
+            <ExpandableSearch
+              value={searchQuery}
+              onChange={setSearchQuery}
+              expanded={searchExpanded}
+              onExpandedChange={setSearchExpanded}
+              onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+              placeholder="Zoek gebruikers, communities, posts en apps..."
+              expandedWidth="min(500px, calc(100vw - 48px))"
+            />
+          </div>
         </div>
       </div>
 

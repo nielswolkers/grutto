@@ -698,8 +698,8 @@ export default function Ontdekken() {
     <div className="w-full">
       <div className="mb-6"><PageTitle>{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle></div>
       {/* Communities switcher with an independent, horizontally expanding search control. */}
-      <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
-        <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
+      <div className="relative mx-auto mb-8 flex h-[46px] w-full max-w-[458px] items-center justify-center">
+        <div className="relative inline-flex h-[46px] w-[calc(100%_-_58px)] max-w-[400px] flex-none items-center overflow-hidden rounded-full border bg-muted p-1">
           <div
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
             style={{
@@ -724,15 +724,17 @@ export default function Ontdekken() {
             Ontdekken
           </button>
         </div>
-        <ExpandableSearch
-          value={searchQuery}
-          onChange={setSearchQuery}
-          expanded={searchExpanded}
-          onExpandedChange={setSearchExpanded}
-          onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-          placeholder="Zoek gebruikers, communities en posts..."
-          expandedWidth="min(500px, calc(100vw - 48px))"
-        />
+        <div className="absolute right-0 top-0 z-30">
+          <ExpandableSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            expanded={searchExpanded}
+            onExpandedChange={setSearchExpanded}
+            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+            placeholder="Zoek gebruikers, communities en posts..."
+            expandedWidth="min(500px, calc(100vw - 48px))"
+          />
+        </div>
       </div>
 
       {activeView === "mijn" ? (
