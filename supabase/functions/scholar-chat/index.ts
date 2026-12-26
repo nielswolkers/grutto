@@ -1352,7 +1352,7 @@ async function runTool(name: string, args: any, userId: string, whiteboard: any,
   if (name === "search_scholar") return await openAlexSearch(args);
   if (name === "search_news") return await firecrawlNewsSearch(args);
   if (userId === "anon") return { error: "Niet ingelogd" };
-  if (name === "list_study_sets") return await listStudySets(userId, String(args.search || ""), args.include_cards !== false);
+  if (name === "list_study_sets") return await listStudySets(userId, String(args.search || ""), args.include_cards === true);
   if (name === "get_study_set") return await getStudySet(userId, args);
   if (name === "create_study_set") return await createStudySetTool(userId, args);
   if (name === "update_study_set") return await updateStudySetTool(userId, args);
