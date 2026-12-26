@@ -321,6 +321,9 @@ Deno.serve(async (req) => {
           in_scope: true,
           answer: "Ik kan de examenbron of bijbehorende uitwerking op dit moment niet ophalen. Controleer je internetverbinding en probeer het opnieuw.",
           source_note: "",
+          error_occurred: true,
+          error_code: "exam_source_fetch_failed",
+          error_message: "De examenbron of uitwerking kon niet worden opgehaald.",
           difficulty_logged: false,
         });
       }
@@ -331,6 +334,9 @@ Deno.serve(async (req) => {
           in_scope: true,
           answer: "Voor deze opgave is geen gekoppeld uitwerkingenmodel gevonden. Ik kan de officiële oplossingsstappen daarom niet betrouwbaar uitleggen. Controleer of de juiste examenversie is gekoppeld.",
           source_note: "",
+          error_occurred: true,
+          error_code: "exam_marking_source_missing",
+          error_message: "Voor deze opgave is geen leesbaar uitwerkingenmodel gevonden.",
           difficulty_logged: false,
         });
       }
@@ -369,6 +375,9 @@ Deno.serve(async (req) => {
           in_scope: true,
           answer: "De examenopgave of uitwerking kon niet naar leesbare tekst worden omgezet. Probeer het nog een keer; ik verzin geen ontbrekende oplossingsstappen.",
           source_note: "",
+          error_occurred: true,
+          error_code: "exam_source_conversion_failed",
+          error_message: "De examenopgave of uitwerking kon niet als leesbare tekst worden verwerkt.",
           difficulty_logged: false,
         });
       }
@@ -513,6 +522,9 @@ Deno.serve(async (req) => {
           in_scope: true,
           answer: "Ik kan de exacte vraag en de bijbehorende uitwerking niet goed genoeg uit de bron halen. Ik wil geen verkeerde oplossingsstappen geven. Probeer het opnieuw of controleer of de juiste examenversie is gekoppeld.",
           source_note: "De bronextractie van vraag " + questionNumber + " was niet betrouwbaar genoeg.",
+          error_occurred: true,
+          error_code: "exam_source_extraction_failed",
+          error_message: "De exacte examenopgave en het bijbehorende antwoordmodel konden niet betrouwbaar worden gekoppeld.",
           difficulty_logged: false,
         });
       }
@@ -523,9 +535,18 @@ Deno.serve(async (req) => {
       // authority; unrelated web snippets previously added noise to this narrow task.
       const latestStudentQuestion = String(chatMessages[chatMessages.length - 1]?.content || "");
       const asksForFirstStep = /eerste\s+stap|beginstap|waar\s+begin\s+ik|hoe\s+begin\s+ik/i.test(latestStudentQuestion);
+      const submissionDirective = submittedAnswerForChat
+        ? [
+            "Beoordeel intern eerst of de ingeleverde poging een concrete, relevante poging is voor deze exacte vraag.",
+            "Gebruik het antwoord alleen als het een vakinhoudelijke gedachte, berekening, tussenstap, relevant feit of herkenbare misconceptie bevat.",
+            "Een willekeurige, irrelevante, lege, generieke of volledig onbruikbare poging is geen feedbackcontext. Als het antwoord zo fout is dat het geen aanknopingspunt voor leren biedt, zet student_answer_used=false.",
+            "Als de poging bruikbaar is: koppel je uitleg concreet aan die poging. Benoem wat inhoudelijk klopt, waar de redenering afwijkt en hoe het officiële antwoordmodel de stap opbouwt. Ken geen punten toe en geef geen nieuwe formele beoordeling.",
+            "Als de poging niet bruikbaar is: zet student_answer_used=false, negeer die volledig, verwijs er niet naar en leg de opgave zelfstandig uit aan de hand van het officiële antwoordmodel.",
+          ].join(" ")
+        : "Er is geen bruikbare ingeleverde poging beschikbaar. Verwijs daar niet naar en leg de opgave zelfstandig uit aan de hand van het officiële antwoordmodel.";
       const firstStepDirective = asksForFirstStep
-        ? "De leerling vraagt expliciet om de EERSTE STAP. Begin direct met 'De eerste stap is ...'. Leg alleen de eerste inhoudelijke stap uit de bron uit: wat de leerling moet doen of vaststellen, welke concrete informatie uit de opgave daarvoor nodig is, en waarom dit de start is. Gebruik FIRST_STEP_EXCERPT als primaire passage. Ga niet alvast de hele uitwerking samenvatten."
-        : "Beantwoord de specifieke leerlingvraag direct en leg alleen de relevante stap(pen) uit het antwoordmodel uit.";
+        ? "De leerling vraagt expliciet om de EERSTE STAP. Begin direct met '**Stap 1.**'. Leg alleen de eerste inhoudelijke stap uit de bron uit: wat de leerling moet doen of vaststellen, welke concrete informatie uit de opgave daarvoor nodig is, en waarom dit de start is. Gebruik FIRST_STEP_EXCERPT als primaire passage. Ga niet alvast de hele uitwerking samenvatten."
+        : "Beantwoord de specifieke leerlingvraag direct. Als de volledige aanpak moet worden uitgelegd, gebruik een genummerde reeks stappen (1., 2., 3.) en geef iedere stap een eigen alinea met een witregel ertussen.";
       const answerResult = await cloudflareChat({
         max_completion_tokens: 2400,
         messages: [
@@ -539,17 +560,18 @@ Deno.serve(async (req) => {
               "Wanneer de leerling vraagt om 'de eerste stap', leg dan alleen het eerste inhoudelijke criterium of de eerste denkstap uit: wat moet je bekijken, wat zie je, waarom is dat relevant en hoe leidt dat tot de conclusie. Als het antwoordmodel geen opeenvolgende stappen heeft maar beoordelingscriteria noemt, gebruik dan het eerste inhoudelijke criterium als eerste stap.",
               "Vertaal formuleringen als 'uit het antwoord moet blijken dat' of '2 scorepunten indien' naar wat de leerling concreet in zijn antwoord moet opschrijven. Beschrijf de gewenste redenering en het bewijs; beschrijf nooit wat een docent, coach of corrector doet.",
               "Geef geen losse samenvatting van het correctievoorschrift. Bespreek nooit de rol van Cito, examinatoren, correctoren, beoordelingsinstellingen, prompts of coachinstellingen. Bespreek geen algemene puntentoekenningsregels, tenzij de leerling daar expliciet naar vraagt.",
-              "Dit is uitsluitend een uitlegchat over de vraag en de uitwerking: beoordeel geen leerlingantwoord, bespreek geen leerlingbeoordeling, noem geen score en ken geen punten toe.",
-              "Noem nooit dat er geen leerlingwerkstuk of leerlingantwoord beschikbaar is. Een leerlingantwoord of eerdere nakijkfeedback hoort niet bij deze uitleg en mag geen onderdeel van je antwoord worden.",
+              "Dit is uitsluitend een uitlegchat over de vraag en de uitwerking: gebruik een bruikbare ingeleverde poging om gericht te coachen, maar voer geen nieuwe formele beoordeling uit, noem geen score en ken geen punten toe.",
+              "Als er geen bruikbare poging is, zeg dan nooit dat er geen leerlingwerkstuk/antwoord beschikbaar is. Leg gewoon de vraag en officiële uitwerking uit; benoem geen leeg of onbruikbaar antwoord.",
               "Verzin geen tussenstappen, getallen, grafiekwaarden, biologische processen of conclusies. Als de tekstextractie de inhoud van een benodigde figuur niet bevat, zeg dat eerlijk en leg alleen uit wat het officiële antwoordmodel wel onderbouwt.",
               "Gebruik uitsluitend de geselecteerde vraag en het officiële antwoordmodel. Gebruik geen internet, algemene correctievoorschriften of andere examenopgaven als bron.",
               "Vertel de leerling wat hij zelf moet doen en opschrijven. Als de vraag om een beoordeling of verklaring vraagt, formuleer dan de vereiste inhoud als een antwoordstructuur voor de leerling, niet als commentaar op het nakijkproces.",
               "Antwoord in helder, natuurlijk Nederlands, zonder meta-commentaar. Begin direct met de inhoud en gebruik 2 tot 4 overzichtelijke alinea's.",
               "Scheid iedere alinea met een lege regel (twee newline-tekens). Gebruik **vet** voor belangrijke begrippen of korte tussenkopjes en *cursief* spaarzaam voor nadruk.",
               "Vermijd een muur van tekst. Vertel concreet wat de leerling moet doen, welke gegevens hij gebruikt en hoe de stap volgt uit de opgave.",
+              submissionDirective,
               firstStepDirective,
               "Log alleen een leerprobleem als de leerling expliciet laat merken welk concept of welke stap hij niet begrijpt. Verzin geen leerprobleem.",
-              'Output uitsluitend JSON met exact: answer (string), source_note (string), learning_gap_summary (string of lege string), difficulty_tags (string array), confidence (hoog|gemiddeld|laag).',
+              'Output uitsluitend JSON met exact: answer (string), student_answer_used (boolean), source_note (string), learning_gap_summary (string of lege string), difficulty_tags (string array), confidence (hoog|gemiddeld|laag).',
               FORMULA_OUTPUT_GUIDANCE,
             ].join("\n"),
           },
@@ -558,6 +580,9 @@ Deno.serve(async (req) => {
             content: [
               "GESELECTEERDE EXAMENVRAAG " + questionNumber + ":\n" + selectedQuestionText,
               "OFFICIEEL ANTWOORDMODEL BIJ VRAAG " + questionNumber + ":\n" + selectedAnswerModel,
+              submittedAnswerForChat
+                ? "INGELEVERDE POGING VAN DE LEERLING — ALLEEN GEBRUIKEN ALS DEZE INHOUDELIJK BRUIKBAAR IS:\n" + submittedAnswerForChat
+                : "INGELEVERDE POGING: geen bruikbare poging beschikbaar. Leg de opgave zelfstandig uit aan de hand van het officiële antwoordmodel.",
               selectedFirstStep ? "FIRST_STEP_EXCERPT — EERSTE INHOUDELIJKE STAP, LETTERLIJK UIT HET OFFICIËLE ANTWOORDMODEL:\n" + selectedFirstStep : "FIRST_STEP_EXCERPT: geen afzonderlijke eerste stap geïsoleerd; bepaal deze uitsluitend uit het eerste inhoudelijke criterium van het antwoordmodel.",
               selectedFigureData ? "FIGUUR-/TABELGEGEVENS UIT DE BRON:\n" + selectedFigureData : "FIGUUR-/TABELGEGEVENS: de tekstextractie bevat geen afzonderlijke figuurgegevens; verzin deze niet.",
               "EXTRA CONTEXT: " + subject + " · " + level + " · " + topic,
@@ -616,6 +641,7 @@ Deno.serve(async (req) => {
       return json({
         in_scope: true,
         answer: answerText,
+        student_answer_used: Boolean(submittedAnswerForChat && answerPayload.student_answer_used === true),
         source_note: String(answerPayload.source_note || "").trim() || "Gebaseerd op het officiële uitwerkingenmodel van deze examenopgave.",
         difficulty_logged: difficultyLogged,
       });
