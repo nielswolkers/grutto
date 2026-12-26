@@ -1969,23 +1969,41 @@ function ExamSessionRunner({
 
       <AnimatePresence mode="wait" initial={false} custom={{ direction: navigationDirection, isFullExam }}>
         <motion.div
-          key={item.id}
+          key={isFullExam ? item.id : "practice-question-shell"}
           custom={{ direction: navigationDirection, isFullExam }}
           variants={examQuestionVariants}
-          initial="enter"
+          initial={isFullExam ? "enter" : false}
           animate="center"
-          exit="exit"
+          exit={isFullExam ? "exit" : undefined}
           transition={{ duration: 0.18, ease: "easeInOut" }}
           className="flex min-h-0 flex-1 flex-col gap-3"
         >
-      <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "space-y-2"}>
-        <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-semibold md:text-2xl">{item.number} · <FormulaText text={item.title} /></h1><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
-        <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-1.5" />
+      <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "shrink-0 space-y-2"}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold tabular-nums text-primary-foreground shadow-sm">
+              {item.number}
+            </span>
+            <h1 className="min-w-0 text-xl font-semibold md:text-2xl"><FormulaText text={item.title} /></h1>
+          </div>
+          <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span>
+        </div>
+        <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-1.5 [&>div]:duration-300" />
       </div>
 
-      <div className={isFullExam
-        ? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:grid-rows-1 md:p-5"
-        : "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)] lg:grid-rows-1"}>
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <AnimatePresence mode="wait" initial={false} custom={{ direction: navigationDirection, isFullExam }}>
+          <motion.div
+            key={item.id}
+            custom={{ direction: navigationDirection, isFullExam }}
+            variants={examQuestionVariants}
+            initial={isFullExam ? false : "enter"}
+            animate="center"
+            exit={isFullExam ? undefined : "exit"}
+            transition={{ duration: 0.18, ease: "easeInOut" }}
+            className={isFullExam
+              ? "absolute inset-0 grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:grid-rows-1 md:p-5"
+              : "absolute inset-0 grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)] lg:grid-rows-1"}>
         <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col p-0">
             <div className="min-h-0 flex-1">
@@ -2203,7 +2221,8 @@ function ExamSessionRunner({
             )}
           </AnimatePresence>
         </Card>
-
+          </motion.div>
+        </AnimatePresence>
       </div>
         </motion.div>
       </AnimatePresence>
