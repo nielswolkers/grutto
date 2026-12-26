@@ -46,14 +46,15 @@ export function ExpandableSearch({
   };
 
   return (
-    <div
-      className="relative flex h-[46px] shrink-0 items-center overflow-hidden rounded-full border bg-muted transition-[width] duration-300 ease-out"
-      style={{
-        width: expanded ? expandedWidth : "46px",
-        height: "46px",
-        boxSizing: "border-box",
-      }}
-    >
+    <div className="relative h-[46px] w-[46px] shrink-0">
+      <div
+        className="absolute right-0 top-0 z-30 flex h-[46px] items-center overflow-hidden rounded-full border bg-muted transition-[width] duration-300 ease-out"
+        style={{
+          width: expanded ? expandedWidth : "46px",
+          height: "46px",
+          boxSizing: "border-box",
+        }}
+      >
       {expanded ? (
         <>
           <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -91,6 +92,7 @@ export function ExpandableSearch({
           <Search className="h-5 w-5" />
         </button>
       )}
+      </div>
     </div>
   );
 }
