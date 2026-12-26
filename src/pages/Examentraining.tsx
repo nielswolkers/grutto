@@ -24,6 +24,7 @@ import { ExamProgressChart } from "@/components/ExamProgressChart";
 import { ExamSourcePreview } from "@/components/ExamSourcePreview";
 import { ExamPracticeAssistant } from "@/components/ExamPracticeAssistant";
 import { FormulaText } from "@/components/FormulaText";
+import { getEdgeFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { recognizeImageText } from "@/lib/imageTextRecognition";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -624,7 +625,11 @@ export default function Examentraining() {
           const { data, error } = await supabase.functions.invoke("exam-coach", {
             body: { mode: "find", topic: topic || sourceItem.topic, question_url: sourceItem.source_url },
           });
-          if (error || data?.error) continue;
+          if (data?.error) throw new Error(String(data.error));
+          if (error) throw new Error(await getEdgeFunctionErrorMessage(
+            error,
+            "De bestaande examenopgaven konden niet worden opgehaald.",
+          ));
           for (const question of (data?.questions || [])) {
             const questionDomain = question.domain || sourceItem.topic || topic || "Natuurkunde";
             const officialDomain = findOfficialDomain(questionDomain, domains);
@@ -662,7 +667,11 @@ export default function Examentraining() {
             const { data, error } = await supabase.functions.invoke("exam-coach", {
               body: { mode: "find", topic: selectedTopic, question_url: resource.source_url },
             });
-            if (error || data?.error) continue;
+            if (data?.error) throw new Error(String(data.error));
+          if (error) throw new Error(await getEdgeFunctionErrorMessage(
+            error,
+            "De bestaande examenopgaven konden niet worden opgehaald.",
+          ));
             for (const question of (data?.questions || [])) {
               const questionDomain = question.domain || selectedTopic;
               const officialDomain = findOfficialDomain(questionDomain, domains)
@@ -712,7 +721,11 @@ export default function Examentraining() {
               marking_url: paper.marking_url,
             },
           });
-          if (error || data?.error) continue;
+          if (data?.error) throw new Error(String(data.error));
+          if (error) throw new Error(await getEdgeFunctionErrorMessage(
+            error,
+            "De bestaande examenopgaven konden niet worden opgehaald.",
+          ));
           // Ignore duration_minutes from AI: the official Examenblad timetable
           // is the only permitted source for the full-exam timer.
           if (targetPaper && data?.total_max_points) officialTotalMaxPoints = data.total_max_points;
@@ -1563,7 +1576,8 @@ function ExamSessionRunner({
           student_answer_image_text: photoText,
         },
       });
-      if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
+      if (data?.error) throw new Error(String(data.error));
+      if (error) throw new Error(await getEdgeFunctionErrorMessage(error, "Nakijken is mislukt."));
       const nextReview = data as ExamReview;
       const savedOk = await persistCurrent(
         answer, "", nextReview, index, false, "", nextReviewAttempts, Boolean(answerImageDataUrl),
@@ -2063,7 +2077,7 @@ function ExamSessionRunner({
                     onClick={() => void checkAnswer()}
                     disabled={checking || !answer.trim() || reviewLimitReached || hasSameReviewedAnswer}
                   >
-                    {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                    {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     {reviewLimitReached
                       ? "Maximum bereikt"
                       : hasSameReviewedAnswer
