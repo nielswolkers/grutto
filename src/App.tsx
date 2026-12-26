@@ -42,6 +42,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { useAuth } from "./hooks/useAuth";
 import { GruttoPlusProvider, useGruttoPlus } from "./contexts/GruttoPlusContext";
 import { SidebarOrderProvider } from "./contexts/SidebarOrderContext";
+import { GlobalAppErrorBoundary, GlobalAppErrorDialog } from "@/components/GlobalAppErrorDialog";
 
 const queryClient = new QueryClient();
 
@@ -133,9 +134,12 @@ const App = () => (
           <SidebarOrderProvider>
             <Toaster />
             <Sonner />
-            <BrowserRouter>
-              <AppRoutes />
-            </BrowserRouter>
+            <GlobalAppErrorDialog />
+            <GlobalAppErrorBoundary>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </GlobalAppErrorBoundary>
           </SidebarOrderProvider>
         </GruttoPlusProvider>
       </SidebarProvider>
