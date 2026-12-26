@@ -1920,7 +1920,7 @@ function ExamSessionRunner({
           </CardContent>
         </Card>
 
-        <Card className="min-h-0 overflow-hidden rounded-2xl">
+        <Card className={"min-h-0 overflow-hidden " + (!isFullExam && examAiOpen ? "rounded-[34px] border-white bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] ring-1 ring-black/5" : "rounded-2xl")}>
           <AnimatePresence mode="wait" initial={false}>
             {!isFullExam && examAiOpen && item ? (
               <ExamPracticeAssistant
