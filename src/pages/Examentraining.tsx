@@ -1439,6 +1439,7 @@ function ExamSessionRunner({
   const [questionResponse, setQuestionResponse] = useState(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.questionResponse || "");
   const [review, setReview] = useState<ExamReview | null>(session.answers?.[items[Math.max(0, initialIndex)]?.id]?.review || null);
   const [examAiOpen, setExamAiOpen] = useState(false);
+  const [changingItem, setChangingItem] = useState(false);
   const [checking, setChecking] = useState(false);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [askingQuestion, setAskingQuestion] = useState(false);
@@ -1804,11 +1805,17 @@ function ExamSessionRunner({
   };
 
   const changeItem = async (nextIndex: number) => {
-    setExamAiOpen(false);
-    const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
-    const savedOk = await persistCurrent(answer, studentQuestion, review, boundedIndex, true);
-    if (!savedOk) return;
-    setIndex(boundedIndex);
+    if (changingItem || submitting) return;
+    setChangingItem(true);
+    try {
+      setExamAiOpen(false);
+      const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
+      const savedOk = await persistCurrent(answer, studentQuestion, review, boundedIndex, true);
+      if (!savedOk) return;
+      setIndex(boundedIndex);
+    } finally {
+      setChangingItem(false);
+    }
   };
 
   const finishPractice = async () => {
@@ -1897,7 +1904,7 @@ function ExamSessionRunner({
   }
 
   return (
-    <div className={isFullExam ? "fixed inset-0 z-[10000] flex min-h-0 flex-col overflow-hidden bg-background" : "mx-auto flex min-h-[calc(100vh-7rem)] max-w-7xl flex-col gap-4"}>
+    <div className={isFullExam ? "exam-session-runner fixed inset-0 z-[10000] flex min-h-0 flex-col overflow-hidden bg-background" : "exam-session-runner mx-auto flex h-full min-h-0 max-w-7xl flex-col gap-3 overflow-hidden"}>
       {isFullExam ? (
         <div className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-3 md:px-8">
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{session.title}</p><p className="text-xs text-muted-foreground">{session.subject} · {session.level} · Volledig examen</p></div>
@@ -1931,12 +1938,23 @@ function ExamSessionRunner({
         </div>
       )}
 
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={item.id}
+          initial={{ opacity: 0, y: 16, scale: 0.992 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -8, scale: 0.996 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="flex min-h-0 flex-1 flex-col gap-3"
+        >
       <div className={isFullExam ? "shrink-0 space-y-2 border-b px-4 py-3 md:px-8" : "space-y-2"}>
         <div className="flex items-center justify-between gap-3"><h1 className="text-xl font-semibold md:text-2xl">{item.number} · <FormulaText text={item.title} /></h1><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{index + 1} / {items.length}</span></div>
         <Progress value={((index + 1) / Math.max(1, items.length)) * 100} className="h-1.5" />
       </div>
 
-      <div className={isFullExam ? "grid min-h-0 flex-1 gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:p-5" : "grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]"}>
+      <div className={isFullExam
+        ? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:grid-rows-1 md:p-5"
+        : "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)] lg:grid-rows-1"}>
         <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col p-0">
             <div className="min-h-0 flex-1">
@@ -1945,7 +1963,7 @@ function ExamSessionRunner({
           </CardContent>
         </Card>
 
-        <Card className={"min-h-0 overflow-hidden " + (!isFullExam && examAiOpen ? "rounded-[34px] border-white bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] ring-1 ring-black/5" : "rounded-2xl")}>
+        <Card className={"min-h-0 overflow-hidden rounded-2xl " + (!isFullExam && examAiOpen ? "border-white bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)] ring-1 ring-black/5" : "")}>
           <AnimatePresence mode="wait" initial={false}>
             {!isFullExam && examAiOpen && item ? (
               <ExamPracticeAssistant
@@ -1966,7 +1984,7 @@ function ExamSessionRunner({
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="h-full min-h-0"
               >
-          <CardContent className="flex h-full flex-col gap-4 p-4 md:p-5">
+          <CardContent className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-5">
             <div className="shrink-0">
               <h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2>
               {isFullExam && <p className="mt-1 text-sm text-muted-foreground">Vul je uitwerking in. Grutto geeft tijdens het examen geen hints, score of feedback.</p>}
@@ -2134,11 +2152,11 @@ function ExamSessionRunner({
               </>
             )}
             <div className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t pt-3">
-              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0 || submitting} onClick={() => void changeItem(index - 1)}>
+              <Button variant="outline" size="sm" className="rounded-full" disabled={index === 0 || submitting || changingItem} onClick={() => void changeItem(index - 1)}>
                 <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Vorige
               </Button>
               {index < items.length - 1
-                ? <Button size="sm" className="rounded-full" disabled={submitting} onClick={() => void changeItem(index + 1)}>
+                ? <Button size="sm" className="rounded-full" disabled={submitting || changingItem} onClick={() => void changeItem(index + 1)}>
                     Volgende <ArrowRight className="ml-1 h-3.5 w-3.5" />
                   </Button>
                 : isFullExam
@@ -2156,12 +2174,8 @@ function ExamSessionRunner({
         </Card>
 
       </div>
-
-      {!isFullExam && (
-        <p className="pb-2 text-center text-xs text-muted-foreground">
-          Grutto vergelijkt je antwoord zo nauwkeurig mogelijk met het officiële correctievoorschrift of beschikbare uitwerkingenmodel.
-        </p>
-      )}
+        </motion.div>
+      </AnimatePresence>
 
       {isFullExam && fullscreenLost && !examResult && (
         <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-background/95 p-6 text-center backdrop-blur-md">
