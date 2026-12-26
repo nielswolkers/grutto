@@ -1108,13 +1108,21 @@ Deno.serve(async (req) => {
     if (requestedMode === "exam-chat") {
       const providerResponse = providerErrorResponse(error, CORS);
       const providerMessage = error instanceof Error ? error.message : "Grutto AI is tijdelijk niet beschikbaar.";
+      const providerCode = String((error as any)?.code || "");
+      const isCreditLimit = providerCode === "daily_budget_exceeded";
       console.error("exam_chat_failed", JSON.stringify({
         error_name: error instanceof Error ? error.name : "unknown",
+        code: providerCode || "unknown",
       }));
       return json({
         in_scope: true,
-        answer: "De uitlegservice is tijdelijk niet beschikbaar. Je vraag en gesprek zijn niet verloren. Probeer het opnieuw.",
-        source_note: providerMessage,
+        answer: isCreditLimit
+          ? providerMessage
+          : "De uitlegservice is tijdelijk niet beschikbaar. Je vraag en gesprek zijn niet verloren. Probeer het opnieuw.",
+        source_note: "",
+        error_occurred: !isCreditLimit,
+        error_code: providerCode || "exam_chat_failed",
+        error_message: isCreditLimit ? "" : providerMessage,
         difficulty_logged: false,
       });
     }
