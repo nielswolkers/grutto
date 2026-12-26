@@ -413,10 +413,10 @@ Deno.serve(async (req) => {
       });
       let extracted: any = null;
       try { extracted = parseJson(extractionResult.choices?.[0]?.message?.content || "{}"); } catch { extracted = null; }
-      const selectedQuestionText = String(extracted?.question_extract || "").trim();
-      const selectedAnswerModel = String(extracted?.official_answer_model || "").trim();
-      const selectedFirstStep = String(extracted?.first_step_excerpt || "").trim().slice(0, 2200);
-      const selectedFigureData = String(extracted?.figure_and_data || "").trim();
+      let selectedQuestionText = String(extracted?.question_extract || "").trim();
+      let selectedAnswerModel = String(extracted?.official_answer_model || "").trim();
+      let selectedFirstStep = String(extracted?.first_step_excerpt || "").trim().slice(0, 2200);
+      let selectedFigureData = String(extracted?.figure_and_data || "").trim();
       if (extracted?.found !== true || selectedQuestionText.length < 20 || selectedAnswerModel.length < 10) {
         console.warn("exam_chat_source_extraction_failed", JSON.stringify({
           question_number: questionNumber,
@@ -462,9 +462,9 @@ Deno.serve(async (req) => {
         }
       }
 
-      const finalQuestionText = String(extracted?.question_extract || "").trim();
-      const finalAnswerModel = String(extracted?.official_answer_model || "").trim();
-      if (extracted?.found !== true || finalQuestionText.length < 20 || finalAnswerModel.length < 10) {
+      selectedQuestionText = String(extracted?.question_extract || "").trim();
+      selectedAnswerModel = String(extracted?.official_answer_model || "").trim();
+      if (extracted?.found !== true || selectedQuestionText.length < 20 || selectedAnswerModel.length < 10) {
         return json({
           in_scope: true,
           answer: "Ik kan de exacte vraag en de bijbehorende uitwerking niet goed genoeg uit de bron halen. Ik wil geen verkeerde oplossingsstappen geven. Probeer het opnieuw of controleer of de juiste examenversie is gekoppeld.",
@@ -472,15 +472,11 @@ Deno.serve(async (req) => {
           difficulty_logged: false,
         });
       }
-      const finalFirstStep = String(extracted?.first_step_excerpt || "").trim().slice(0, 2200);
-      const finalFigureData = String(extracted?.figure_and_data || "").trim();
+      selectedFirstStep = String(extracted?.first_step_excerpt || "").trim().slice(0, 2200);
+      selectedFigureData = String(extracted?.figure_and_data || "").trim();
 
       // No web search is used here. The selected official answer model is the
       // authority; unrelated web snippets previously added noise to this narrow task.
-      const selectedQuestionText = finalQuestionText;
-      const selectedAnswerModel = finalAnswerModel;
-      const selectedFirstStep = finalFirstStep;
-      const selectedFigureData = finalFigureData;
       const latestStudentQuestion = String(chatMessages[chatMessages.length - 1]?.content || "");
       const asksForFirstStep = /eerste\s+stap|beginstap|waar\s+begin\s+ik|hoe\s+begin\s+ik/i.test(latestStudentQuestion);
       const firstStepDirective = asksForFirstStep
