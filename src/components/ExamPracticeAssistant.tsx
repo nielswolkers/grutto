@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormulaText } from "@/components/FormulaText";
+import { getEdgeFunctionErrorMessage } from "@/lib/edgeFunctionError";
+import { reportAppError } from "@/lib/appErrorReporter";
 import { toast } from "sonner";
 
 type ChatMessage = {
@@ -125,6 +127,13 @@ export function ExamPracticeAssistant({
         throw new Error(responseMessage || error?.message || "Grutto kon je vraag niet beantwoorden.");
       }
 
+      if (data?.error_occurred) {
+        reportAppError(data.error_message || data?.answer || "De examenuitleg is mislukt.", {
+          source: "exam-ai-chat",
+          errorName: "ExamCoachError",
+          code: data.error_code,
+        });
+      }
       const response = String(data?.answer || "").trim();
       if (!response) throw new Error("Grutto gaf geen uitleg terug.");
       const sourceNote = String(data?.source_note || "").trim();
@@ -138,12 +147,20 @@ export function ExamPracticeAssistant({
         },
       ]);
     } catch (error: any) {
+      const errorMessage = await getEdgeFunctionErrorMessage(
+        error,
+        "Grutto kon deze examenopgave niet uitleggen. Probeer het opnieuw.",
+      );
+      reportAppError(errorMessage, {
+        source: "exam-ai-chat",
+        errorName: error instanceof Error ? error.name : "ExamCoachError",
+      });
       setMessages((current) => [
         ...current,
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          content: error?.message || "Er ging iets mis. Probeer het opnieuw.",
+          content: errorMessage,
         },
       ]);
     } finally {
