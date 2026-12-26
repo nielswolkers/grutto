@@ -193,7 +193,7 @@ export function ExamPracticeAssistant({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 20, scale: 0.99 }}
       transition={{ type: "spring", stiffness: 340, damping: 34 }}
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] ring-1 ring-black/5 shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
+      className="flex h-full min-h-[480px] min-w-0 flex-col overflow-hidden rounded-[34px] border border-white/90 bg-white text-[#1f1f1f] ring-1 ring-black/5 shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
     >
       <header className="flex h-[76px] shrink-0 items-center justify-between pl-6 pr-5">
         <h2 className="text-[22px] font-semibold tracking-[-0.035em]">Grutto AI</h2>
