@@ -26,7 +26,6 @@ export function ExamPracticeAssistant({
   subject,
   level,
   item,
-  answer,
   onClose,
 }: {
   sessionId: string;
