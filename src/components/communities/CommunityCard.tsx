@@ -33,7 +33,7 @@ export function CommunityCard({
       onClick={() => navigate(`/community/${id}`)}
     >
       {/* Banner */}
-      <div className="h-24 bg-gradient-to-br from-primary/20 to-primary/5 relative overflow-hidden">
+      <div className="h-[106px] bg-gradient-to-br from-primary/20 to-primary/5 relative overflow-hidden">
         {banner_url && (
           <img
             src={banner_url}
@@ -48,7 +48,7 @@ export function CommunityCard({
         {/* Light background notch that overlaps the banner */}
         <div 
           className="absolute left-0 right-0 bg-card rounded-t-2xl"
-          style={{ top: '-1rem', height: '2.5rem' }}
+          style={{ top: '-1rem', height: '3.5rem' }}
         />
         
         {/* Avatar and title row - positioned on top of the notch */}
