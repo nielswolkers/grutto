@@ -345,6 +345,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [threads, setThreads] = useState<Thread[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [progressLabel, setProgressLabel] = useState("Je vraag analyseren");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [starred, setStarred] = useState<StarredRow[]>([]);
   const [pageContext, setPageContext] = useState<PageContext>({
@@ -616,7 +617,19 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
       text: attachment.text,
     }));
 
+    let progressChannel: any = null;
     try {
+      setProgressLabel("Je vraag analyseren");
+      const progressTopic = `grutto-ai:progress:${threadId}`;
+      progressChannel = supabase
+        .channel(progressTopic, { config: { private: true } })
+        .on("broadcast", { event: "progress" }, ({ payload }) => {
+          if (typeof payload?.label === "string" && payload.label.trim()) {
+            setProgressLabel(payload.label);
+          }
+        })
+        .subscribe();
+
       if (previous.length === 0) {
         const title = (prompt || names[0] || "Nieuw gesprek").slice(0, 60);
         const { error } = await supabase.from("scholar_threads").update({ title }).eq("id", threadId).eq("user_id", user.id);
@@ -683,6 +696,10 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         payload: { intro: message, results: [], followUps: [], study_sets: [] },
       }]);
     } finally {
+      if (progressChannel) {
+        void supabase.removeChannel(progressChannel);
+      }
+      setProgressLabel("Je vraag analyseren");
       setSending(false);
     }
   };
@@ -992,9 +1009,20 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
                     </div>
                   )}
                   {sending && (
-                    <div className="mt-12 flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Grutto AI onderzoekt en verwerkt je Grutto-context…
-                    </div>
+                    <motion.div
+                      key={progressLabel}
+                      initial={{ opacity: 0, y: 5, filter: "blur(3px)" }}
+                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      exit={{ opacity: 0, y: -3, filter: "blur(2px)" }}
+                      transition={{ duration: 0.22, ease: "easeOut" }}
+                      className="mt-12 flex min-h-7 items-center gap-2.5"
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      <Sparkles className="h-[17px] w-[17px] shrink-0 text-[#4b86e8]" />
+                      <span className="grutto-ai-progress-shimmer text-[15px] leading-6 font-medium">{progressLabel}</span>
+                    </motion.div>
                   )}
                 </div>
 
