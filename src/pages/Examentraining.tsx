@@ -1930,7 +1930,6 @@ function ExamSessionRunner({
                 subject={session.subject}
                 level={session.level}
                 item={{ id: item.id, number: item.number, title: item.title, domain: item.domain }}
-                answer={answer}
                 onClose={() => setExamAiOpen(false)}
               />
             ) : (
