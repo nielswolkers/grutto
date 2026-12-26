@@ -48,7 +48,7 @@ function WindowChrome({ title }: { title: string }) {
       <span className="h-2 w-2 rounded-full bg-[#f1cf83]" />
       <span className="h-2 w-2 rounded-full bg-[#9bcda7]" />
       <div className="mx-auto max-w-[58%] truncate rounded-md bg-[#f5f7f5] px-5 py-1 text-[8px] text-[#9aa39b]">
-        app.grutto.nl / {title.toLowerCase()}
+        gruttostudy.pages.dev / {title.toLowerCase()}
       </div>
       <span className="w-7" />
     </div>
@@ -159,7 +159,7 @@ function TakenPreview() {
             <div>
               <p className="text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8b978d]">Mijn planning</p>
               <h3 className="mt-0.5 text-sm font-semibold text-[#24352a] sm:text-base">Taken</h3>
-              <p className="mt-0.5 text-[8px] capitalize text-[#98a299]">Vandaag · dinsdag 15 december</p>
+              <p className="mt-0.5 text-[8px] capitalize text-[#98a299]">Vandaag · jouw planning</p>
             </div>
             <div className="flex items-center gap-1 rounded-full border border-[#e7ebe7] bg-white p-1 text-[#768278]">
               <span className="px-1 text-[7px]">Vandaag</span>
