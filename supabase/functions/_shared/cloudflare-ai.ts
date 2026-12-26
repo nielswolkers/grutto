@@ -3,7 +3,7 @@ export const CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const CLOUDFLARE_EMBEDDING_MODEL = "@cf/baai/bge-m3";
 const EMBEDDING_DIMENSIONS = 1024;
 const API_BASE = "https://api.cloudflare.com/client/v4";
-export type Usage = { prompt_tokens: number; completion_tokens: number; neurons: number | null };
+export type Usage = { prompt_tokens: number; completion_tokens: number; neurons: number | null; cached_prompt_tokens?: number };
 export class CloudflareError extends Error {
   constructor(message: string, public status: number, public code: string, public details?: string) { super(message); }
 }
@@ -34,8 +34,12 @@ export function compactMessages(messages: any[]): any[] {
   });
 }
 export function readUsage(value: any): Usage {
-  return { prompt_tokens: Number(value?.prompt_tokens) || 0, completion_tokens: Number(value?.completion_tokens) || 0,
-    neurons: typeof value?.neurons === "number" && Number.isFinite(value.neurons) ? value.neurons : null };
+  return {
+    prompt_tokens: Number(value?.prompt_tokens) || 0,
+    completion_tokens: Number(value?.completion_tokens) || 0,
+    neurons: typeof value?.neurons === "number" && Number.isFinite(value.neurons) ? value.neurons : null,
+    cached_prompt_tokens: Number(value?.prompt_tokens_details?.cached_tokens) || 0,
+  };
 }
 export async function cloudflareEmbeddings(input: string | string[]): Promise<number[][]> {
   const values = (Array.isArray(input) ? input : [input]).map((value) => String(value || "").trim());
@@ -74,14 +78,21 @@ export async function cloudflareEmbeddings(input: string | string[]): Promise<nu
     return vector as number[];
   });
 }
-export async function cloudflareChat(input: { messages: any[]; tools?: any[]; tool_choice?: any; max_completion_tokens?: number }) {
+export async function cloudflareChat(input: { messages: any[]; tools?: any[]; tool_choice?: any; max_completion_tokens?: number; sessionAffinity?: string }) {
+  const { sessionAffinity, ...chatInput } = input;
   const { account, headers } = config();
+  const startedAt = performance.now();
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/accounts/${account}/ai/v1/chat/completions`, {
-      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...input, messages: compactMessages(input.messages), model: CLOUDFLARE_MODEL,
-        max_completion_tokens: input.max_completion_tokens || 8192, chat_template_kwargs: { enable_thinking: false },
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        ...(sessionAffinity ? { "x-session-affinity": sessionAffinity } : {}),
+      },
+      body: JSON.stringify({ ...chatInput, messages: compactMessages(chatInput.messages), model: CLOUDFLARE_MODEL,
+        max_completion_tokens: chatInput.max_completion_tokens || 8192, chat_template_kwargs: { enable_thinking: false },
         response_format: { type: "json_object" }, stream: false, store: false }),
       signal: AbortSignal.timeout(90_000),
     });
@@ -96,7 +107,13 @@ export async function cloudflareChat(input: { messages: any[]; tools?: any[]; to
   const result = json.choices ? json : json.result;
   const message = result?.choices?.[0]?.message;
   const usage = readUsage(result?.usage);
-  console.info(JSON.stringify({ event: "cloudflare_usage", model: CLOUDFLARE_MODEL, ...usage, daily_free_neurons: 10_000 }));
+  console.info(JSON.stringify({
+    event: "cloudflare_usage",
+    model: CLOUDFLARE_MODEL,
+    latency_ms: Math.round(performance.now() - startedAt),
+    ...usage,
+    daily_free_neurons: 10_000,
+  }));
   if (!message || (!message.content && !message.tool_calls?.length)) throw new CloudflareError("Cloudflare gaf geen volledig antwoord. Probeer het opnieuw met een gerichtere vraag.", 502, "empty_completion");
   if (result.choices[0].finish_reason === "length") throw new CloudflareError("Het antwoord is te lang om volledig te verwerken. Splits de vraag; er is geen onvolledig resultaat opgeslagen.", 502, "completion_truncated");
   return { ...result, usage };
