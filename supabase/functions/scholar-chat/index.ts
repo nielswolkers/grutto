@@ -376,29 +376,49 @@ async function resolveSubjectId(db: any, userId: string, subject: string | null 
 
 async function createStudySetTool(userId: string, args: any) {
   const db = makeDb(userId);
-  const subjectId = await resolveSubjectId(db, userId, args.subject ?? args.subject_id ?? args.subject_name);
-  if (!subjectId) return { error: "Geen 'vak' beschikbaar. Maak eerst een vak aan in Materialen." };
+  const title = String(args.title || "").trim().slice(0, 160);
+  const subject = String(args.subject ?? args.subject_name ?? "").trim().slice(0, 100);
   const cards = Array.isArray(args.cards) ? args.cards : [];
-  if (cards.length === 0) return { error: "Geen kaarten meegegeven" };
+  if (!title) return { error: "Geef een titel op voor de studieset." };
+  if (!subject) return { error: "Het vak ontbreekt. Vraag de gebruiker om het vak; verzin dit niet." };
+  if (!cards.length) return { error: "Er zijn geen flashcards om op te slaan." };
+  if (cards.length > 1000) return { error: "Een studieset kan maximaal 1000 kaarten tegelijk opslaan. Verdeel de set in kleinere delen." };
+  const rows = cards.map((card: any, index: number) => ({
+    term: String(card.term ?? card.front ?? "").trim().slice(0, 1000),
+    definition: String(card.definition ?? card.back ?? "").trim().slice(0, 4000),
+    position: index,
+  }));
+  const invalidCard = rows.findIndex((row: any) => !row.term || !row.definition);
+  if (invalidCard >= 0) return { error: "Flashcard " + (invalidCard + 1) + " mist een term of definitie; er is niets aangemaakt." };
+
+  const subjectId = await resolveSubjectId(db, userId, subject);
+  if (!subjectId) return { error: "Het vak kon niet veilig worden gevonden of aangemaakt." };
   const { data: set, error } = await db.from("study_sets").insert({
-    owner_id: userId, title: args.title || "Nieuwe studieset",
-    description: args.description || "", emoji: args.emoji || "📚",
+    owner_id: userId, title,
+    description: String(args.description || "").trim().slice(0, 2000),
+    emoji: String(args.emoji || "📚").slice(0, 16),
     subject_id: subjectId,
-  }).select().single();
-  if (error) return { error: error.message };
-  const rows = cards.slice(0, 1000).map((c: any, i: number) => ({
-    set_id: set.id, term: String(c.term ?? c.front ?? "").slice(0, 1000),
-    definition: String(c.definition ?? c.back ?? "").slice(0, 4000), position: i,
-  })).filter((r: any) => r.term && r.definition);
-  if (rows.length) {
-    const { error: cErr } = await db.from("study_cards").insert(rows);
-    if (cErr) {
-      // Do not leave an empty, apparently successful study set behind.
-      await db.from("study_sets").delete().eq("id", set.id).eq("owner_id", userId);
-      return { error: "De studieset is aangemaakt, maar de flashcards konden niet worden opgeslagen: " + cErr.message };
-    }
+  }).select("id, title, emoji, subject_id").single();
+  if (error || !set) {
+    console.error(JSON.stringify({ event: "grutto_ai_write_failed", tool: "create_study_set", code: error?.code || null, message: error?.message?.slice(0, 240) || "no row returned" }));
+    return { error: "De studieset kon niet worden aangemaakt: " + (error?.message || "geen bevestiging van de database") };
   }
-  return { id: set.id, title: set.title, emoji: set.emoji, subject_id: subjectId, card_count: rows.length, action: "created" as const };
+
+  const cardRows = rows.map((row: any) => ({ ...row, set_id: set.id }));
+  const { data: savedCards, error: cardError } = await db.from("study_cards").insert(cardRows).select("id");
+  if (cardError || !savedCards || savedCards.length !== cardRows.length) {
+    const { error: cleanupError } = await db.from("study_sets").delete().eq("id", set.id).eq("owner_id", userId);
+    console.error(JSON.stringify({
+      event: "grutto_ai_write_failed", tool: "create_study_set",
+      code: cardError?.code || null, saved_cards: savedCards?.length || 0,
+      expected_cards: cardRows.length, cleanup_failed: Boolean(cleanupError),
+    }));
+    return { error: "De flashcards zijn niet volledig opgeslagen; de studieset is niet als voltooid gemeld." };
+  }
+  return {
+    success: true, id: set.id, title: set.title, emoji: set.emoji,
+    subject_id: subjectId, card_count: savedCards.length, action: "created" as const,
+  };
 }
 
 async function updateStudySetTool(userId: string, args: any) {
@@ -496,9 +516,9 @@ TOOLS:
 - list_notifications: eigen meldingen.
 - get_grutto_data: aanvullende gegevens uit lessen, lesonderdelen, bestanden, notities, meldingen, agenda-uitnodigingen, opgeslagen bronnen, groepen, sociale activiteiten, gedeelde studiesets, integratiestatussen en gecombineerde leerdata. Gebruik deze tool wanneer standaardoverzichten niet genoeg zijn; eigendom/deeltoegang wordt server-side gecontroleerd en tokens worden uitgesloten.
 - search_chat_history: doorzoek eerdere gesprekken binnen het eigen Grutto AI-account.
-- Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets kan kaartfronten en -antwoorden teruggeven en meldt of de context is afgekapt. get_study_set haalt één set op in pagina's. Als de gebruiker alle kaarten van een set wil, herhaal get_study_set met offset=next_offset zolang cards_truncated true is; stop pas wanneer next_offset null is. Presenteer nooit alleen de eerste pagina als de volledige set.
-- list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd en gekoppelde ICS/Zermelo/Outlook-feeds. Google Calendar wordt bewust nog niet in Grutto AI-context ingelezen.
-- list_exam_sessions bevat de echte sessie-items en opgeslagen antwoorden; list_exam_progress bevat de nagekeken domeinvoortgang. Gebruik beide waar de vraag over examenvoortgang of eerdere oefeningen gaat.
+- Studiesets/flashcards bevatten echte bestaande kaarten. list_study_sets haalt standaard alleen metadata op; gebruik get_study_set voor de gekozen set en pagina's. Als de gebruiker alle kaarten van een set wil, herhaal get_study_set met offset=next_offset zolang cards_truncated true is; stop pas wanneer next_offset null is. Presenteer nooit alleen de eerste pagina als de volledige set.
+- list_calendar_events leest de lokale Grutto-agenda, open taken die aan de agenda zijn toegevoegd, gekoppelde ICS/Zermelo/Outlook-feeds en Google Calendar als die gekoppeld is. Integratiefouten worden expliciet gemeld.
+- list_exam_sessions geeft standaard een compacte totaalsamenvatting; gebruik summary_only=false en paginering voor originele sessie-items en opgeslagen antwoorden. list_exam_progress bevat de nagekeken domeinvoortgang. Gebruik beide waar de vraag over examenvoortgang of eerdere oefeningen gaat.
 
 ROUTING:
 - Studies/onderzoek/papers → search_scholar.
@@ -531,7 +551,7 @@ ROUTING:
 - KRITIEKE DATAREGEL: Grutto AI heeft via de tools toegang tot de eigen cijfers, Magister-historie, agenda-integraties, taken, studietijd, alle studiesets/flashcards, examendoelen, nagekeken examenvoortgang en opgeslagen oefensessies. Zeg NOOIT dat je deze gegevens niet kunt zien of niet hebt, zonder de beschikbare context en de relevante toolresultaten gecontroleerd te hebben.
 - Gebruik voor een vraag over cijfers altijd de opgehaalde Magister-jaren met grades én course_averages; baseer gemiddelden op course_averages als die beschikbaar zijn. Maak onderscheid tussen alle jaren en het huidige schooljaar.
 - Gebruik voor flashcards de echte term/definition-records uit study_cards. Als de gebruiker naar een specifieke set verwijst, haal die volledige set op; verzin geen kaarten.
-- Gebruik voor agenda-vragen de samengevoegde events en taken. Noem expliciet wanneer een externe koppeling een fout gaf of wanneer een bron niet aangesloten is; presenteer ontbrekende brondata nooit als een lege agenda.
+- Gebruik voor agenda-vragen de samengevoegde Grutto-events, taken, ICS-feeds en Google Calendar. Noem expliciet wanneer een externe koppeling een fout gaf of wanneer een bron niet aangesloten is; presenteer ontbrekende brondata nooit als een lege agenda.
 - Gebruik voor Examentrainer zowel de officiële syllabus via list_exam_catalog, exam_progress, exam_goals als exam_sessions. Maak onderscheid tussen pogingen, daadwerkelijk nagekeken pogingen, scorepunten, opgeslagen doelen en onafgeronde sessies. Een doelpercentage is geen behaald percentage.
 - Gebruik search_chat_history als de gebruiker verwijst naar iets uit een eerder gesprek. Je beschikt ook over het oudere gesprekstranscript dat voor de huidige thread is opgeslagen.
 
@@ -568,7 +588,7 @@ const TOOLS = [
   { type: "function", function: { name: "search_news", description: "Zoek nieuwsartikelen via Firecrawl.", parameters: { type: "object", properties: { query: { type: "string" }, from_date: { type: "string" }, to_date: { type: "string" }, source_site: { type: "string" }, tbs: { type: "string", enum: ["qdr:d","qdr:w","qdr:m","qdr:y"] }, max: { type: "number" } }, required: ["query"] } } },
   { type: "function", function: { name: "list_study_sets", description: "Haal eerst alleen de studiesetmetadata op. Gebruik get_study_set met het gekozen set_id om de echte flashcards op te halen; vraag alleen include_cards=true als meerdere sets inhoudelijk tegelijk nodig zijn.", parameters: { type: "object", properties: { search: { type: "string" }, include_cards: { type: "boolean" } } } } },
   { type: "function", function: { name: "get_study_set", description: "Haal één volledige studieset met flashcards op. Gebruik offset en card_limit om door grote sets te bladeren.", parameters: { type: "object", properties: { set_id: { type: "string" }, offset: { type: "integer", minimum: 0 }, card_limit: { type: "integer", minimum: 1, maximum: 2000 } }, required: ["set_id"] } } },
-  { type: "function", function: { name: "create_study_set", description: "Maak een nieuwe studieset met kaarten. 'subject' is de naam van het vak; wordt zo nodig aangemaakt.", parameters: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, emoji: { type: "string" }, subject: { type: "string" }, cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } }, required: ["term","definition"] } } }, required: ["title","cards"] } } },
+  { type: "function", function: { name: "create_study_set", description: "Maak een nieuwe studieset met kaarten. Geef altijd een expliciet of uit de context duidelijk afleidbaar vak mee; als het vak niet duidelijk is, vraag het eerst.", parameters: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, emoji: { type: "string" }, subject: { type: "string" }, cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } }, required: ["term","definition"] } } }, required: ["title","subject","cards"] } } },
   { type: "function", function: { name: "update_study_set", description: "Bewerk een bestaande studieset. Eigenaar alleen.", parameters: { type: "object", properties: { set_id: { type: "string" }, title: { type: "string" }, description: { type: "string" }, emoji: { type: "string" }, subject: { type: "string" }, add_cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } } } }, replace_cards: { type: "array", items: { type: "object", properties: { term: { type: "string" }, definition: { type: "string" } } } }, delete_card_ids: { type: "array", items: { type: "string" } } }, required: ["set_id"] } } },
 ];
 
