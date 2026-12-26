@@ -50,7 +50,7 @@ export function isAiCreditError(error: unknown) {
     ? String((error as { code?: unknown }).code || "").toLowerCase()
     : "";
   return code === "daily_budget_exceeded"
-    || /daily\\s+(?:cloudflare\\s+)?ai\\s+(?:budget|credit)|ai\\s+credits?\\s+(?:exhausted|depleted|reached)|insufficient\\s+(?:ai\\s+)?credits?|free\\s+budget.*(?:renew|reset)|daily\\s+free\\s+neurons|neuron\\s+quota|quota.*(?:ai|neuron)/i.test(message);
+    || /dagelijks(?:e)?\\s+cloudflare\\s+ai[-\\s]?budget|cloudflare\\s+ai[-\\s]?budget\\s+(?:is\\s+)?bereikt|daily\\s+(?:cloudflare\\s+)?ai\\s+(?:budget|credit)|ai\\s+credits?\\s+(?:exhausted|depleted|reached)|insufficient\\s+(?:ai\\s+)?credits?|free\\s+budget.*(?:renew|reset)|daily\\s+free\\s+neurons|neuron\\s+quota|quota.*(?:ai|neuron)/i.test(message);
 }
 
 export function reportAppError(
@@ -64,7 +64,10 @@ export function reportAppError(
   },
 ) {
   const message = getAppErrorMessage(error);
-  if (isAiCreditError({ message, code: options.code })) return false;
+  const detectedCode = options.code || (error && typeof error === "object"
+    ? String((error as { code?: unknown }).code || "")
+    : "");
+  if (isAiCreditError({ message, code: detectedCode })) return false;
   if (typeof window === "undefined") return false;
 
   const detail: AppErrorReport = {
@@ -75,7 +78,7 @@ export function reportAppError(
       : error instanceof Error ? sanitizeText(error.name, 120) : undefined,
     stack: sanitizeText(options.stack || (error instanceof Error ? error.stack || "" : ""), 8000) || undefined,
     componentStack: sanitizeText(options.componentStack || "", 8000) || undefined,
-    code: options.code ? sanitizeText(options.code, 120) : undefined,
+    code: detectedCode ? sanitizeText(detectedCode, 120) : undefined,
   };
 
   window.dispatchEvent(new CustomEvent<AppErrorReport>(APP_ERROR_EVENT, { detail }));
