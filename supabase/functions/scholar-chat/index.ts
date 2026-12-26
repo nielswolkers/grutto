@@ -1950,13 +1950,17 @@ Deno.serve(async (req) => {
           "create_study_set", "update_study_set", "save_exam_goals",
           "create_task", "complete_task", "create_calendar_event", "create_note",
         ]);
-        const parsedCalls = toolCalls.map((call: any) => ({
-          call,
-          name: String(call.function?.name || ""),
-          args: JSON.parse(call.function?.arguments ?? "{}"),
-        }));
+        const parsedCalls = toolCalls.map((call: any) => {
+          const name = String(call.function?.name || "");
+          try {
+            return { call, name, args: JSON.parse(call.function?.arguments ?? "{}"), parseError: null };
+          } catch {
+            return { call, name, args: {}, parseError: "Ongeldige toolargumenten ontvangen." };
+          }
+        });
         const executeOne = async (item: any) => {
           const startedAt = performance.now();
+          if (item.parseError) return { ...item, result: { error: item.parseError } };
           try {
             const result = await runTool(item.name, item.args, userId, whiteboard, examContext);
             console.info(JSON.stringify({
