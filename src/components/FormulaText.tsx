@@ -76,6 +76,19 @@ function renderMath(expression: string, display: boolean) {
   });
 }
 
+function renderInlineMarkdown(value: string) {
+  const tokens = value.split(/(\\*\\*[^*\\n]+?\\*\\*|\\*[^*\\n]+?\\*)/g);
+  return tokens.map((token, index) => {
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      return <strong key={index}>{token.slice(2, -2)}</strong>;
+    }
+    if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      return <em key={index}>{token.slice(1, -1)}</em>;
+    }
+    return token;
+  });
+}
+
 /**
  * Renders trusted LaTeX delimiters returned by Grutto AI. Ordinary prose is
  * rendered as React text, while KaTeX is the only source of injected HTML.
@@ -95,7 +108,7 @@ export function FormulaText({
     <span className={className}>
       {segments.map((segment, index) => {
         if (segment.type === "text") {
-          return <span key={index} className="whitespace-pre-wrap">{segment.value}</span>;
+          return <span key={index} className="whitespace-pre-wrap">{renderInlineMarkdown(segment.value)}</span>;
         }
 
         const html = renderMath(segment.value, segment.display);
