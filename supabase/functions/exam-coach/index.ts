@@ -153,7 +153,7 @@ function readExamQuestionHeading(line: string): string | null {
   if (!clean || clean.length > 240) return null;
   const scoreFirst = clean.match(/^\d{1,2}\s*p(?:unten)?\s+(\d{1,3}[a-z]?)\b/i);
   if (scoreFirst) return normalizeExamQuestionNumber(scoreFirst[1]);
-  const numberFirst = clean.match(/^(?:vraag\s*)?(\d{1,3}[a-z]?)\s*(?:[.):]|(?=\s+\d{1,2}\s*p(?:unten)?\b)|$)/i);
+  const numberFirst = clean.match(/^(?:vraag\s*)?(\d{1,3}[a-z]?)\s*(?:[.):]|(?=\s+(?:\d{1,2}\s*p(?:unten)?\b|maximumscore\b|scorepunten?\b))|$)/i);
   return numberFirst ? normalizeExamQuestionNumber(numberFirst[1]) : null;
 }
 
