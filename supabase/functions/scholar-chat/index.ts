@@ -1388,14 +1388,16 @@ function getAutoContextRequests(prompt: string, appContext: any, examContext: an
     add("get_grutto_data", { area: "all", limit: 30 });
     return requests;
   }
-  if (broad || path === "/dashboard" || path === "/account" || path === "/instellingen") {
+  // Do not fetch a full personal-data overview merely because the user happens
+  // to be on the dashboard/account/settings page. That caused every casual chat
+  // message on those pages to fan out into many database queries and external
+  // calendar requests, sometimes exhausting the Edge Function execution budget.
+  // Fetch the overview only when the user's actual message asks for a broad review.
+  if (broad) {
     add("get_app_overview");
-    // The overview is a summary; fetch the underlying learning records too.
-    add("list_grades", isGradePrompt(text) ? gradeFilters : {});
-    add("list_study_sessions", { summary_only: true });
-    add("list_exam_progress");
-    add("list_exam_sessions", { summary_only: true });
-    add("list_study_sets", { include_cards: false });
+    // The overview already contains grades, study-session samples, exam progress,
+    // exam sessions and study-set metadata. Avoid immediately fetching the same
+    // domains again; the model can request a precise detail tool if needed.
   }
   if (path.startsWith("/cijfers") || isGradePrompt(text)) {
     add("list_grades", gradeFilters);
