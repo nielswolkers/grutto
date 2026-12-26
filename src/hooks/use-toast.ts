@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
+import { reportAppError } from "@/lib/appErrorReporter";
 
 const TOAST_LIMIT = 1;
 const TOAST_REMOVE_DELAY = 1000000;
@@ -135,6 +136,19 @@ function dispatch(action: Action) {
 type Toast = Omit<ToasterToast, "id">;
 
 function toast({ ...props }: Toast) {
+  if (props.variant === "destructive") {
+    const title = typeof props.title === "string" || typeof props.title === "number" ? String(props.title) : "";
+    const description = typeof props.description === "string" || typeof props.description === "number" ? String(props.description) : "";
+    const message = [title, description].filter(Boolean).join(" — ") || "Er is iets misgegaan in Grutto.";
+    const reported = reportAppError(message, {
+      source: "shadcn-toast",
+      errorName: "ApplicationError",
+    });
+    if (reported) {
+      return { id: genId(), dismiss: () => undefined, update: () => undefined };
+    }
+  }
+
   const id = genId();
 
   const update = (props: ToasterToast) =>
