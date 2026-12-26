@@ -2047,6 +2047,44 @@ Deno.serve(async (req) => {
           };
           convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(trimmed) });
         }
+
+        // Task creation is a completed database operation. Do not ask the model to
+        // regenerate a potentially huge confirmation from five write receipts.
+        // This avoids a second completion truncating after the tasks were saved.
+        const taskOnlyBatch = parsedCalls.length > 0
+          && parsedCalls.every((item: any) => item.name === "create_task");
+        if (taskOnlyBatch) {
+          const createdTasks = executedCalls
+            .filter((item: any) => (item.result as any)?.success && (item.result as any)?.data)
+            .map((item: any) => (item.result as any).data);
+          const taskErrors = executedCalls
+            .filter((item: any) => (item.result as any)?.error)
+            .map((item: any) => String((item.result as any).error));
+          const formatTaskDate = (value: string) => {
+            const date = new Date(String(value) + "T12:00:00Z");
+            return Number.isNaN(date.getTime())
+              ? String(value)
+              : date.toLocaleDateString("nl-NL", {
+                  timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long",
+                });
+          };
+          const taskLines = createdTasks.map((task: any) => {
+            const time = task.due_time ? " · " + String(task.due_time).slice(0, 5) : "";
+            return "• " + String(task.title) + " — " + formatTaskDate(task.due_date) + time
+              + " · prioriteit " + String(task.priority || "medium");
+          });
+          const intro = createdTasks.length
+            ? "Ik heb " + createdTasks.length + " van " + parsedCalls.length + " taken opgeslagen:"
+              + "\\n\\n" + taskLines.join("\\n")
+              + (taskErrors.length ? "\\n\\nNiet gelukt: " + taskErrors.join("; ") : "")
+            : "Ik kon de taken niet opslaan: " + (taskErrors.join("; ") || "de database heeft geen opgeslagen taken bevestigd.");
+          setProgress("Je taken zijn opgeslagen");
+          return new Response(JSON.stringify({
+            intro, results: [], comparison: "", followUps: [], data_cards: [], charts: [],
+            tasks: createdTasks, study_sets: [], ai_usage: requestUsage,
+            search: { rounds: searchLog.length, log: searchLog, totalCandidates: allResults.length },
+          }), { headers: { ...CORS, "Content-Type": "application/json" } });
+        }
         continue;
       }
 
