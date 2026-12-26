@@ -7,6 +7,7 @@ create table if not exists public.grutto_dev_feedback (
   error_source text not null check (
     error_source in (
       'sonner-toast',
+      'shadcn-toast',
       'window-error',
       'unhandled-rejection',
       'react-error-boundary',
