@@ -34,7 +34,6 @@ export function ExamPracticeAssistant({
   subject: string;
   level: string;
   item: ExamPracticeItem;
-  answer: string;
   onClose: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -75,7 +74,6 @@ export function ExamPracticeAssistant({
           mode: "exam-chat",
           exam_session_id: sessionId,
           exam_item_id: item.id,
-          student_answer: answer.trim(),
           messages: nextMessages.map(({ role, content }) => ({ role, content })),
         },
       });
