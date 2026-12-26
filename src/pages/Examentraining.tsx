@@ -1953,7 +1953,7 @@ function ExamSessionRunner({
       </div>
 
       <div className={isFullExam
-        ? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:grid-rows-1 md:p-5"
+        ? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden p-3 md:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] md:grid-rows-1 md:p-5"
         : "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)] lg:grid-rows-1"}>
         <Card className="min-h-0 overflow-hidden rounded-2xl">
           <CardContent className="flex h-full flex-col p-0">
