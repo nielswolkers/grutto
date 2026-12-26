@@ -81,6 +81,9 @@ type ExamItem = {
   paperTitle: string;
   reason?: string;
   scoreBasis?: "official" | "worked_solution" | "none";
+  questionText?: string;
+  answerType?: "multiple_choice" | "open";
+  choices?: Array<{ label: string; text: string }>;
 };
 type ExamReview = {
   score: number | null;
@@ -134,6 +137,13 @@ const db = supabase as any;
 
 function normalized(value: string) {
   return value.toLocaleLowerCase("nl-NL").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function getSubmittedExamAnswer(item: ExamItem, answer: string) {
+  const value = String(answer || "").trim();
+  if (!value || item.answerType !== "multiple_choice") return value;
+  const choice = (item.choices || []).find((option) => option.label === value);
+  return choice ? value + ". " + choice.text : value;
 }
 function matchesTopic(item: SourceQuestion, topicTitle: string, keywords: string[]) {
   const haystack = normalized([item.topic, item.title, ...(item.topics || [])].join(" "));
@@ -627,6 +637,9 @@ export default function Examentraining() {
                 : questionDomain),
               domainCode: officialDomain?.code || (domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode),
               maxPoints: question.max_points,
+              questionText: question.question_text || "",
+              answerType: question.answer_type === "multiple_choice" ? "multiple_choice" : "open",
+              choices: Array.isArray(question.choices) ? question.choices : [],
               page: question.page,
               crop: question.crop || null,
               questionUrl: sourceItem.source_url,
@@ -663,6 +676,9 @@ export default function Examentraining() {
                   : questionDomain),
                 domainCode: officialDomain?.code || domainCode,
                 maxPoints: question.max_points,
+                questionText: question.question_text || "",
+                answerType: question.answer_type === "multiple_choice" ? "multiple_choice" : "open",
+                choices: Array.isArray(question.choices) ? question.choices : [],
                 page: question.page,
                 crop: question.crop || null,
                 questionUrl: resource.source_url,
@@ -710,6 +726,9 @@ export default function Examentraining() {
               domain: officialDomain?.title || questionDomain,
               domainCode: officialDomain?.code || (domainCode === "MIX" ? normalized(questionDomain).replace(/\s+/g, "-") : domainCode),
               maxPoints: question.max_points,
+              questionText: question.question_text || "",
+              answerType: question.answer_type === "multiple_choice" ? "multiple_choice" : "open",
+              choices: Array.isArray(question.choices) ? question.choices : [],
               page: question.page,
               crop: question.crop || null,
               questionUrl: paper.question_url as string,
@@ -1440,6 +1459,8 @@ function ExamSessionRunner({
   const saved = item ? answersRef.current?.[item.id] || session.answers?.[item.id] : undefined;
   const reviewAttempts = Math.max(0, Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)));
   const hasSameReviewedAnswer = Boolean(saved?.review) && (saved?.answer || "") === answer;
+  const answerChoices = (item?.choices || []).filter((choice) => /^[A-E]$/.test(choice.label) && choice.text?.trim());
+  const isMultipleChoice = item?.answerType === "multiple_choice" && answerChoices.length >= 2;
   const reviewLimitReached = reviewAttempts >= 2;
   const durationMinutes = Number(session.answers?.__meta?.durationMinutes || 0);
 
@@ -1509,7 +1530,7 @@ function ExamSessionRunner({
   const checkAnswer = async (answerImageDataUrl?: string) => {
     if (!item || checking || isFullExam) return;
     if (!answer.trim() && !answerImageDataUrl) {
-      toast.error("Schrijf je antwoord of voeg een foto van je uitwerking toe.");
+      toast.error(isMultipleChoice ? "Selecteer eerst een antwoord." : "Schrijf je antwoord of voeg een foto van je uitwerking toe.");
       return;
     }
     const previousAttempts = Math.max(0, Number(saved?.reviewAttempts ?? (saved?.review ? 1 : 0)));
@@ -1525,6 +1546,7 @@ function ExamSessionRunner({
     setChecking(true);
     try {
       const photoText = answerImageDataUrl ? await recognizeImageText(answerImageDataUrl) : undefined;
+      const submittedAnswerText = getSubmittedExamAnswer(item, answer) || photoText || "";
       const { data, error } = await supabase.functions.invoke("exam-coach", {
         body: {
           mode: "review",
@@ -1534,21 +1556,23 @@ function ExamSessionRunner({
           question_title: item.title,
           question_max_points: item.maxPoints,
           topic: item.domain,
-          student_answer: answer.trim() || photoText || "",
+          student_answer: submittedAnswerText,
+          student_answer_type: isMultipleChoice ? "multiple_choice" : "open",
           student_answer_image: answerImageDataUrl || undefined,
           student_answer_image_text: photoText,
         },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message || "Nakijken mislukt.");
       const nextReview = data as ExamReview;
+      const savedOk = await persistCurrent(
+        answer, "", nextReview, index, false, "", nextReviewAttempts, Boolean(answerImageDataUrl),
+        submittedAnswerText,
+      );
+      if (!savedOk) return;
       setReview(nextReview);
       setStudentQuestion("");
       setQuestionResponse("");
-      const savedOk = await persistCurrent(
-        answer, "", nextReview, index, false, "", nextReviewAttempts, Boolean(answerImageDataUrl),
-        answer.trim() || photoText || "",
-      );
-      if (!savedOk) return;
+      setExamAiOpen(false);
 
       const progressDomains = examDomainSeeds.filter((domain) =>
         domain.level === session.level
@@ -1946,21 +1970,57 @@ function ExamSessionRunner({
               <h2 className="font-semibold">{isFullExam ? "Antwoordblad" : "Jouw antwoord"}</h2>
               {isFullExam && <p className="mt-1 text-sm text-muted-foreground">Vul je uitwerking in. Grutto geeft tijdens het examen geen hints, score of feedback.</p>}
             </div>
-            <Textarea
-              value={answer}
-              onChange={(event) => {
-                setAnswer(event.target.value);
-                if (!isFullExam) {
-                  setReview(null);
-                  setStudentQuestion("");
-                  setQuestionResponse("");
-                }
-              }}
-              placeholder="Schrijf hier je antwoord of volledige uitwerking…"
-              rows={isFullExam ? 14 : 7}
-              className="min-h-[180px] flex-1 resize-y rounded-xl"
-            />
-            {!isFullExam && (answer.includes("\\(") || answer.includes("\\[") || answer.includes("$") || /\$[^$]+\$/.test(answer)) && (
+            {isMultipleChoice ? (
+              <div className="space-y-3">
+                <label htmlFor="exam-multiple-choice-answer" className="block text-sm font-medium">
+                  Kies het juiste antwoord
+                </label>
+                <select
+                  id="exam-multiple-choice-answer"
+                  value={answer}
+                  onChange={(event) => {
+                    const nextAnswer = event.target.value;
+                    setAnswer(nextAnswer);
+                    if (!isFullExam) {
+                      setReview(nextAnswer === (saved?.answer || "") ? saved?.review || null : null);
+                      setStudentQuestion("");
+                      setQuestionResponse("");
+                      setExamAiOpen(false);
+                    }
+                  }}
+                  className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Selecteer je antwoord"
+                >
+                  <option value="">Selecteer een antwoord…</option>
+                  {answerChoices.map((choice) => (
+                    <option key={choice.label} value={choice.label}>
+                      {choice.label}. {choice.text}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Je kunt je keuze na het nakijken nog één keer aanpassen.
+                </p>
+              </div>
+            ) : (
+              <Textarea
+                value={answer}
+                onChange={(event) => {
+                  const nextAnswer = event.target.value;
+                  setAnswer(nextAnswer);
+                  if (!isFullExam) {
+                    setReview(nextAnswer === (saved?.answer || "") ? saved?.review || null : null);
+                    setStudentQuestion("");
+                    setQuestionResponse("");
+                    setExamAiOpen(false);
+                  }
+                }}
+                placeholder="Schrijf hier je antwoord of volledige uitwerking…"
+                rows={isFullExam ? 14 : 7}
+                className="min-h-[180px] flex-1 resize-y rounded-xl"
+              />
+            )}
+            {!isFullExam && !isMultipleChoice && (answer.includes("\\(") || answer.includes("\\[") || answer.includes("$") || /\$[^$]+\$/.test(answer)) && (
               <div className="rounded-xl border bg-muted/20 p-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Formuleweergave</p>
                 <div className="text-sm"><FormulaText text={answer} /></div>
@@ -1968,14 +2028,16 @@ function ExamSessionRunner({
             )}
             {!isFullExam && (
               <>
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  className="hidden"
-                  onChange={(event) => void handleAnswerPhoto(event)}
-                />
+                {!isMultipleChoice && (
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(event) => void handleAnswerPhoto(event)}
+                  />
+                )}
                 <div className="flex items-center gap-2">
                   <Button
                     className="h-11 flex-1 rounded-xl"
@@ -1991,18 +2053,20 @@ function ExamSessionRunner({
                           ? "Opnieuw nakijken"
                           : "Nakijken"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-11 w-11 shrink-0 rounded-xl"
-                    aria-label="Foto van antwoord nakijken"
-                    title="Foto van antwoord nakijken"
-                    onClick={() => photoInputRef.current?.click()}
-                    disabled={checking || photoProcessing || reviewLimitReached}
-                  >
-                    {photoProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                  </Button>
+                  {!isMultipleChoice && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-11 w-11 shrink-0 rounded-xl"
+                      aria-label="Foto van antwoord nakijken"
+                      title="Foto van antwoord nakijken"
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={checking || photoProcessing || reviewLimitReached}
+                    >
+                      {photoProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                    </Button>
+                  )}
                 </div>
                 {review && (
                   <div className="max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border bg-muted/30 p-4">
@@ -2052,7 +2116,7 @@ function ExamSessionRunner({
                     )}
                   </div>
                 )}
-                {!isFullExam && (
+                {!isFullExam && review && hasSameReviewedAnswer && !checking && (
                   <div className="relative isolate">
                     <span aria-hidden="true" className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[2px] rounded-xl" />
                     <Button
