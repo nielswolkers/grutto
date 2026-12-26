@@ -696,10 +696,12 @@ export default function Ontdekken() {
 
   return (
     <div className="w-full">
-      <div className="mb-6"><PageTitle>{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle></div>
-      {/* Communities switcher with an independent, horizontally expanding search control. */}
-      <div className="relative mb-8 flex flex-wrap items-center justify-center gap-3">
-        <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
+      <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+        <PageTitle className="whitespace-nowrap">{location.pathname === "/communities" ? "Communities" : "Ontdekken"}</PageTitle>
+
+        {/* Match the Discover header: centered toggle and search in one row. */}
+        <div className="relative flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
+          <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
           <div
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
             style={{
@@ -724,15 +726,16 @@ export default function Ontdekken() {
             Ontdekken
           </button>
         </div>
-        <ExpandableSearch
-          value={searchQuery}
-          onChange={setSearchQuery}
-          expanded={searchExpanded}
-          onExpandedChange={setSearchExpanded}
-          onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-          placeholder="Zoek gebruikers, communities en posts..."
-          expandedWidth="min(500px, calc(100vw - 48px))"
-        />
+          <ExpandableSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            expanded={searchExpanded}
+            onExpandedChange={setSearchExpanded}
+            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+            placeholder="Zoek gebruikers, communities en posts..."
+            expandedWidth="min(500px, calc(100vw - 48px))"
+          />
+        </div>
       </div>
 
       {activeView === "mijn" ? (
