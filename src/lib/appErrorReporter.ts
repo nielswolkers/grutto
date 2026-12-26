@@ -1,5 +1,6 @@
 export type AppErrorSource =
   | "sonner-toast"
+  | "shadcn-toast"
   | "window-error"
   | "unhandled-rejection"
   | "react-error-boundary"
