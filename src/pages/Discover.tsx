@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
 import { PageTitle } from "@/components/PageTitle";
+import { ExpandableSearch } from "@/components/ExpandableSearch";
 
 type DiscoverTab = "apps" | "materials";
 
-const APPS = [
+export const APPS = [
   {
     id: "home",
     name: "Home",
@@ -137,6 +138,8 @@ export default function Discover() {
   const navigate = useNavigate();
   const { orderLoaded, itemOrder, saveSidebarSettings } = useSidebarOrder();
   const [activeTab, setActiveTab] = useState<DiscoverTab>("apps");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [pinningAppId, setPinningAppId] = useState<string | null>(null);
 
   const togglePinned = async (appId: string) => {
@@ -168,37 +171,42 @@ export default function Discover() {
       <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
         <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
 
-        {/* Same centered selector layout as the Examentrainer page. */}
-        <div className="flex justify-center lg:col-start-2">
-          <div className="relative inline-flex h-fit w-[400px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
-          <div
-            className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-            style={{
-              width: "calc(50% - 4px)",
-              left: activeTab === "apps" ? "4px" : "calc(50% + 0px)",
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setActiveTab("apps")}
-            aria-pressed={activeTab === "apps"}
-            className={`relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "apps" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Apps
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("materials")}
-            aria-pressed={activeTab === "materials"}
-            className={`relative z-10 flex-1 rounded-full px-8 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "materials" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Lesmateriaal
-          </button>
+        {/* The search stays separate from the Apps / Lesmateriaal selector. */}
+        <div className="flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
+          <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
+            <div
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              style={{
+                width: "calc(50% - 4px)",
+                left: activeTab === "apps" ? "4px" : "calc(50% + 0px)",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setActiveTab("apps")}
+              aria-pressed={activeTab === "apps"}
+              className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "apps" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              Apps
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("materials")}
+              aria-pressed={activeTab === "materials"}
+              className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "materials" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
+              Lesmateriaal
+            </button>
           </div>
+          <ExpandableSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            expanded={searchExpanded}
+            onExpandedChange={setSearchExpanded}
+            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+            placeholder="Zoek gebruikers, communities, posts en apps..."
+            expandedWidth="min(500px, calc(100vw - 48px))"
+          />
         </div>
       </div>
 

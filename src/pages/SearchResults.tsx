@@ -8,7 +8,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedUsers, useVerifiedGroups } from "@/hooks/useVerifiedStatus";
-import { ChevronLeft, User, Users, FileText, Hash } from "lucide-react";
+import { ChevronLeft, User, Users, FileText, Hash, BookOpen, MessageCircle, Layers } from "lucide-react";
+import { APPS } from "./Discover";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 
@@ -39,6 +40,44 @@ interface Publication {
   profile?: Profile;
 }
 
+interface StudySetResult {
+  id: string;
+  title: string;
+  description: string | null;
+  emoji: string | null;
+  color: string | null;
+  subject_id: string | null;
+}
+
+interface GroupPostResult {
+  id: string;
+  group_id: string;
+  sender_id: string;
+  content: string | null;
+  created_at: string;
+  profile?: Profile;
+  group?: { id: string; name: string };
+}
+
+interface GroupMaterialResult {
+  id: string;
+  group_id: string;
+  filename: string;
+  file_type: string;
+  file_size: number;
+  storage_url: string;
+  created_at: string;
+  group?: { id: string; name: string };
+}
+
+interface FileResult {
+  id: string;
+  filename: string;
+  file_type: string;
+  file_size: number;
+  upload_date: string;
+}
+
 export default function SearchResults() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -50,6 +89,10 @@ export default function SearchResults() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [publications, setPublications] = useState<Publication[]>([]);
+  const [studySets, setStudySets] = useState<StudySetResult[]>([]);
+  const [groupPosts, setGroupPosts] = useState<GroupPostResult[]>([]);
+  const [groupMaterials, setGroupMaterials] = useState<GroupMaterialResult[]>([]);
+  const [files, setFiles] = useState<FileResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [myGroupIds, setMyGroupIds] = useState<Set<string>>(new Set());
 
@@ -57,16 +100,33 @@ export default function SearchResults() {
   const isHashtag = query.startsWith("#");
   const hashtagQuery = isHashtag ? query.slice(1) : query;
 
+  const matchingApps = isHashtag
+    ? []
+    : APPS.filter((app) => (app.name + " " + app.description).toLowerCase().includes(query.trim().toLowerCase()));
+  const resultCount = profiles.length + groups.length + publications.length
+    + studySets.length + groupPosts.length + groupMaterials.length + files.length + matchingApps.length;
+
   useEffect(() => {
-    if (query.length >= 2) {
-      search();
-      loadMyGroups();
+    if (query.trim().length >= 2) {
+      void search();
+      void loadMyGroups();
+    } else {
+      setProfiles([]);
+      setGroups([]);
+      setPublications([]);
+      setStudySets([]);
+      setGroupPosts([]);
+      setGroupMaterials([]);
+      setFiles([]);
+      setLoading(false);
     }
+    // Search is intentionally rerun only when the URL query changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const loadMyGroups = async () => {
     if (!user) return;
-    
+
     const { data: ownedGroups } = await supabase
       .from("study_groups")
       .select("id")
@@ -79,86 +139,180 @@ export default function SearchResults() {
       .eq("status", "accepted");
 
     const ids = new Set<string>();
-    ownedGroups?.forEach(g => ids.add(g.id));
-    memberGroups?.forEach(m => ids.add(m.group_id));
+    ownedGroups?.forEach((group) => ids.add(group.id));
+    memberGroups?.forEach((member) => ids.add(member.group_id));
     setMyGroupIds(ids);
   };
 
   const search = async () => {
+    const trimmedQuery = query.trim();
+    if (trimmedQuery.length < 2) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      // If it's a hashtag search, only search publications
       if (isHashtag) {
-        const { data: pubs } = await supabase
+        const { data: pubs, error } = await supabase
           .from("publications")
           .select("*")
-          .ilike("content", `%#${hashtagQuery}%`)
+          .ilike("content", "%#" + hashtagQuery + "%")
           .order("created_at", { ascending: false })
           .limit(50);
+        if (error) throw error;
 
-        if (pubs && pubs.length > 0) {
-          const userIds = [...new Set(pubs.map(p => p.user_id))];
-          const { data: pubProfiles } = await supabase
+        const publicationRows = pubs || [];
+        const userIds = [...new Set(publicationRows.map((publication) => publication.user_id))];
+        let publicationProfiles: Profile[] = [];
+        if (userIds.length > 0) {
+          const { data } = await supabase
             .from("profiles")
             .select("user_id, username, full_name, display_name, avatar_url")
             .in("user_id", userIds);
-
-          setPublications(pubs.map(pub => ({
-            ...pub,
-            profile: pubProfiles?.find(p => p.user_id === pub.user_id)
-          })));
-        } else {
-          setPublications([]);
+          publicationProfiles = (data || []) as Profile[];
         }
 
+        setPublications(publicationRows.map((publication) => ({
+          ...publication,
+          profile: publicationProfiles.find((profile) => profile.user_id === publication.user_id),
+        })));
         setProfiles([]);
         setGroups([]);
+        setStudySets([]);
+        setGroupPosts([]);
+        setGroupMaterials([]);
+        setFiles([]);
       } else {
-        // Full search
-        // Search profiles
-        const { data: profilesData } = await supabase
-          .from("profiles")
-          .select("user_id, username, full_name, display_name, avatar_url")
-          .or(`username.ilike.%${query}%,full_name.ilike.%${query}%`)
-          .limit(3);
+        // Remove PostgREST filter delimiters and wildcard characters from user input.
+        const safeQuery = trimmedQuery.replace(/[%_,()]/g, " ").replace(/\s+/g, " ").trim();
+        if (!safeQuery) {
+          setProfiles([]);
+          setGroups([]);
+          setPublications([]);
+          setStudySets([]);
+          setGroupPosts([]);
+          setGroupMaterials([]);
+          setFiles([]);
+          return;
+        }
 
-        setProfiles(profilesData || []);
-
-        // Search public study groups
-        const { data: groupsData } = await supabase
-          .from("study_groups")
-          .select("id, name, avatar_url, owner_id, is_public")
-          .ilike("name", `%${query}%`)
-          .eq("is_public", true)
-          .limit(3);
-
-        setGroups(groupsData || []);
-
-        // Search publications
-        const { data: pubs } = await supabase
-          .from("publications")
-          .select("*")
-          .ilike("content", `%${query}%`)
-          .order("created_at", { ascending: false })
-          .limit(50);
-
-        if (pubs && pubs.length > 0) {
-          const userIds = [...new Set(pubs.map(p => p.user_id))];
-          const { data: pubProfiles } = await supabase
+        const pattern = "%" + safeQuery + "%";
+        const [
+          profileResponse,
+          groupResponse,
+          publicationResponse,
+          studySetResponse,
+          groupPostResponse,
+          groupMaterialResponse,
+          fileResponse,
+        ] = await Promise.all([
+          supabase
             .from("profiles")
             .select("user_id, username, full_name, display_name, avatar_url")
-            .in("user_id", userIds);
+            .or("username.ilike." + pattern + ",full_name.ilike." + pattern + ",display_name.ilike." + pattern)
+            .limit(10),
+          supabase
+            .from("study_groups")
+            .select("id, name, avatar_url, owner_id, is_public")
+            .ilike("name", pattern)
+            .eq("is_public", true)
+            .limit(10),
+          supabase
+            .from("publications")
+            .select("*")
+            .ilike("content", pattern)
+            .order("created_at", { ascending: false })
+            .limit(25),
+          supabase
+            .from("study_sets")
+            .select("id, title, description, emoji, color, subject_id")
+            .or("title.ilike." + pattern + ",description.ilike." + pattern)
+            .order("updated_at", { ascending: false })
+            .limit(15),
+          supabase
+            .from("group_messages")
+            .select("id, group_id, sender_id, content, created_at")
+            .ilike("content", pattern)
+            .order("created_at", { ascending: false })
+            .limit(25),
+          supabase
+            .from("group_materials")
+            .select("id, group_id, filename, file_type, file_size, storage_url, created_at")
+            .ilike("filename", pattern)
+            .order("created_at", { ascending: false })
+            .limit(15),
+          supabase
+            .from("files")
+            .select("id, filename, file_type, file_size, upload_date")
+            .ilike("filename", pattern)
+            .is("deleted_at", null)
+            .order("upload_date", { ascending: false })
+            .limit(15),
+        ]);
 
-          setPublications(pubs.map(pub => ({
-            ...pub,
-            profile: pubProfiles?.find(p => p.user_id === pub.user_id)
-          })));
-        } else {
-          setPublications([]);
+        const publicationRows = publicationResponse.data || [];
+        const postRows = groupPostResponse.data || [];
+        const materialRows = groupMaterialResponse.data || [];
+        const relatedUserIds = [...new Set([
+          ...publicationRows.map((publication) => publication.user_id),
+          ...postRows.map((post) => post.sender_id),
+        ])];
+        const relatedGroupIds = [...new Set([
+          ...postRows.map((post) => post.group_id),
+          ...materialRows.map((material) => material.group_id),
+        ])];
+
+        let relatedProfiles: Profile[] = [];
+        if (relatedUserIds.length > 0) {
+          const { data } = await supabase
+            .from("profiles")
+            .select("user_id, username, full_name, display_name, avatar_url")
+            .in("user_id", relatedUserIds);
+          relatedProfiles = (data || []) as Profile[];
         }
+
+        let relatedGroups: Array<{ id: string; name: string }> = [];
+        if (relatedGroupIds.length > 0) {
+          const { data } = await supabase
+            .from("study_groups")
+            .select("id, name")
+            .in("id", relatedGroupIds);
+          relatedGroups = (data || []) as Array<{ id: string; name: string }>;
+        }
+
+        [profileResponse, groupResponse, publicationResponse, studySetResponse, groupPostResponse, groupMaterialResponse, fileResponse]
+          .forEach((response) => {
+            if (response.error) console.error("Search source failed:", response.error);
+          });
+
+        setProfiles((profileResponse.data || []) as Profile[]);
+        setGroups((groupResponse.data || []) as StudyGroup[]);
+        setPublications(publicationRows.map((publication) => ({
+          ...publication,
+          profile: relatedProfiles.find((profile) => profile.user_id === publication.user_id),
+        })));
+        setStudySets((studySetResponse.data || []) as StudySetResult[]);
+        setGroupPosts(postRows.map((post) => ({
+          ...post,
+          profile: relatedProfiles.find((profile) => profile.user_id === post.sender_id),
+          group: relatedGroups.find((group) => group.id === post.group_id),
+        })) as GroupPostResult[]);
+        setGroupMaterials(materialRows.map((material) => ({
+          ...material,
+          group: relatedGroups.find((group) => group.id === material.group_id),
+        })) as GroupMaterialResult[]);
+        setFiles((fileResponse.data || []) as FileResult[]);
       }
     } catch (error) {
       console.error("Search error:", error);
+      setProfiles([]);
+      setGroups([]);
+      setPublications([]);
+      setStudySets([]);
+      setGroupPosts([]);
+      setGroupMaterials([]);
+      setFiles([]);
     } finally {
       setLoading(false);
     }
@@ -199,7 +353,7 @@ export default function SearchResults() {
     );
   }
 
-  const hasNoResults = profiles.length === 0 && groups.length === 0 && publications.length === 0;
+  const hasNoResults = resultCount === 0;
 
   return (
     <div className="w-full">
@@ -219,7 +373,7 @@ export default function SearchResults() {
             )}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {profiles.length + groups.length + publications.length} resultaten
+            {resultCount} resultaten
           </p>
         </div>
       </div>
@@ -230,6 +384,91 @@ export default function SearchResults() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* Apps */}
+          {matchingApps.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Apps</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {matchingApps.map((app) => {
+                  const Icon = app.icon;
+                  return (
+                    <Card
+                      key={app.id}
+                      className="cursor-pointer transition-shadow hover:shadow-md"
+                      onClick={() => navigate(app.path)}
+                    >
+                      <CardContent className="flex items-center gap-3 p-4">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted">
+                          <Icon className="h-5 w-5 text-foreground" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium">{app.name}</p>
+                          <p className="line-clamp-2 text-sm text-muted-foreground">{app.description}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Study material and flashcard sets */}
+          {studySets.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Lesmateriaal</h2>
+              <div className="space-y-2">
+                {studySets.map((set) => (
+                  <Card
+                    key={set.id}
+                    className="cursor-pointer transition-shadow hover:shadow-md"
+                    onClick={() => navigate("/studieset/" + set.id)}
+                  >
+                    <CardContent className="flex items-center gap-3 p-4">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-xl">
+                        {set.emoji || <BookOpen className="h-5 w-5" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{set.title}</p>
+                        {set.description && <p className="line-clamp-2 text-sm text-muted-foreground">{set.description}</p>}
+                        <p className="mt-1 text-xs text-muted-foreground">Studieset</p>
+                      </div>
+                      <Layers className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Personal files and shared files visible to this account */}
+          {files.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Bestanden</h2>
+              <div className="space-y-2">
+                {files.map((file) => (
+                  <Card
+                    key={file.id}
+                    className="cursor-pointer transition-shadow hover:shadow-md"
+                    onClick={() => navigate("/materialen/preview/" + file.id)}
+                  >
+                    <CardContent className="flex items-center gap-3 p-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+                        <FileText className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{file.filename}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {file.file_type} · {formatDate(file.upload_date)}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Accounts Section */}
           {profiles.length > 0 && (
             <div>
@@ -282,7 +521,7 @@ export default function SearchResults() {
                       className="cursor-pointer hover:shadow-md transition-shadow"
                       onClick={() => {
                         if (isMember || isOwner) {
-                          navigate("/communities");
+                          navigate("/community/" + g.id);
                         } else {
                           navigate(`/groep/${g.id}`);
                         }
@@ -313,11 +552,75 @@ export default function SearchResults() {
             </div>
           )}
 
+          {/* Posts/messages in communities */}
+          {groupPosts.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Community-posts</h2>
+              <div className="space-y-3">
+                {groupPosts.map((post) => (
+                  <Card
+                    key={post.id}
+                    className="cursor-pointer transition-shadow hover:shadow-md"
+                    onClick={() => navigate("/community/" + post.group_id)}
+                  >
+                    <CardContent className="p-4">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <MessageCircle className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="truncate text-sm font-medium">{post.group?.name || "Community"}</span>
+                        </div>
+                        <span className="shrink-0 text-xs text-muted-foreground">{formatDate(post.created_at)}</span>
+                      </div>
+                      {post.profile && (
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          {post.profile.display_name || post.profile.full_name} · @{post.profile.username}
+                        </p>
+                      )}
+                      {post.content && (
+                        <p className="whitespace-pre-wrap text-sm text-foreground">
+                          <LinkifiedText text={post.content} />
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Shared community files and lesson material */}
+          {groupMaterials.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Community-lesmateriaal</h2>
+              <div className="space-y-2">
+                {groupMaterials.map((material) => (
+                  <Card
+                    key={material.id}
+                    className="cursor-pointer transition-shadow hover:shadow-md"
+                    onClick={() => navigate("/community/" + material.group_id)}
+                  >
+                    <CardContent className="flex items-center gap-3 p-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+                        <FileText className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{material.filename}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {material.group?.name || "Community"} · {formatDate(material.created_at)}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Publications Section */}
           {publications.length > 0 && (
             <div>
               <h2 className="text-sm font-medium text-muted-foreground mb-3">
-                Publicaties
+                Posts
               </h2>
               <div className="space-y-4">
                 {publications.map((pub) => (
