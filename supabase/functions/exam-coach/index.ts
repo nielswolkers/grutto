@@ -153,7 +153,7 @@ function readExamQuestionHeading(line: string): string | null {
   if (!clean || clean.length > 240) return null;
   const scoreFirst = clean.match(/^\d{1,2}\s*p(?:unten)?\s+(\d{1,3}[a-z]?)\b/i);
   if (scoreFirst) return normalizeExamQuestionNumber(scoreFirst[1]);
-  const numberFirst = clean.match(/^(?:vraag\s*)?(\d{1,3}[a-z]?)\s*(?:[.):]|(?=\s+(?:\d{1,2}\s*p(?:unten)?\b|maximumscore\b|scorepunten?\b))|$)/i);
+  const numberFirst = clean.match(/^(?:vraag\s*)?(\d{1,3}[a-z]?)\s*(?:[.):]|(?=\s+(?:\d{1,2}\s*p(?:unten)?\b|maximumscore\b|scorepunten?\b|[A-F]\s+\d{1,2}\b))|$)/i);
   return numberFirst ? normalizeExamQuestionNumber(numberFirst[1]) : null;
 }
 
@@ -385,7 +385,7 @@ Deno.serve(async (req) => {
               "Je bent een nauwkeurige documentextractor voor een Nederlandse centrale-examenvraag.",
               "Je taak is UITSLUITEND de originele inhoud te selecteren; geef zelf nog geen uitleg, beoordeling of samenvatting.",
               "De geselecteerde vraag heeft nummer: " + questionNumber + ".",
-              "De documenten kunnen al zijn teruggebracht tot de regels rond één vraagnummer. Als de tekst begint met een score zoals '2p " + questionNumber + "', behandel dan het tweede getal als vraagnummer. In het correctievoorschrift kan het nummer vóór de score staan.",
+              "De documenten kunnen al zijn teruggebracht tot de regels rond één vraagnummer. Als de tekst begint met een score zoals '2p " + questionNumber + "', behandel dan het tweede getal als vraagnummer. In het correctievoorschrift kan het nummer vóór de score staan. Bij een meerkeuzevraag kan de modelregel bijvoorbeeld '28 C 2' zijn: vraagnummer, juiste antwoordletter, scorepunten.",
               "Zoek in EXAMENOPGAVEN uitsluitend de volledige tekst van vraag " + questionNumber + ", inclusief alle antwoordopties, instructiewoorden, voorafgaande context en bijbehorende figuur-/tabelgegevens.",
               "Zoek in OFFICIEEL CORRECTIEVOORSCHRIFT uitsluitend de oplossingsstappen en inhoudelijke beoordelingscriteria bij vraag " + questionNumber + ". Neem geen algemene correctie-instructies, punten voor andere vragen of buurvragen over.",
               "NEGEER volledig: algemene voorbladen, correctie-instructies, regels voor examinatoren, uitleg over Cito, normering, puntenregels die niet specifiek bij deze vraag horen, inhoudsopgaven en alle andere vraagnummers.",
@@ -439,7 +439,7 @@ Deno.serve(async (req) => {
                   "Je haalt één bestaande Nederlandse examenvraag en uitsluitend het bijbehorende officiële antwoordmodel uit twee korte bronfragmenten.",
                   "De vraag heeft nummer " + questionNumber + ". De bron is al per vraag verkleind. Neem de vraagtekst en alle concrete antwoordopties volledig over.",
                   "Neem uit het antwoordmodel de inhoudelijke modelstappen en criteria over. first_step_excerpt is de eerste inhoudelijke stap of, als er geen stappen zijn, het eerste inhoudelijke criterium.",
-                  "Verwar score-aanduidingen niet met vraagnummering: '2p " + questionNumber + "' betekent 2 punten bij vraag " + questionNumber + ".",
+                  "Verwar score-aanduidingen niet met vraagnummering: '2p " + questionNumber + "' betekent 2 punten bij vraag " + questionNumber + ". Een regel als '28 C 2' betekent dat antwoord C bij vraag 28 juist is en 2 scorepunten oplevert.",
                   "Als de passages niet aantoonbaar bij dit vraagnummer horen, zet found=false. Verzin geen gegevens.",
                   'Antwoord uitsluitend als JSON met exact: found, question_extract, official_answer_model, first_step_excerpt, figure_and_data, extraction_note.',
                 ].join("\n"),
