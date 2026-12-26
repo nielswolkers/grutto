@@ -501,23 +501,22 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
 
 
 
-/* ChatGPT-style live task label: one current action with a soft moving sheen. */
+
+/* Subtle neutral ChatGPT-like sheen for the single live task label. */
 @keyframes grutto-ai-progress-sheen {
-  0% { background-position: 100% 50%; }
-  100% { background-position: -100% 50%; }
+  from { background-position: 100% 50%; }
+  to { background-position: -100% 50%; }
 }
 
 .grutto-ai-progress-shimmer {
   display: inline-block;
-  color: #777777;
+  color: #8a8a8a;
   background-image: linear-gradient(
     100deg,
     #8a8a8a 0%,
-    #8a8a8a 36%,
-    #c4d6f8 46%,
-    #4f83e7 50%,
-    #c4d6f8 54%,
-    #8a8a8a 64%,
+    #8a8a8a 42%,
+    #f7f7f7 50%,
+    #8a8a8a 58%,
     #8a8a8a 100%
   );
   background-size: 220% 100%;
@@ -525,7 +524,8 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: grutto-ai-progress-sheen 2.25s ease-in-out infinite;
+  animation: grutto-ai-progress-sheen 2.4s linear infinite;
+  will-change: background-position;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -533,6 +533,6 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
     animation: none;
     background-image: none;
     -webkit-text-fill-color: currentColor;
-    color: #777777;
+    color: #8a8a8a;
   }
 }
