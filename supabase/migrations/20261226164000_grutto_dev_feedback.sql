@@ -15,6 +15,7 @@ create table if not exists public.grutto_dev_feedback (
     )
   ),
   error_name text,
+  error_code text,
   route text,
   stack_trace text,
   component_stack text,
