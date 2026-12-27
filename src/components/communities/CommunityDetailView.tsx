@@ -634,6 +634,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
                       </Button>
                     </div>
 
+{isOwner && (
                     <div className="pt-4 border-t">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -662,6 +663,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
                         </AlertDialogContent>
                       </AlertDialog>
                     </div>
+                    )}
                   </div>
                 </DialogContent>
               </Dialog>
