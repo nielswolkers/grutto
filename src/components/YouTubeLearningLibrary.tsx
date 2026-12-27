@@ -495,7 +495,7 @@ export default function YouTubeLearningLibrary() {
 
   return (
     <div className="w-full space-y-8">
-      <div className="flex flex-col gap-3">
+      {!selectedChannel && <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Videolessen</h2>
@@ -518,7 +518,7 @@ export default function YouTubeLearningLibrary() {
             testIdPrefix="youtube"
           />
         </div>
-      </div>
+      </div>}
 
       {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
         <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
