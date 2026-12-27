@@ -20,15 +20,15 @@ pub struct AttendanceSummary {
 pub struct SchoolYearData {
     pub id: i64, pub label: String, pub begin: String, pub end: String,
     pub grades: Vec<GradeRow>, pub course_averages: Vec<CourseAverage>,
-    pub courses: Vec<String>, pub attendance: AttendanceSummary,
+    pub courses: Vec<String>, pub profile: Option<String>, pub attendance: AttendanceSummary,
 }
 #[derive(Serialize, Clone)]
 pub struct YearInfo { pub id: i64, pub class_label: String, pub period: String, pub begin: String }
 
 #[derive(Serialize)]
-pub struct LoginResult { pub refresh_token: Option<String>, pub years: Vec<YearInfo> }
+pub struct LoginResult { pub refresh_token: Option<String>, pub years: Vec<YearInfo>, pub school_name: Option<String> }
 #[derive(Serialize)]
-pub struct FetchResult { pub refresh_token: Option<String>, pub years: Vec<SchoolYearData> }
+pub struct FetchResult { pub refresh_token: Option<String>, pub years: Vec<SchoolYearData>, pub school_name: Option<String> }
 
 /// Authenticate with Magister (MagImp login window) and list the available classes.
 #[tauri::command]
@@ -36,7 +36,8 @@ async fn magister_login(app: tauri::AppHandle) -> Result<LoginResult, String> {
     let tokens = auth::login(&app).await?;
     let mut client = api::MagisterClient::new(tokens).await?;
     let years = client.list_years().await?;
-    Ok(LoginResult { refresh_token: client.refresh_token(), years })
+    let school_name = client.school_name().await.ok().flatten();
+    Ok(LoginResult { refresh_token: client.refresh_token(), years, school_name })
 }
 
 /// Import the chosen school years using a stored refresh token (also used for startup sync).
@@ -46,7 +47,8 @@ async fn magister_fetch(refresh_token: String, year_ids: Option<Vec<i64>>) -> Re
     let tokens = auth::Tokens { refresh_token: new.refresh_token.clone().or(Some(refresh_token)), ..new };
     let mut client = api::MagisterClient::new(tokens).await?;
     let years = client.fetch_all(year_ids).await?;
-    Ok(FetchResult { refresh_token: client.refresh_token(), years })
+    let school_name = client.school_name().await.ok().flatten();
+    Ok(FetchResult { refresh_token: client.refresh_token(), years, school_name })
 }
 
 /// Original MagImp command: login and import every available school year.
