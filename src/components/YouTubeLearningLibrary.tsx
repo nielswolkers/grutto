@@ -53,12 +53,6 @@ type AssignmentDraft = { video: YouTubeVideo; keyword: string; subjectId: string
 
 function functionError(error: any, data: any) {
   if (data?.error) return String(data.error);
-  const response = error?.context;
-  if (response && typeof response.clone === "function") {
-    try {
-      return String((await response.clone().json())?.error || error.message || "YouTube kon niet worden geladen.");
-    } catch { /* use the standard message below */ }
-  }
   return error?.message || "YouTube kon niet worden geladen.";
 }
 
