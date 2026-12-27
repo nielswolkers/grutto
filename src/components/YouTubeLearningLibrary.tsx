@@ -1036,7 +1036,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                           </CardContent>
                         </button>
                         <div className="flex items-center justify-end border-t px-3 py-2">
-                          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={() => startAssignment(video)}><Tag className="mr-1.5 h-3.5 w-3.5" /> Thema toewijzen</Button>
+                          
                         </div>
                       </Card>
                     );
