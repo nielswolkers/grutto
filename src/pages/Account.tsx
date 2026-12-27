@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot } from "lucide-react";
+import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot, GraduationCap } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useGruttoPlus } from "@/contexts/GruttoPlusContext";
 import { getStoredAccessToken, logout as spotifyLogout, refreshAccessToken, redirectToSpotifyAuth } from "@/auth/spotifyAuth";
@@ -29,6 +29,7 @@ interface ProfileData {
   banner_url: string | null;
   study_goal_minutes: number;
   is_private: boolean;
+  show_education_info: boolean;
 }
 
 const Account = () => {
@@ -87,7 +88,7 @@ const Account = () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('full_name, username, display_name, avatar_url, bio, banner_url, study_goal_minutes, is_private')
+        .select('full_name, username, display_name, avatar_url, bio, banner_url, study_goal_minutes, is_private, show_education_info')
         .eq('user_id', user.id)
         .single();
       if (error) throw error;
@@ -316,6 +317,25 @@ const Account = () => {
     } catch (error) {
       setProfile(current => current ? { ...current, is_private: previous } : current);
       toast.error("Kon privacy-instelling niet opslaan");
+    }
+  };
+
+  const handleEducationVisibilityChange = async (value: boolean) => {
+    if (!user || !profile) return;
+    const previous = profile.show_education_info;
+    setProfile((current) => current ? { ...current, show_education_info: value } : current);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ show_education_info: value } as any)
+        .eq("user_id", user.id);
+      if (error) throw error;
+      toast.success(value
+        ? "School en vakkenpakket zijn zichtbaar op je profiel"
+        : "School en vakkenpakket zijn verborgen op je profiel");
+    } catch (error) {
+      setProfile((current) => current ? { ...current, show_education_info: previous } : current);
+      toast.error("Kon de zichtbaarheid van school en vakkenpakket niet opslaan");
     }
   };
 
@@ -556,6 +576,22 @@ const Account = () => {
               </p>
             </div>
             <Switch checked={profile?.is_private ?? true} onCheckedChange={handlePrivacyChange} />
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-border p-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+              <GraduationCap className="h-5 w-5 text-primary" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Toon school en vakkenpakket</p>
+              <p className="text-sm text-muted-foreground">
+                Laat je Magister-school en NT, NG, EM of CM-profiel zien op je openbare profiel.
+              </p>
+            </div>
+            <Switch
+              checked={profile?.show_education_info ?? true}
+              onCheckedChange={handleEducationVisibilityChange}
+              aria-label="Toon school en vakkenpakket op mijn openbare profiel"
+            />
           </div>
           <div className="space-y-4">
             <div className="flex items-center gap-3">
