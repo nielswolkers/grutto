@@ -11,7 +11,7 @@ export type GradeRow = {
 };
 export type CourseAverage = { course: string; average: string };
 export type Attendance = { total_lessons: number; absent: number; sick: number; unauthorized: number; late: number; excused: number; present: number; percentage: number };
-export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; profile?: string | null; attendance: Attendance };
+export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; profile?: string | null; school_name?: string | null; attendance: Attendance };
 export type YearInfo = { id: number; class_label: string; period: string; begin: string };
 export type DutchSchoolProfile = "NT" | "NG" | "EM" | "CM";
 export type MagisterExamLevel = "HAVO" | "VWO";
@@ -472,11 +472,15 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
       .maybeSingle();
     if (existingEducationError) throw existingEducationError;
 
+    const importedSchoolName = schoolName?.trim()
+      || currentSchoolYears.map((year) => year.school_name?.trim()).find((value) => Boolean(value))
+      || existingEducation?.school_name
+      || null;
     const { error: educationError } = await profileEducationDb
       .from("profile_education")
       .upsert({
         user_id: user.id,
-        school_name: schoolName?.trim() || existingEducation?.school_name || null,
+        school_name: importedSchoolName,
         education_profile: inferDutchSchoolProfile(
           importedCourses,
           currentSchoolYears.map((year) => year.profile ?? null),
