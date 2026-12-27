@@ -1066,18 +1066,8 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
                 </div>
-                <div className="fixed right-[112px] top-[32.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+20.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
-                  <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => {
-                    const key = "grutto_saved_youtube_videos";
-                    const current = JSON.parse(localStorage.getItem(key) || "[]");
-                    const exists = current.some((item: any) => item.videoId === selectedVideo.videoId);
-                    const assignedId = assignedSubjectForVideo(selectedVideo, selectedChannel);
-                    const assigned = subjects.find((subject) => subject.id === assignedId) || subjects.find((subject) => (selectedChannel.subject_names || []).some((name) => subjectKey(name) === subjectKey(subject.name)));
-                    const next = exists ? current.filter((item: any) => item.videoId !== selectedVideo.videoId) : [...current, { videoId: selectedVideo.videoId, title: selectedVideo.title, description: selectedVideo.description, publishedAt: selectedVideo.publishedAt, thumbnailUrl: selectedVideo.thumbnailUrl, channelId: selectedChannel.id, channel: currentMeta?.title || selectedChannel.name, subjectName: assigned?.name || selectedChannel.subject_names?.[0] || "", url: "https://www.youtube.com/watch?v=" + selectedVideo.videoId }];
-                    localStorage.setItem(key, JSON.stringify(next));
-                    setFavoriteVideos(next);
-                    toast.success(exists ? "Video verwijderd uit favorieten" : "Video toegevoegd aan favorieten");
-                  }}><Star className="mr-1.5 h-4 w-4" /> Bewaar</Button>
+                <div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                  
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>
               </div>
