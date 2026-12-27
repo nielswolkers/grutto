@@ -445,8 +445,8 @@ export function Sidebar() {
       <div className="space-y-1 border-t border-sidebar-border p-3">
         <NavLink
           to="/meldingen"
-          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-primary/10"
-          activeClassName="bg-primary/15 text-primary font-medium"
+          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         >
           <div className="relative flex-shrink-0">
             <Bell className="h-5 w-5" />
