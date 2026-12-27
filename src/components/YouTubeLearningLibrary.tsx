@@ -144,7 +144,7 @@ function YouTubeMark({ className = "" }: { className?: string }) {
   </svg>;
 }
 
-export default function YouTubeLearningLibrary() {
+export default function YouTubeLearningLibrary({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [headerSearchQuery, setHeaderSearchQuery] = useState("");
