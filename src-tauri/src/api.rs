@@ -31,6 +31,109 @@ fn text<'a>(v: &'a Value, keys: &[&str]) -> Option<&'a Value> {
         if x.is_null() { None } else { Some(x) }
     })
 }
+
+fn label_value(value: &Value) -> Option<String> {
+    if let Some(value) = s(value) {
+        return Some(value.trim().to_string()).filter(|value| !value.is_empty());
+    }
+    let label = first_string(&[
+        s(&value["Naam"]), s(&value["naam"]),
+        s(&value["Omschrijving"]), s(&value["omschrijving"]),
+        s(&value["Code"]), s(&value["code"]),
+    ]);
+    (!label.trim().is_empty()).then_some(label.trim().to_string())
+}
+
+/// Prefer the display name returned by the Magister account payload. Some
+/// tenants expose only their school-specific Magister hostname, which is a
+/// reliable last-resort label for the selected school environment.
+fn school_name_from_account(account: &Value, base: &str) -> Option<String> {
+    let direct = [
+        label_value(&account["Instelling"]),
+        label_value(&account["instelling"]),
+        label_value(&account["School"]),
+        label_value(&account["school"]),
+        label_value(&account["Vestiging"]),
+        label_value(&account["vestiging"]),
+        label_value(&account["Organisatie"]),
+        label_value(&account["organisatie"]),
+        s(&account["SchoolNaam"]),
+        s(&account["schoolNaam"]),
+        s(&account["InstellingNaam"]),
+        s(&account["instellingNaam"]),
+    ].into_iter().flatten().find(|value| !value.trim().is_empty());
+
+    if direct.is_some() {
+        return direct;
+    }
+
+    let host = url::Url::parse(base).ok()?.host_str()?.to_ascii_lowercase();
+    let tenant = host.strip_suffix(".magister.net")?;
+    let slug = tenant.split('.').find(|part| !matches!(*part, "api" | "accounts" | "mijn" | "www"))?;
+    if slug.is_empty() || slug == "magister" {
+        return None;
+    }
+
+    let readable = slug
+        .split(|character| character == '-' || character == '_' || character == '.')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    (!readable.is_empty()).then_some(readable)
+}
+
+fn profile_value_name(value: &Value) -> Option<String> {
+    label_value(value)
+}
+
+fn enrollment_profile(year: &Value) -> Option<String> {
+    let direct = first_string(&[
+        s(&year["ProfielOmschrijving"]), s(&year["profielOmschrijving"]),
+        s(&year["ProfielNaam"]), s(&year["profielNaam"]),
+        s(&year["ProfielCode"]), s(&year["profielCode"]),
+        s(&year["Profielnaam"]), s(&year["profielnaam"]),
+    ]);
+    if !direct.trim().is_empty() {
+        return Some(direct.trim().to_string());
+    }
+
+    for key in ["Profiel", "profiel", "Profielen", "profielen"] {
+        let value = &year[key];
+        if let Some(values) = value.as_array() {
+            let labels = values.iter().filter_map(profile_value_name).collect::<Vec<_>>();
+            if !labels.is_empty() {
+                return Some(labels.join(" / "));
+            }
+        } else if let Some(label) = profile_value_name(value) {
+            return Some(label);
+        }
+    }
+
+    for parent in ["Opleiding", "opleiding", "Studie", "studie"] {
+        let value = &year[parent];
+        for key in ["Profiel", "profiel", "Profielen", "profielen"] {
+            let nested = &value[key];
+            if let Some(values) = nested.as_array() {
+                let labels = values.iter().filter_map(profile_value_name).collect::<Vec<_>>();
+                if !labels.is_empty() {
+                    return Some(labels.join(" / "));
+                }
+            } else if let Some(label) = profile_value_name(nested) {
+                return Some(label);
+            }
+        }
+    }
+
+    None
+}
+
 fn is_average(g: &Value) -> bool {
     // Magister's documented/internal enum: 1 = individual grade, 2 = average.
     // Gemairo maps GradeType._type === 2 to "average".
@@ -138,6 +241,12 @@ impl MagisterClient {
     }
 
     pub fn refresh_token(&self) -> Option<String> { self.tokens.refresh_token.clone() }
+
+    pub async fn school_name(&mut self) -> Result<Option<String>, String> {
+        let base = self.base.clone();
+        let account = self.get_json(&format!("{base}/api/account")).await?;
+        Ok(school_name_from_account(&account, &base))
+    }
 
     fn year_label(year: &Value) -> (String, String) {
         let begin = first_string(&[s(&year["begin"]), s(&year["Begin"])]);
@@ -252,7 +361,17 @@ impl MagisterClient {
             courses.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
 
             let attendance = self.fetch_attendance(pid, &begin, &end).await.unwrap_or_default();
-            result.push(SchoolYearData { id: yid, label, begin, end, grades, course_averages: averages, courses, attendance });
+            result.push(SchoolYearData {
+                id: yid,
+                label,
+                begin,
+                end,
+                grades,
+                course_averages: averages,
+                courses,
+                profile: enrollment_profile(&year),
+                attendance,
+            });
         }
         if result.is_empty() { return Err("No usable school years were returned by Magister".into()); }
         Ok(result)
