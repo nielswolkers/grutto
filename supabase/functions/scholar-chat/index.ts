@@ -2074,6 +2074,9 @@ Deno.serve(async (req) => {
           const startedAt = performance.now();
           if (item.parseError) return { ...item, result: { error: item.parseError } };
           try {
+            if (youtubeMode && item.name === "create_study_set" && !youtubeTranscript) {
+              return { ...item, result: { error: "Er is nog geen transcript beschikbaar. Vraag de gebruiker eerst ondertitels toe te voegen voordat je een studieset maakt." } };
+            }
             if (youtubeMode && item.name === "start_exam_practice" && (!item.args?.level || !item.args?.subject || !item.args?.topic)) {
               return { ...item, result: { error: "Voor Oefenen vanuit een video moet de gebruiker zelf niveau (HAVO/VWO), vak en thema noemen. Vraag dit eerst en probeer daarna opnieuw." } };
             }
