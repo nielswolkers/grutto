@@ -417,7 +417,7 @@ export default function CommunityPage() {
   };
 
   const isGroupVerified = (groupId: string) => verifiedGroupIds.includes(groupId);
-  const isOfficialCommunity = group?.name.trim().toLowerCase() === "grutto informatie";
+  const isOfficialCommunity = group?.id === "678ad24b-273f-4f42-802e-2566470148c9" || group?.name.trim().toLowerCase() === "grutto informatie";
   const acceptedMembers = members.filter(m => m.status === "accepted");
   const isPrivateGroup = group && !group.is_public;
 
@@ -479,7 +479,7 @@ export default function CommunityPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold text-foreground">{group.name}</h1>
-            {group.is_public && isGroupVerified(group.id) && <VerifiedBadge />}
+            {group.is_public && (isOfficialCommunity || isGroupVerified(group.id)) && <VerifiedBadge />}
             {!group.is_public && <Lock className="w-5 h-5 text-muted-foreground" />}
           </div>
           <p className="text-muted-foreground">
@@ -689,7 +689,7 @@ export default function CommunityPage() {
 
       {/* Tab Content */}
       {activeTab === "posts" && user && (
-        <GroupPosts groupId={group.id} isPublicGroup={group.is_public} />
+        <GroupPosts groupId={group.id} isPublicGroup={group.is_public} isAdmin={isAdmin} isOfficialCommunity={isOfficialCommunity} />
       )}
 
       {activeTab === "updates" && isPrivateGroup && user && (
