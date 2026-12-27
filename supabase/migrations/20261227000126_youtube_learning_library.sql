@@ -73,7 +73,7 @@ insert into public.youtube_channels
 values
   ('Math with Menno', '@MathwithMenno', 'https://www.youtube.com/@MathwithMenno', null, array['Wiskunde'], 1),
   ('Wiskunde met Bob Pruiksma', '@wiskundemetbobpruiksma9766', 'https://www.youtube.com/@wiskundemetbobpruiksma9766', null, array['Wiskunde'], 2),
-  ('Meneer Wietsma', 'meneerwietsma', 'https://www.youtube.com/c/meneerwietsma', null, array['Natuurkunde'], 3),
+  ('Meneer Wietsma', '@MeneerWietsma', 'https://www.youtube.com/c/meneerwietsma', 'UCwYyMhtIV3naNx_AZTEZqSA', array['Natuurkunde'], 3),
   ('Ralph Meulenbroeks', null, 'https://www.youtube.com/channel/UC60v3qy9ggEqzKXZfgRP6vg', 'UC60v3qy9ggEqzKXZfgRP6vg', array['Natuurkunde'], 4),
   ('KEMIA', '@kemia', 'https://www.youtube.com/@kemia', null, array['Scheikunde'], 5),
   ('Your Biology NL', '@YourBiologyNL', 'https://www.youtube.com/@YourBiologyNL', null, array['Biologie'], 6),
