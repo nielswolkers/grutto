@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
 import {
-  ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
+  ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
   Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +24,12 @@ type YouTubeChannel = {
   youtube_channel_id: string | null;
   subject_names: string[];
   sort_order: number;
+};
+type ExamPracticeSite = {
+  id: number;
+  subject: string;
+  name: string;
+  url: string;
 };
 type ChannelMeta = {
   id: string;
@@ -144,6 +150,48 @@ function YouTubeMark({ className = "" }: { className?: string }) {
   </svg>;
 }
 
+function ExamPracticeSiteCard({ site }: { site: ExamPracticeSite }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  let hostname = "";
+  try {
+    hostname = new URL(site.url).hostname;
+  } catch {
+    // Invalid URLs are prevented by the database check; keep a safe visual fallback.
+  }
+  const logoUrl = hostname
+    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128`
+    : null;
+
+  return (
+    <article className="group flex w-[174px] shrink-0 flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+      <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+        {logoUrl && !logoFailed ? (
+          <img
+            src={logoUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-contain p-6"
+            onError={() => setLogoFailed(true)}
+          />
+        ) : (
+          <BookOpen className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
+        )}
+      </span>
+      <span className="line-clamp-2 min-h-10 text-[17px] font-medium leading-6">{site.name}</span>
+      <a
+        href={site.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Oefen bij ${site.name}`}
+        className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-4 text-sm font-medium text-white transition-colors hover:bg-[#303030] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        Oefen <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </a>
+    </article>
+  );
+}
+
 export default function YouTubeLearningLibrary({ embedded = false, onDetailViewChange }: { embedded?: boolean; onDetailViewChange?: (isDetailView: boolean) => void }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -153,6 +201,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const [examLevel, setExamLevel] = useState(null as "HAVO" | "VWO" | null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [channels, setChannels] = useState<YouTubeChannel[]>([]);
+  const [examPracticeSites, setExamPracticeSites] = useState<ExamPracticeSite[]>([]);
+  const [loadingExamPracticeSites, setLoadingExamPracticeSites] = useState(true);
+  const [examPracticeSitesError, setExamPracticeSitesError] = useState<string | null>(null);
   const [channelMeta, setChannelMeta] = useState<Record<string, ChannelMeta>>({});
   const [channelErrors, setChannelErrors] = useState<Record<string, string>>({});
   const [loadingSubjects, setLoadingSubjects] = useState(true);
@@ -254,6 +305,31 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadExamPracticeSites = async () => {
+      setLoadingExamPracticeSites(true);
+      const { data, error } = await (supabase as any)
+        .from("exam_practice_sites")
+        .select("id,subject,name,url")
+        .order("name", { ascending: true })
+        .order("subject", { ascending: true });
+
+      if (cancelled) return;
+      if (error) {
+        console.error("Oefenwebsites ophalen mislukt:", error);
+        setExamPracticeSitesError("De oefenwebsites konden niet worden geladen.");
+      } else {
+        setExamPracticeSites((data || []) as ExamPracticeSite[]);
+        setExamPracticeSitesError(null);
+      }
+      setLoadingExamPracticeSites(false);
+    };
+
+    void loadExamPracticeSites();
+    return () => { cancelled = true; };
+  }, []);
+
   const loadTopicRules = useCallback(async () => {
     if (!user) return;
     const { data, error } = await (supabase as any).from("youtube_topic_rules")
@@ -332,6 +408,34 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       }),
     );
   }, [channels, selectedSubjectId, subjects]);
+
+  const visibleExamPracticeSites = useMemo(() => {
+    const selected = subjects.find((subject) => subject.id === selectedSubjectId) || null;
+    const matchingSites = examPracticeSites.filter((site) => {
+      if (!selected) return true;
+
+      const selectedName = normalise(selected.name);
+      const siteSubject = normalise(site.subject);
+      if (selectedName === siteSubject) return true;
+
+      // Keep Wiskunde A/B/C separate when a specific track is selected.
+      // A generic "Wiskunde" subject can use the resources for all tracks;
+      // duplicate websites are removed below.
+      if (selectedName.startsWith("wiskunde") && siteSubject.startsWith("wiskunde")) {
+        const selectedTrack = detectMathTrack(selected.name);
+        return selectedTrack ? detectMathTrack(site.subject) === selectedTrack : true;
+      }
+
+      return subjectKey(site.subject) === subjectKey(selected.name);
+    });
+
+    const uniqueSites = new Map<string, ExamPracticeSite>();
+    for (const site of matchingSites) {
+      const key = `${normalise(site.name)}|${site.url.replace(/\/+$/, "").toLowerCase()}`;
+      if (!uniqueSites.has(key)) uniqueSites.set(key, site);
+    }
+    return [...uniqueSites.values()];
+  }, [examPracticeSites, selectedSubjectId, subjects]);
 
   const loadChannelMeta = useCallback(async (channel: YouTubeChannel) => {
     if (channelMeta[channel.id]) return channelMeta[channel.id];
@@ -732,6 +836,37 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             </div>
           )}
 
+          <div className="space-y-4">
+            <h3 className="text-base font-semibold">Oefenwebsites</h3>
+            {loadingExamPracticeSites ? (
+              <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Oefenwebsites ophalen…
+              </div>
+            ) : examPracticeSitesError ? (
+              <Card className="rounded-2xl">
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  {examPracticeSitesError}
+                </CardContent>
+              </Card>
+            ) : visibleExamPracticeSites.length === 0 ? (
+              <Card className="rounded-2xl">
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  Geen oefenwebsites gevonden voor dit vak.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="relative -mx-1">
+                <div className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
+                  {visibleExamPracticeSites.map((site) => (
+                    <ExamPracticeSiteCard
+                      key={`${site.subject}-${site.name}-${site.url}`}
+                      site={site}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       ) : (
         <section className="space-y-7">
