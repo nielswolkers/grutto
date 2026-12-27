@@ -71,25 +71,22 @@ function formatDate(value: string | null) {
 }
 
 function normalise(value: string) {
-  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim();
+  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
 function subjectKey(value: string) {
   const key = normalise(value)
-    .replace(/\\b(taal en literatuur|taal)\\b/g, "")
-    .replace(/\\s+/g, " ")
+    .replace(/\b(taal en literatuur|taal)\b/g, "")
+    .replace(/\s+/g, " ")
     .trim();
   const aliases: Record<string, string> = {
     "wiskunde a": "wiskunde",
     "wiskunde b": "wiskunde",
     "wiskunde c": "wiskunde",
-    "nederlandse taal en literatuur": "nederlands",
     "nederlandse": "nederlands",
     "nederlands": "nederlands",
-    "engelse taal en literatuur": "engels",
     "engelse": "engels",
     "engels": "engels",
-    "franse taal en literatuur": "frans",
     "franse": "frans",
     "frans": "frans",
   };
