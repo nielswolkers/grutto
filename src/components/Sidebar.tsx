@@ -413,7 +413,7 @@ export function Sidebar() {
             onClick={isEditingMenu ? saveMenuEditing : beginMenuEditing}
             disabled={savingMenu}
             className={
-              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-accent hover:text-foreground disabled:cursor-wait " +
+              "grutto-menu-editor-button inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 disabled:cursor-wait " +
               (isEditingMenu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100")
             }
           >
