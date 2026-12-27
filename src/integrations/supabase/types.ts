@@ -757,6 +757,50 @@ export type Database = {
           },
         ]
       }
+      grutto_resource_shares: {
+        Row: {
+          group_id: string | null
+          id: string
+          owner_id: string
+          payload: Json
+          recipient_id: string | null
+          resource_id: string | null
+          resource_type: string
+          shared_at: string
+          title: string
+        }
+        Insert: {
+          group_id?: string | null
+          id?: string
+          owner_id: string
+          payload?: Json
+          recipient_id?: string | null
+          resource_id?: string | null
+          resource_type: string
+          shared_at?: string
+          title: string
+        }
+        Update: {
+          group_id?: string | null
+          id?: string
+          owner_id?: string
+          payload?: Json
+          recipient_id?: string | null
+          resource_id?: string | null
+          resource_type?: string
+          shared_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grutto_resource_shares_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "study_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           created_at: string
