@@ -175,7 +175,7 @@ function ExamPracticeSiteCard({
   }, [logoUrl]);
 
   return (
-    <article className="group flex w-[174px] shrink-0 flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+    <article className="group flex h-[270px] w-[174px] shrink-0 flex-col items-center justify-between rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
       <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-[28px] border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
         {logoUrl && failedLogoUrl !== logoUrl ? (
           <img
@@ -840,7 +840,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     <button
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-full flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      className="group flex h-[270px] w-full flex-col items-center justify-between rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
                       <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
