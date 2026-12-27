@@ -573,7 +573,7 @@ export default function YouTubeLearningLibrary() {
                       key={channel.id}
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-[148px] shrink-0 flex-col items-center rounded-[26px] border bg-card p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      className="group flex w-[205px] shrink-0 flex-col items-center rounded-[26px] border bg-card p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
                       <span className="relative mb-3 flex h-[171px] w-[171px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
@@ -599,30 +599,27 @@ export default function YouTubeLearningLibrary() {
         </section>
       ) : (
         <section className="space-y-7">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <Button
               type="button"
               variant="ghost"
-              className="rounded-full px-3"
+              size="icon"
+              className="h-10 w-10 shrink-0 rounded-full"
               onClick={() => {
                 setSelectedChannelId(null);
                 setSelectedVideo(null);
                 setVideos([]);
                 clearVideoContext();
               }}
+              aria-label="Terug naar kanalen"
             >
-              <ArrowLeft className="mr-2 h-4 w-4" /> Kanalen
+              <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex items-center gap-3">
-              {currentMeta?.thumbnailUrl && (
-                <img src={currentMeta.thumbnailUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
-              )}
-              <div className="min-w-0">
-                <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
-                <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
-              </div>
+            {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />}
+            <div className="min-w-0">
+              <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
+              <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
             </div>
-
           </div>
 
           {!selectedVideo ? (
