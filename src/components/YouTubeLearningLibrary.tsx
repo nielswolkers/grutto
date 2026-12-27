@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { getCurrentMagisterCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
@@ -6,6 +7,7 @@ import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
 import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageTitle } from "@/components/PageTitle";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
   Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2, X,
@@ -143,6 +145,7 @@ function YouTubeMark({ className = "" }: { className?: string }) {
 
 export default function YouTubeLearningLibrary() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [examLevel, setExamLevel] = useState(null as "HAVO" | "VWO" | null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
@@ -570,15 +573,33 @@ export default function YouTubeLearningLibrary() {
 
   return (
     <div className="w-full space-y-8">
-      {!selectedChannel && <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            
-
+      {!selectedChannel && (
+        <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+          <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
+          <div className="relative inline-flex h-[46px] w-[400px] max-w-full items-center overflow-hidden rounded-full border bg-muted p-1 lg:col-start-2">
+            <div
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              style={{ width: "calc(50% - 4px)", left: "calc(50% + 0px)" }}
+            />
+            <button
+              type="button"
+              onClick={() => navigate("/ontdekken")}
+              aria-pressed={false}
+              className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Apps
+            </button>
+            <button
+              type="button"
+              aria-pressed={true}
+              className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium text-foreground transition-colors"
+            >
+              Lesmateriaal
+            </button>
           </div>
-
         </div>
-
+      )}
+      {!selectedChannel && <div className="flex flex-col gap-3">
         <div className="w-full min-w-0 overflow-hidden">
           <SubjectPackageSelector
             subjects={subjects}
