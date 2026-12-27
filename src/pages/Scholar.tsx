@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import gruttoIcon from "@/assets/grutto-icon.png";
+import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 
 // ============ Attachments (#15, #16) ============
 async function getScholarFunctionError(error: any): Promise<string> {
@@ -177,6 +178,9 @@ export default function Scholar() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareTitle, setShareTitle] = useState("Gesprek met Grutto AI");
+  const [sharePayload, setSharePayload] = useState<Record<string, unknown>>({ messages: [] });
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [starred, setStarred] = useState<StarredRow[]>([]);
@@ -313,6 +317,13 @@ export default function Scholar() {
     await send(text, base);
   }
 
+  function openShare(title: string, content: string) {
+    if (!content.trim()) return;
+    setShareTitle(title);
+    setSharePayload({ messages: [{ role: "assistant", content }] });
+    setShareOpen(true);
+  }
+
   async function shareConversation() {
     if (!messages.length) return;
     const title = threads.find((thread) => thread.id === activeId)?.title || "Gesprek met Grutto AI";
@@ -331,23 +342,9 @@ export default function Scholar() {
       if (message.role === "assistant" && message.payload?.comparison) parts.push(message.payload.comparison);
       return parts.join("\n");
     }).join("\n\n");
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title, text: transcript });
-      } else {
-        await navigator.clipboard.writeText(transcript);
-        toast.success("Volledig gesprek gekopieerd om te delen.");
-      }
-    } catch (error) {
-      if ((error as Error)?.name === "AbortError") return;
-      try {
-        await navigator.clipboard.writeText(transcript);
-        toast.success("Volledig gesprek gekopieerd om te delen.");
-      } catch {
-        toast.error("Het gesprek kon niet worden gedeeld of gekopieerd.");
-      }
-    }
+    setShareTitle(title);
+    setSharePayload({ messages: [{ role: "assistant", content: transcript }] });
+    setShareOpen(true);
   }
 
   async function regenerateAssistant(messageId: string) {
@@ -691,6 +688,7 @@ export default function Scholar() {
                   onRegenerate={() => void regenerateAssistant(m.id)}
                   starredLinks={starredLinks}
                   onToggleStar={toggleStar}
+                  onShare={(content) => openShare(threads.find((thread) => thread.id === activeId)?.title || "Grutto AI-antwoord", content)}
                 />
               ))
             )}
@@ -756,13 +754,21 @@ export default function Scholar() {
         </footer>
 
       </div>
+      <GruttoResourceShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        resourceType="scholar_thread"
+        title={shareTitle}
+        resourceId={activeId}
+        payload={sharePayload}
+      />
     </div>
   );
 }
 
-function AssistantMessage({ message, onFollowUp, onRegenerate, starredLinks, onToggleStar }: {
+function AssistantMessage({ message, onFollowUp, onRegenerate, starredLinks, onToggleStar, onShare }: {
   message: Message; onFollowUp: (s: string) => void; onRegenerate: () => void;
-  starredLinks: Set<string>; onToggleStar: (r: ResultItem) => void;
+  starredLinks: Set<string>; onToggleStar: (r: ResultItem) => void; onShare: (content: string) => void;
 }) {
   const p = safePayloadFromContent(message.content, message.payload);
   const results = p?.results || [];
@@ -844,12 +850,12 @@ function AssistantMessage({ message, onFollowUp, onRegenerate, starredLinks, onT
           </div>
         </motion.div>
       )}
-      <MessageActions content={p?.intro || message.content || p?.comparison || ""} onRegenerate={onRegenerate} />
+      <MessageActions content={p?.intro || message.content || p?.comparison || ""} onRegenerate={onRegenerate} onShare={() => onShare(p?.intro || message.content || p?.comparison || "")} />
     </div>
   );
 }
 
-function MessageActions({ content, onRegenerate }: { content: string; onRegenerate: () => void }) {
+function MessageActions({ content, onRegenerate, onShare }: { content: string; onRegenerate: () => void; onShare: () => void }) {
   const [vote, setVote] = useState<"up" | "down" | null>(null);
 
   const copy = async () => {
@@ -861,17 +867,7 @@ function MessageActions({ content, onRegenerate }: { content: string; onRegenera
     }
   };
 
-  const share = async () => {
-    try {
-      if (navigator.share) await navigator.share({ text: content });
-      else {
-        await navigator.clipboard.writeText(content);
-        toast.success("Antwoord gekopieerd om te delen");
-      }
-    } catch (error) {
-      if ((error as Error)?.name !== "AbortError") toast.error("Delen is niet gelukt.");
-    }
-  };
+  const share = () => onShare();
 
   const actionClass = "inline-flex h-8 w-8 items-center justify-center rounded-full text-[#777777] transition hover:bg-[#f1f1f1] hover:text-[#222222]";
   return (
