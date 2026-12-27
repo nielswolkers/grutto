@@ -613,34 +613,3 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
 ) {
   background-color: hsl(var(--primary) / 0.9) !important;
 }
-
-/* Sidebar palette: explicitly drive default, hover, selected and mobile states from Appkleur. */
-:root {
-  --grutto-nav-hover: 145 30% 92%;
-  --grutto-nav-selected: 145 30% 92%;
-  --grutto-nav-selected-foreground: 145 40% 25%;
-}
-:root[data-theme-color="red"] { --grutto-nav-hover: 0 65% 94%; --grutto-nav-selected: 0 65% 91%; --grutto-nav-selected-foreground: 0 55% 30%; }
-:root[data-theme-color="pink"] { --grutto-nav-hover: 333 65% 94%; --grutto-nav-selected: 333 65% 91%; --grutto-nav-selected-foreground: 333 55% 32%; }
-:root[data-theme-color="blue"] { --grutto-nav-hover: 215 65% 93%; --grutto-nav-selected: 215 65% 90%; --grutto-nav-selected-foreground: 215 55% 30%; }
-:root[data-theme-color="purple"] { --grutto-nav-hover: 267 55% 94%; --grutto-nav-selected: 267 55% 91%; --grutto-nav-selected-foreground: 267 48% 32%; }
-:root[data-theme-color="yellow"] { --grutto-nav-hover: 43 85% 92%; --grutto-nav-selected: 43 85% 88%; --grutto-nav-selected-foreground: 38 75% 25%; }
-:root[data-theme-color="orange"] { --grutto-nav-hover: 24 85% 94%; --grutto-nav-selected: 24 85% 90%; --grutto-nav-selected-foreground: 24 70% 28%; }
-
-.grutto-sidebar-link:hover,
-.grutto-mobile-sidebar-link:hover {
-  background-color: hsl(var(--grutto-nav-hover)) !important;
-}
-.grutto-sidebar-link-active {
-  background-color: hsl(var(--grutto-nav-selected)) !important;
-  color: hsl(var(--grutto-nav-selected-foreground)) !important;
-}
-.grutto-mobile-sidebar-link-active {
-  color: hsl(var(--primary)) !important;
-  background-color: hsl(var(--grutto-nav-hover) / 0.55) !important;
-}
-.grutto-menu-editor-button:hover {
-  background-color: hsl(var(--grutto-nav-hover)) !important;
-  color: hsl(var(--grutto-nav-selected-foreground)) !important;
-}
-
