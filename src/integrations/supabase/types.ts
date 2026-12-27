@@ -1173,6 +1173,7 @@ export type Database = {
       notifications: {
         Row: {
           created_at: string
+          resource_share_id: string | null
           file_id: string | null
           group_id: string | null
           group_message_id: string | null
@@ -1186,6 +1187,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          resource_share_id?: string | null
           file_id?: string | null
           group_id?: string | null
           group_message_id?: string | null
@@ -1198,6 +1200,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          resource_share_id?: string | null
           file_id?: string | null
           group_id?: string | null
           group_message_id?: string | null
@@ -1228,6 +1231,13 @@ export type Database = {
             columns: ["group_message_id"]
             isOneToOne: false
             referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_resource_share_id_fkey"
+            columns: ["resource_share_id"]
+            isOneToOne: false
+            referencedRelation: "grutto_resource_shares"
             referencedColumns: ["id"]
           },
         ]
@@ -1530,24 +1540,30 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          mode: string
           title: string
           updated_at: string
           user_id: string
+          youtube_video_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
+          mode?: string
           title?: string
           updated_at?: string
           user_id: string
+          youtube_video_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
+          mode?: string
           title?: string
           updated_at?: string
           user_id?: string
+          youtube_video_id?: string | null
         }
         Relationships: []
       }
