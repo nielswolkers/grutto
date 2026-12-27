@@ -1,0 +1,670 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
+import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  ArrowLeft, BookOpen, Check, ChevronDown, CirclePlay, Clock3, Filter,
+  Loader2, Play, Search, Sparkles, Tag, Upload, Youtube,
+} from "lucide-react";
+import { toast } from "sonner";
+
+type Subject = { id: string; name: string; emoji: string; color?: string };
+type YouTubeChannel = {
+  id: string;
+  name: string;
+  youtube_username: string | null;
+  youtube_url: string;
+  youtube_channel_id: string | null;
+  subject_names: string[];
+  sort_order: number;
+};
+type ChannelMeta = {
+  id: string;
+  title: string;
+  description: string;
+  customUrl: string;
+  thumbnailUrl: string | null;
+  uploadsPlaylistId: string | null;
+  sourceUrl: string;
+};
+type YouTubeVideo = {
+  videoId: string;
+  title: string;
+  description: string;
+  publishedAt: string | null;
+  thumbnailUrl: string | null;
+  channelTitle: string;
+};
+type TopicRule = {
+  id: string;
+  user_id: string;
+  subject_id: string | null;
+  channel_id: string | null;
+  video_id: string | null;
+  keyword: string | null;
+  scope: "video" | "platform";
+  created_at: string;
+};
+type AssignmentMode = "now" | "video" | "platform";
+type AssignmentDraft = { video: YouTubeVideo; keyword: string; subjectId: string; mode: AssignmentMode };
+
+function functionError(error: any, data: any) {
+  if (data?.error) return String(data.error);
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      return String((await response.clone().json())?.error || error.message || "YouTube kon niet worden geladen.");
+    } catch { /* use the standard message below */ }
+  }
+  return error?.message || "YouTube kon niet worden geladen.";
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function normalise(value: string) {
+  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+function videoMatchesRule(video: YouTubeVideo, rule: TopicRule) {
+  const keyword = normalise(rule.keyword || "");
+  if (!keyword) return false;
+  return normalise(video.title + " " + video.description).includes(keyword);
+}
+
+export default function YouTubeLearningLibrary() {
+  const { user } = useAuth();
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+  const [channels, setChannels] = useState<YouTubeChannel[]>([]);
+  const [channelMeta, setChannelMeta] = useState<Record<string, ChannelMeta>>({});
+  const [channelErrors, setChannelErrors] = useState<Record<string, string>>({});
+  const [loadingSubjects, setLoadingSubjects] = useState(true);
+  const [loadingChannels, setLoadingChannels] = useState(true);
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
+  const [videos, setVideos] = useState<YouTubeVideo[]>([]);
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
+  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
+  const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
+  const [activeTopic, setActiveTopic] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
+  const [savingRule, setSavingRule] = useState(false);
+  const [temporaryAssignments, setTemporaryAssignments] = useState<Record<string, { subjectId: string; keyword: string }>>({});
+  const [transcript, setTranscript] = useState("");
+  const [transcriptName, setTranscriptName] = useState("");
+  const transcriptInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setLoadingSubjects(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoadingSubjects(true);
+      try {
+        const [subjectsResult, currentCourses] = await Promise.all([
+          supabase.from("subjects").select("id,name,emoji,color,sort_order").eq("user_id", user.id).order("sort_order"),
+          getCurrentMagisterCourses(user.id),
+        ]);
+        if (subjectsResult.error) throw subjectsResult.error;
+        if (!cancelled) setSubjects(filterVisibleStudySubjects(subjectsResult.data || [], currentCourses) as Subject[]);
+      } catch (error) {
+        console.error("YouTube-vakken ophalen mislukt:", error);
+        if (!cancelled) toast.error("Je vakkenpakket kon niet worden geladen.");
+      } finally {
+        if (!cancelled) setLoadingSubjects(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoadingChannels(true);
+      const { data, error } = await (supabase as any).from("youtube_channels")
+        .select("id,name,youtube_username,youtube_url,youtube_channel_id,subject_names,sort_order")
+        .order("sort_order", { ascending: true });
+      if (error) {
+        console.error("YouTube-catalogus ophalen mislukt:", error);
+        if (!cancelled) toast.error("De YouTube-kanaalcatalogus kon niet worden geladen.");
+      } else if (!cancelled) {
+        setChannels((data || []) as YouTubeChannel[]);
+      }
+      if (!cancelled) setLoadingChannels(false);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const loadTopicRules = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await (supabase as any).from("youtube_topic_rules")
+      .select("id,user_id,subject_id,channel_id,video_id,keyword,scope,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.error("YouTube-themaregels ophalen mislukt:", error);
+      return;
+    }
+    setTopicRules((data || []) as TopicRule[]);
+  }, [user]);
+
+  useEffect(() => { void loadTopicRules(); }, [loadTopicRules]);
+
+  const selectedChannel = useMemo(
+    () => channels.find((channel) => channel.id === selectedChannelId) || null,
+    [channels, selectedChannelId],
+  );
+  const currentMeta = selectedChannelId ? channelMeta[selectedChannelId] : null;
+  const visibleChannels = useMemo(() => {
+    if (!selectedSubjectId) return channels;
+    const selected = subjects.find((subject) => subject.id === selectedSubjectId);
+    if (!selected) return channels;
+    const subjectName = normalise(selected.name);
+    return channels.filter((channel) =>
+      (channel.subject_names || []).some((name) => normalise(name) === subjectName),
+    );
+  }, [channels, selectedSubjectId, subjects]);
+
+  const loadChannelMeta = useCallback(async (channel: YouTubeChannel) => {
+    if (channelMeta[channel.id]) return channelMeta[channel.id];
+    const { data, error } = await supabase.functions.invoke("youtube-library", {
+      body: { action: "channel", channelDbId: channel.id },
+    });
+    if (error || data?.error || !data?.channel) {
+      const message = functionError(error, data);
+      setChannelErrors((current) => ({ ...current, [channel.id]: message }));
+      throw new Error(message);
+    }
+    const meta = data.channel as ChannelMeta;
+    setChannelMeta((current) => ({ ...current, [channel.id]: meta }));
+    setChannelErrors((current) => {
+      const next = { ...current };
+      delete next[channel.id];
+      return next;
+    });
+    return meta;
+  }, [channelMeta]);
+
+  useEffect(() => {
+    if (!channels.length) return;
+    let cancelled = false;
+    const visibleIds = new Set(visibleChannels.map((channel) => channel.id));
+    const missing = channels.filter((channel) => visibleIds.has(channel.id) && !channelMeta[channel.id] && !channelErrors[channel.id]);
+    if (!missing.length) return;
+    (async () => {
+      // Resolve sequentially to stay within YouTube's API quota and avoid a burst of requests.
+      for (const channel of missing) {
+        if (cancelled) break;
+        try { await loadChannelMeta(channel); } catch { /* Each card displays its own error fallback. */ }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [channels, visibleChannels, channelMeta, channelErrors, loadChannelMeta]);
+
+  const loadVideos = useCallback(async (meta: ChannelMeta, pageToken?: string, append = false) => {
+    if (!meta.uploadsPlaylistId) {
+      toast.error("Voor dit kanaal is nog geen uploads-afspeellijst beschikbaar.");
+      return;
+    }
+    if (append) setLoadingMore(true);
+    else {
+      setLoadingVideos(true);
+      setVideos([]);
+      setSelectedVideo(null);
+      setActiveTopic(null);
+      setSearchText("");
+    }
+    try {
+      const { data, error } = await supabase.functions.invoke("youtube-library", {
+        body: { action: "videos", uploadsPlaylistId: meta.uploadsPlaylistId, pageToken },
+      });
+      if (error || data?.error) throw new Error(functionError(error, data));
+      const incoming = (data?.videos || []) as YouTubeVideo[];
+      setVideos((current) => append
+        ? [...current, ...incoming.filter((video) => !current.some((item) => item.videoId === video.videoId))]
+        : incoming);
+      setNextPageToken(data?.nextPageToken || null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "De video's konden niet worden geladen.");
+    } finally {
+      setLoadingVideos(false);
+      setLoadingMore(false);
+    }
+  }, []);
+
+  const openChannel = async (channel: YouTubeChannel) => {
+    setSelectedChannelId(channel.id);
+    setSelectedVideo(null);
+    setTranscript("");
+    setTranscriptName("");
+    try {
+      const meta = channelMeta[channel.id] || await loadChannelMeta(channel);
+      await loadVideos(meta);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Dit YouTube-kanaal kon niet worden geopend.");
+    }
+  };
+
+  const clearVideoContext = useCallback(() => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
+  }, []);
+
+  useEffect(() => {
+    if (!selectedVideo || !selectedChannel || !currentMeta) {
+      clearVideoContext();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("grutto-ai-context", {
+      detail: {
+        youtube_video: {
+          video_id: selectedVideo.videoId,
+          title: selectedVideo.title,
+          description: selectedVideo.description.slice(0, 10000),
+          channel_name: currentMeta.title,
+          channel_url: selectedChannel.youtube_url,
+          video_url: `https://www.youtube.com/watch?v=${selectedVideo.videoId}`,
+          transcript_available: Boolean(transcript.trim()),
+          transcript: transcript.trim().slice(0, 45000),
+          transcript_file_name: transcriptName || null,
+        },
+      },
+    }));
+    return () => clearVideoContext();
+  }, [selectedVideo, selectedChannel, currentMeta, transcript, transcriptName, clearVideoContext]);
+
+  useEffect(() => () => clearVideoContext(), [clearVideoContext]);
+
+  const assignedSubjectForVideo = useCallback((video: YouTubeVideo, channel: YouTubeChannel | null) => {
+    const temporary = temporaryAssignments[video.videoId];
+    if (temporary) return temporary.subjectId;
+    const exactRule = topicRules.find((rule) => rule.scope === "video" && rule.video_id === video.videoId);
+    if (exactRule?.subject_id) return exactRule.subject_id;
+    const platformRule = topicRules.find((rule) => rule.scope === "platform" && videoMatchesRule(video, rule) && rule.subject_id);
+    if (platformRule?.subject_id) return platformRule.subject_id;
+    if (channel) {
+      const match = subjects.find((subject) =>
+        (channel.subject_names || []).some((name) => normalise(name) === normalise(subject.name)),
+      );
+      return match?.id || null;
+    }
+    return null;
+  }, [temporaryAssignments, topicRules, subjects]);
+
+  const filteredVideos = useMemo(() => {
+    const query = normalise(searchText);
+    return videos.filter((video) => {
+      if (query && !normalise(video.title + " " + video.description).includes(query)) return false;
+      const assignedSubjectId = assignedSubjectForVideo(video, selectedChannel);
+      if (selectedSubjectId && assignedSubjectId !== selectedSubjectId) return false;
+      if (activeTopic && !normalise(video.title + " " + video.description).includes(normalise(activeTopic))) return false;
+      return true;
+    });
+  }, [videos, searchText, selectedSubjectId, activeTopic, selectedChannel, assignedSubjectForVideo]);
+
+  const topicOptions = useMemo(() => {
+    const unique = new Set<string>();
+    for (const rule of topicRules) {
+      if (rule.keyword?.trim()) unique.add(rule.keyword.trim());
+    }
+    return [...unique].sort((a, b) => a.localeCompare(b, "nl"));
+  }, [topicRules]);
+
+  const startAssignment = (video: YouTubeVideo) => {
+    const assigned = assignedSubjectForVideo(video, selectedChannel);
+    setAssignmentDraft({
+      video,
+      keyword: "",
+      subjectId: assigned || selectedSubjectId || subjects[0]?.id || "",
+      mode: "now",
+    });
+  };
+
+  const saveAssignment = async () => {
+    if (!user || !assignmentDraft) return;
+    if (!assignmentDraft.subjectId) {
+      toast.error("Kies eerst een vak uit je vakkenpakket.");
+      return;
+    }
+    if (!assignmentDraft.keyword.trim()) {
+      toast.error("Vul een thema of trefwoord in.");
+      return;
+    }
+    setSavingRule(true);
+    try {
+      if (assignmentDraft.mode === "now") {
+        setTemporaryAssignments((current) => ({
+          ...current,
+          [assignmentDraft.video.videoId]: {
+            subjectId: assignmentDraft.subjectId,
+            keyword: assignmentDraft.keyword.trim(),
+          },
+        }));
+      } else {
+        const payload = {
+          user_id: user.id,
+          subject_id: assignmentDraft.subjectId,
+          channel_id: assignmentDraft.mode === "video" ? selectedChannel?.id || null : null,
+          video_id: assignmentDraft.mode === "video" ? assignmentDraft.video.videoId : null,
+          keyword: assignmentDraft.keyword.trim(),
+          scope: assignmentDraft.mode === "video" ? "video" : "platform",
+        };
+        const { error } = await (supabase as any).from("youtube_topic_rules").insert(payload);
+        if (error) throw error;
+        await loadTopicRules();
+      }
+      toast.success(
+        assignmentDraft.mode === "now"
+          ? "Thema is toegepast voor deze sessie."
+          : assignmentDraft.mode === "video"
+            ? "Thema is opgeslagen voor deze video."
+            : "Thema wordt voortaan op heel Grutto toegepast.",
+      );
+      setAssignmentDraft(null);
+    } catch (error) {
+      console.error("YouTube-themaregel opslaan mislukt:", error);
+      toast.error("De themaregel kon niet worden opgeslagen.");
+    } finally {
+      setSavingRule(false);
+    }
+  };
+
+  const handleTranscriptFile = async (file?: File) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Een ondertitelbestand mag maximaal 2 MB zijn.");
+      return;
+    }
+    try {
+      const text = await file.text();
+      if (!text.trim()) throw new Error("Dit ondertitelbestand bevat geen tekst.");
+      setTranscript(text.slice(0, 45000));
+      setTranscriptName(file.name);
+      toast.success("Ondertiteltekst toegevoegd aan de context van Grutto AI.");
+    } catch {
+      toast.error("Het ondertitelbestand kon niet worden gelezen.");
+    }
+  };
+
+  const askGruttoAi = () => {
+    window.dispatchEvent(new Event("grutto-ai-open"));
+    toast.success("Grutto AI is geopend met de context van deze video.");
+  };
+
+  if (loadingSubjects || loadingChannels) {
+    return (
+      <div className="flex min-h-[220px] items-center justify-center">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-muted-foreground" />
+        <span className="text-sm text-muted-foreground">Lesmateriaal laden…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-6">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold">Videolessen</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Uitleg van vertrouwde YouTube-kanalen, verzameld in Grutto.</p>
+          </div>
+          <div className="flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-xs text-muted-foreground">
+            <Youtube className="h-4 w-4 text-red-500" />
+            YouTube
+          </div>
+        </div>
+
+        <div className="w-full min-w-0 overflow-hidden">
+          <SubjectPackageSelector
+            subjects={subjects}
+            selectedSubjectId={selectedSubjectId}
+            onChange={(id) => {
+              setSelectedSubjectId(id);
+              setSelectedChannelId(null);
+              setSelectedVideo(null);
+            }}
+            allLabel="Alle vakken"
+            emptyLabel="Voeg eerst vakken toe in je Studiesets-vakkenpakket."
+            testIdPrefix="youtube"
+          />
+        </div>
+      </div>
+
+      {!selectedChannel ? (
+        <section className="space-y-4">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold">YouTube-kanalen</h3>
+              <p className="text-sm text-muted-foreground">Kies een docent of kanaal om alle beschikbare video's te bekijken.</p>
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">{visibleChannels.length} kanalen</span>
+          </div>
+
+          {visibleChannels.length === 0 ? (
+            <Card className="rounded-2xl">
+              <CardContent className="p-8 text-center text-sm text-muted-foreground">
+                Geen kanalen gevonden voor dit vak. Kies een ander vak of bekijk alle kanalen.
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="relative -mx-1">
+              <div className="flex gap-5 overflow-x-auto px-1 pb-4 [scrollbar-width:thin]">
+                {visibleChannels.map((channel) => {
+                  const meta = channelMeta[channel.id];
+                  const error = channelErrors[channel.id];
+                  return (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      onClick={() => void openChannel(channel)}
+                      className="group flex w-[112px] shrink-0 flex-col items-center text-center transition-transform hover:-translate-y-0.5"
+                    >
+                      <span className="relative mb-2 flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+                        {meta?.thumbnailUrl ? (
+                          <img src={meta.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                        ) : error ? (
+                          <Youtube className="h-8 w-8 text-red-500" />
+                        ) : (
+                          <span className="text-sm font-semibold text-muted-foreground">{channel.name.slice(0, 2).toUpperCase()}</span>
+                        )}
+                        <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-red-600 text-white">
+                          <Youtube className="h-3 w-3" />
+                        </span>
+                      </span>
+                      <span className="line-clamp-2 min-h-10 text-sm font-medium leading-5">{channel.name}</span>
+                      <span className="mt-0.5 max-w-full truncate text-xs text-muted-foreground">{channel.youtube_username || meta?.customUrl || ""}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Kanaalafbeeldingen en video's worden via de officiële YouTube Data API opgehaald. Grutto slaat geen videobestanden op.
+          </p>
+        </section>
+      ) : (
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full px-3"
+              onClick={() => {
+                setSelectedChannelId(null);
+                setSelectedVideo(null);
+                setVideos([]);
+                clearVideoContext();
+              }}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" /> Kanalen
+            </Button>
+            <div className="flex items-center gap-3">
+              {currentMeta?.thumbnailUrl && (
+                <img src={currentMeta.thumbnailUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+              )}
+              <div className="min-w-0">
+                <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
+                <p className="text-xs text-muted-foreground">{selectedChannel.youtube_username || currentMeta?.customUrl || ""}</p>
+              </div>
+            </div>
+            <a href={selectedChannel.youtube_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+              YouTube-kanaal openen
+            </a>
+          </div>
+
+          {!selectedVideo ? (
+            <>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h4 className="font-semibold">Alle video's</h4>
+                  <p className="text-xs text-muted-foreground">Selecteer een video om in Grutto af te spelen.</p>
+                </div>
+                <div className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 md:w-[320px]">
+                  <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Zoek in video's…" className="w-full bg-transparent text-sm outline-none" />
+                </div>
+              </div>
+
+              {topicOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5" /> Thema</span>
+                  <button type="button" onClick={() => setActiveTopic(null)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${!activeTopic ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}>Alle</button>
+                  {topicOptions.map((topic) => (
+                    <button key={topic} type="button" onClick={() => setActiveTopic(activeTopic === topic ? null : topic)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${activeTopic === topic ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}>{topic}</button>
+                  ))}
+                </div>
+              )}
+
+              {loadingVideos ? (
+                <div className="flex min-h-[200px] items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Video's ophalen…</div>
+              ) : filteredVideos.length === 0 ? (
+                <Card className="rounded-2xl"><CardContent className="p-8 text-center text-sm text-muted-foreground">Geen video's die overeenkomen met de gekozen filters.</CardContent></Card>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredVideos.map((video) => {
+                    const assignedSubjectId = assignedSubjectForVideo(video, selectedChannel);
+                    const assignedSubject = subjects.find((subject) => subject.id === assignedSubjectId);
+                    return (
+                      <Card key={video.videoId} className="group overflow-hidden rounded-2xl">
+                        <button type="button" onClick={() => { setSelectedVideo(video); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
+                          <div className="relative aspect-video overflow-hidden bg-muted">
+                            {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />}
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/15"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-black shadow"><Play className="ml-0.5 h-5 w-5 fill-current" /></span></span>
+                          </div>
+                          <CardContent className="p-4">
+                            <h5 className="line-clamp-2 text-sm font-semibold leading-5">{video.title}</h5>
+                            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">{formatDate(video.publishedAt) && <><Clock3 className="h-3 w-3" />{formatDate(video.publishedAt)}</>}</div>
+                            {assignedSubject && <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{assignedSubject.emoji} {assignedSubject.name}</span>}
+                          </CardContent>
+                        </button>
+                        <div className="flex items-center justify-end border-t px-3 py-2">
+                          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={() => startAssignment(video)}><Tag className="mr-1.5 h-3.5 w-3.5" /> Thema toewijzen</Button>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+
+              {nextPageToken && (
+                <div className="flex justify-center">
+                  <Button type="button" variant="outline" className="rounded-full" disabled={loadingMore} onClick={() => currentMeta && void loadVideos(currentMeta, nextPageToken, true)}>
+                    {loadingMore ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronDown className="mr-2 h-4 w-4" />}
+                    Meer video's laden
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="min-w-0 space-y-4">
+                <Button type="button" variant="ghost" className="rounded-full px-3" onClick={() => setSelectedVideo(null)}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Terug naar video's
+                </Button>
+                <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm">
+                  <iframe
+                    title={selectedVideo.title}
+                    src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&enablejsapi=1`}
+                    className="h-full w-full"
+                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <h4 className="text-lg font-semibold">{selectedVideo.title}</h4>
+                  <p className="text-xs text-muted-foreground">{currentMeta?.title || selectedChannel.name} · {formatDate(selectedVideo.publishedAt)}</p>
+                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedVideo.description.slice(0, 1600)}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" className="rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
+                  <Button type="button" variant="outline" className="rounded-full" onClick={() => startAssignment(selectedVideo)}><Tag className="mr-2 h-4 w-4" /> Thema toewijzen</Button>
+                </div>
+              </div>
+
+              <aside className="space-y-4 rounded-2xl border bg-card p-4">
+                <div>
+                  <h4 className="font-semibold">Grutto AI-video context</h4>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Grutto AI krijgt automatisch de videotitel, beschrijving en beschikbare ondertiteltekst mee. YouTube geeft Grutto geen algemene toegang tot de volledige gesproken tekst.</p>
+                </div>
+                <input ref={transcriptInputRef} type="file" accept=".srt,.vtt,.txt,text/plain" className="hidden" onChange={(event) => { void handleTranscriptFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                <Button type="button" variant="outline" className="w-full rounded-full" onClick={() => transcriptInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Ondertitels toevoegen</Button>
+                {transcriptName && <p className="text-xs text-muted-foreground"><Check className="mr-1 inline h-3.5 w-3.5 text-emerald-600" /> {transcriptName} toegevoegd</p>}
+                <p className="text-xs text-muted-foreground">Ondersteund: .srt, .vtt en .txt (maximaal 2 MB). De tekst wordt alleen aan dit AI-gesprek doorgegeven en niet als videobestand opgeslagen.</p>
+                <Button type="button" variant="ghost" className="w-full rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Open Grutto AI</Button>
+              </aside>
+            </div>
+          )}
+        </section>
+      )}
+
+      {assignmentDraft && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/25 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAssignmentDraft(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="youtube-topic-title" className="w-full max-w-md rounded-3xl border bg-background p-5 shadow-xl">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h3 id="youtube-topic-title" className="font-semibold">Thema toewijzen</h3>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{assignmentDraft.video.title}</p>
+              </div>
+              <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={() => setAssignmentDraft(null)}>×</Button>
+            </div>
+            <label className="mb-1 block text-sm font-medium" htmlFor="youtube-topic-keyword">Thema / trefwoord</label>
+            <input id="youtube-topic-keyword" autoFocus value={assignmentDraft.keyword} onChange={(event) => setAssignmentDraft((draft) => draft ? { ...draft, keyword: event.target.value } : draft)} placeholder="Bijv. differentiëren, elektriciteit…" className="mb-4 h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            <label className="mb-1 block text-sm font-medium" htmlFor="youtube-topic-subject">Vak uit je pakket</label>
+            <select id="youtube-topic-subject" value={assignmentDraft.subjectId} onChange={(event) => setAssignmentDraft((draft) => draft ? { ...draft, subjectId: event.target.value } : draft)} className="mb-4 h-10 w-full rounded-xl border bg-background px-3 text-sm">
+              <option value="">Selecteer vak…</option>
+              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.emoji} {subject.name}</option>)}
+            </select>
+            <div className="space-y-2">
+              {([
+                ["now", "Nu toepassen", "Alleen in deze sessie, zonder opslaan."],
+                ["video", "Eenmalig voor deze video", "Onthoud de toewijzing voor deze video."],
+                ["platform", "Voortaan op heel Grutto gebruiken", "Pas dit trefwoord automatisch toe op overeenkomende YouTube-video's in Grutto."],
+              ] as Array<[AssignmentMode, string, string]>).map(([mode, label, description]) => (
+                <label key={mode} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${assignmentDraft.mode === mode ? "border-foreground/30 bg-muted/60" : "border-border"}`}>
+                  <input type="radio" name="youtube-assignment-mode" checked={assignmentDraft.mode === mode} onChange={() => setAssignmentDraft((draft) => draft ? { ...draft, mode } : draft)} className="mt-1" />
+                  <span><span className="block text-sm font-medium">{label}</span><span className="mt-0.5 block text-xs text-muted-foreground">{description}</span></span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="ghost" className="rounded-full" onClick={() => setAssignmentDraft(null)}>Annuleren</Button>
+              <Button type="button" className="rounded-full" disabled={savingRule} onClick={() => void saveAssignment()}>{savingRule ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />} Toepassen</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
