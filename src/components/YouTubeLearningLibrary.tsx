@@ -849,15 +849,13 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
         
       </div>}
 
-      {!selectedChannel && (
-        {createPortal(<div className="fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+      {!selectedChannel && createPortal(<div className="fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
           <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${headerSearchExpanded ? "w-[220px]" : "w-9"}`}>
             {headerSearchExpanded && <input autoFocus value={headerSearchQuery} onChange={(event) => setHeaderSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); }} placeholder="Zoek lesmateriaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Zoek lesmateriaal" onClick={() => { if (headerSearchExpanded && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); else setHeaderSearchExpanded((open) => !open); }}><Search className="h-4 w-4" /></Button>
           </div>
           <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${showFavoriteVideos ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Favoriete video’s" onClick={() => setShowFavoriteVideos((current) => !current)}><Filter className="h-4 w-4" /></Button>
         </div>, document.body)}
-      )}
 
       {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
         <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
