@@ -271,6 +271,45 @@
   }
 }
 
+
+/* User-selectable accent palettes. Neutral greys, whites and surfaces are intentionally untouched. */
+:root[data-theme-color="red"] {
+  --primary: 0 68% 48%; --ring: 0 68% 48%; --sidebar-primary: 0 68% 48%; --sidebar-ring: 0 68% 48%;
+  --secondary: 0 65% 95%; --secondary-foreground: 0 55% 30%; --accent: 0 65% 93%; --accent-foreground: 0 55% 30%;
+  --chart-1: 0 68% 48%; --chart-2: 0 62% 58%; --chart-3: 0 55% 38%; --chart-4: 0 55% 68%; --chart-5: 0 48% 28%;
+}
+:root[data-theme-color="pink"] {
+  --primary: 333 70% 52%; --ring: 333 70% 52%; --sidebar-primary: 333 70% 52%; --sidebar-ring: 333 70% 52%;
+  --secondary: 333 65% 95%; --secondary-foreground: 333 55% 32%; --accent: 333 65% 93%; --accent-foreground: 333 55% 32%;
+  --chart-1: 333 70% 52%; --chart-2: 333 62% 62%; --chart-3: 333 55% 40%; --chart-4: 333 55% 72%; --chart-5: 333 48% 30%;
+}
+:root[data-theme-color="blue"] {
+  --primary: 215 72% 48%; --ring: 215 72% 48%; --sidebar-primary: 215 72% 48%; --sidebar-ring: 215 72% 48%;
+  --secondary: 215 65% 94%; --secondary-foreground: 215 55% 30%; --accent: 215 65% 92%; --accent-foreground: 215 55% 30%;
+  --chart-1: 215 72% 48%; --chart-2: 215 62% 58%; --chart-3: 215 55% 38%; --chart-4: 215 55% 68%; --chart-5: 215 48% 28%;
+}
+:root[data-theme-color="purple"] {
+  --primary: 267 58% 52%; --ring: 267 58% 52%; --sidebar-primary: 267 58% 52%; --sidebar-ring: 267 58% 52%;
+  --secondary: 267 55% 95%; --secondary-foreground: 267 48% 32%; --accent: 267 55% 93%; --accent-foreground: 267 48% 32%;
+  --chart-1: 267 58% 52%; --chart-2: 267 52% 62%; --chart-3: 267 48% 40%; --chart-4: 267 48% 72%; --chart-5: 267 42% 30%;
+}
+:root[data-theme-color="yellow"] {
+  --primary: 43 88% 40%; --ring: 43 88% 40%; --sidebar-primary: 43 88% 40%; --sidebar-ring: 43 88% 40%;
+  --secondary: 43 85% 92%; --secondary-foreground: 38 75% 25%; --accent: 43 85% 90%; --accent-foreground: 38 75% 25%;
+  --chart-1: 43 88% 40%; --chart-2: 43 82% 50%; --chart-3: 43 72% 32%; --chart-4: 43 72% 62%; --chart-5: 43 65% 24%;
+}
+:root[data-theme-color="orange"] {
+  --primary: 24 88% 48%; --ring: 24 88% 48%; --sidebar-primary: 24 88% 48%; --sidebar-ring: 24 88% 48%;
+  --secondary: 24 85% 94%; --secondary-foreground: 24 70% 28%; --accent: 24 85% 92%; --accent-foreground: 24 70% 28%;
+  --chart-1: 24 88% 48%; --chart-2: 24 80% 58%; --chart-3: 24 72% 38%; --chart-4: 24 72% 68%; --chart-5: 24 65% 28%;
+}
+.dark[data-theme-color="red"], .dark[data-theme-color="pink"], .dark[data-theme-color="blue"],
+.dark[data-theme-color="purple"], .dark[data-theme-color="yellow"], .dark[data-theme-color="orange"] {
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 18%; --secondary-foreground: 0 0% 95%;
+  --accent: 0 0% 18%; --accent-foreground: 0 0% 95%;
+}
+
 /* Study mode animations (ported from flip-flash-study-club) */
 @layer utilities {
   .perspective { perspective: 1400px; }
