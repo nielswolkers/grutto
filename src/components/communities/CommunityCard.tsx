@@ -13,6 +13,7 @@ interface CommunityCardProps {
   member_count: number;
   isVerified: boolean;
   isAdmin: boolean;
+  communitiesView?: "mijn" | "ontdekken";
 }
 
 export function CommunityCard({ 
@@ -23,14 +24,15 @@ export function CommunityCard({
   bio,
   member_count, 
   isVerified,
-  isAdmin
+  isAdmin,
+  communitiesView = "mijn",
 }: CommunityCardProps) {
   const navigate = useNavigate();
 
   return (
     <div 
       className="rounded-2xl overflow-hidden bg-card border shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-      onClick={() => navigate(`/community/${id}`)}
+      onClick={() => navigate(`/groep/${id}`, { state: { communitiesView } })}
     >
       {/* Banner */}
       <div className="h-[106px] bg-gradient-to-br from-primary/20 to-primary/5 relative overflow-hidden">
@@ -88,7 +90,7 @@ export function CommunityCard({
             className="rounded-full text-xs px-4 bg-foreground text-background hover:bg-foreground/90"
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/community/${id}`);
+              navigate(`/groep/${id}`, { state: { communitiesView } });
             }}
           >
             Openen
