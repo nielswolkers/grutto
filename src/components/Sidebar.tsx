@@ -349,20 +349,36 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className="relative h-[68px] p-6 pl-[22px]">
-        <img
-          src={gruttoLogo}
-          alt="Grutto"
-          className="absolute h-8 w-auto grutto-brand-logo"
+        <span
+          role="img"
+          aria-label="Grutto"
+          className="absolute h-8 w-[180px] bg-primary"
           style={{
+            maskImage: `url(${gruttoLogo})`,
+            WebkitMaskImage: `url(${gruttoLogo})`,
+            maskRepeat: 'no-repeat',
+            WebkitMaskRepeat: 'no-repeat',
+            maskPosition: 'left center',
+            WebkitMaskPosition: 'left center',
+            maskSize: 'contain',
+            WebkitMaskSize: 'contain',
             opacity: textOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
         />
-        <img
-          src={gruttoIcon}
-          alt="Grutto"
-          className="absolute h-8 w-auto grutto-brand-logo"
+        <span
+          role="img"
+          aria-label="Grutto"
+          className="absolute h-8 w-8 bg-primary"
           style={{
+            maskImage: `url(${gruttoIcon})`,
+            WebkitMaskImage: `url(${gruttoIcon})`,
+            maskRepeat: 'no-repeat',
+            WebkitMaskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            WebkitMaskPosition: 'center',
+            maskSize: 'contain',
+            WebkitMaskSize: 'contain',
             opacity: iconOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
