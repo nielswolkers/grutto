@@ -10,7 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { HorizontalScrollFade } from "@/components/ui/horizontal-scroll-fade";
+import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
 import { Input } from "@/components/ui/input";
 import { Plus, Clock, Users, BookOpen, Pencil, Sparkles, ChevronDown } from "lucide-react";
 import { getLibrarySets } from "@/lib/studySets";
@@ -402,47 +402,14 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           {/* Vakkenselector */}
           <div className="mt-6 mb-6 flex w-full min-w-0 items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <div className="inline-flex h-10 w-fit min-w-0 max-w-full items-center gap-1 rounded-full bg-muted p-1">
-              <button
-                type="button"
-                aria-pressed={selectedSubjectId === null}
-                onClick={() => setSelectedSubjectId(null)}
-                className={`relative z-10 flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition ${
-                  selectedSubjectId === null ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
-                }`}
-                data-testid="studieset-all-subjects"
-              >
-                Alle flashcards
-              </button>
-
-              <HorizontalScrollFade
-                className="flex h-8 w-fit min-w-0 max-w-full shrink gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                data-testid="studieset-subject-selector"
-              >
-              {subjects.map((subject) => {
-                const active = selectedSubjectId === subject.id;
-                return (
-                  <button
-                    key={subject.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setSelectedSubjectId((prev) => (prev === subject.id ? null : subject.id))
-                    }
-                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                      active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
-                    }`}
-                  >
-                    <span>{subject.emoji}</span>
-                    <span>{subject.name}</span>
-                  </button>
-                );
-              })}
-              {subjects.length === 0 && (
-                <p className="whitespace-nowrap px-3 py-1.5 text-sm text-muted-foreground">Nog geen vakken. Maak er een aan!</p>
-              )}
-              </HorizontalScrollFade>
-              </div>
+              <SubjectPackageSelector
+                subjects={subjects}
+                selectedSubjectId={selectedSubjectId}
+                onChange={setSelectedSubjectId}
+                allLabel="Alle flashcards"
+                emptyLabel="Nog geen vakken. Maak er een aan!"
+                testIdPrefix="studieset"
+              />
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-2 text-sm">
