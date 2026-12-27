@@ -343,6 +343,39 @@ Deno.serve(async (req: Request) => {
       return json({ channels: resolved });
     }
 
+    if (body.action === "video") {
+      const videoId = String(body.videoId || "");
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return json({ error: "Ongeldige YouTube-video-ID." }, 400);
+      const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+      if (!apiKey) return json({ error: "YOUTUBE_API_KEY ontbreekt in Supabase Edge Function Secrets." }, 503);
+      const url = new URL("https://youtube.googleapis.com/youtube/v3/videos");
+      url.searchParams.set("part", "snippet");
+      url.searchParams.set("id", videoId);
+      url.searchParams.set("key", apiKey);
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const reason = payload?.error?.errors?.[0]?.reason || "";
+        const message = payload?.error?.message || "YouTube-video ophalen mislukt.";
+        return json({ error: reason === "quotaExceeded" ? "De dagelijkse YouTube API-quota is bereikt. Probeer het morgen opnieuw." : String(message).slice(0, 400) }, response.status === 403 ? 429 : response.status);
+      }
+      const item = payload.items?.[0];
+      if (!item) return json({ error: "Deze YouTube-video bestaat niet (meer) of is niet openbaar." }, 404);
+      const snippet = item.snippet || {};
+      return json({
+        video: {
+          videoId: item.id,
+          title: snippet.title || "Video zonder titel",
+          description: snippet.description || "",
+          tags: Array.isArray(snippet.tags) ? snippet.tags : [],
+          publishedAt: snippet.publishedAt || null,
+          thumbnailUrl: thumbnailUrl(snippet.thumbnails),
+          channelTitle: snippet.channelTitle || "",
+          channelId: snippet.channelId || "",
+        },
+      });
+    }
+
     if (body.action === "searchVideos") {
       const result = await searchChannelVideos(String(body.channelId || ""), String(body.query || ""), typeof body.pageToken === "string" ? body.pageToken : undefined);
       if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
