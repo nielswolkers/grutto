@@ -43,7 +43,7 @@ import SearchResults from "./pages/SearchResults";
 import LandingPage from "./pages/LandingPage";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { useAuth } from "./hooks/useAuth";
-import { GruttoPlusProvider, useGruttoPlus } from "./contexts/GruttoPlusContext";
+import { GruttoPlusProvider } from "./contexts/GruttoPlusContext";
 import { SidebarOrderProvider } from "./contexts/SidebarOrderContext";
 import { GlobalAppErrorBoundary, GlobalAppErrorDialog } from "@/components/GlobalAppErrorDialog";
 
@@ -67,21 +67,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-/**
- * Keep the requested route mounted while Grutto Plus state is restored.
- * A redirect to /dashboard here breaks hard refreshes on Plus pages (for
- * example /cijfers and /taken) whenever the profile flag is briefly false
- * or unavailable. Access decisions must not discard the user's current URL.
- */
 function PlusRoute({ children }: { children: React.ReactNode }) {
-  const { loading } = useGruttoPlus();
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Laden...</div>
-      </div>
-    );
-  }
   return <>{children}</>;
 }
 
