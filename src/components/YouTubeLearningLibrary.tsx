@@ -197,14 +197,34 @@ export default function YouTubeLearningLibrary() {
     const missing = channels.filter((channel) => visibleIds.has(channel.id) && !channelMeta[channel.id] && !channelErrors[channel.id]);
     if (!missing.length) return;
     (async () => {
-      // Resolve sequentially to stay within YouTube's API quota and avoid a burst of requests.
-      for (const channel of missing) {
-        if (cancelled) break;
-        try { await loadChannelMeta(channel); } catch { /* Each card displays its own error fallback. */ }
+      const { data, error } = await supabase.functions.invoke("youtube-library", {
+        body: { action: "channels", channelDbIds: missing.map((channel) => channel.id) },
+      });
+      if (cancelled) return;
+      if (error || data?.error) {
+        const message = functionError(error, data);
+        setChannelErrors((current) => {
+          const next = { ...current };
+          for (const channel of missing) next[channel.id] = message;
+          return next;
+        });
+        return;
+      }
+      for (const row of data?.channels || []) {
+        if (row.channel) {
+          setChannelMeta((current) => ({ ...current, [row.channelDbId]: row.channel }));
+          setChannelErrors((current) => {
+            const next = { ...current };
+            delete next[row.channelDbId];
+            return next;
+          });
+        } else if (row.error) {
+          setChannelErrors((current) => ({ ...current, [row.channelDbId]: String(row.error) }));
+        }
       }
     })();
     return () => { cancelled = true; };
-  }, [channels, visibleChannels, channelMeta, channelErrors, loadChannelMeta]);
+  }, [channels, visibleChannels, channelMeta, channelErrors]);
 
   const loadVideos = useCallback(async (meta: ChannelMeta, pageToken?: string, append = false) => {
     if (!meta.uploadsPlaylistId) {
