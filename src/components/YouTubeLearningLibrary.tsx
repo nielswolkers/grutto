@@ -1011,7 +1011,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
                 </div>
-                {createPortal(<div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                {createPortal(<div className="fixed right-[112px] top-[32.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+20.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
 
                   <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
                   <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
@@ -1088,7 +1088,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
                 </div>
-                {createPortal(<div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                {createPortal(<div className="fixed right-[112px] top-[32.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+20.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
                   
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>, document.body)}
