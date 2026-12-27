@@ -124,13 +124,51 @@ export default function GruttoResourceShareDialog({
 
       if (recipients.length) {
         const kind = resourceType === "youtube_video" ? "een YouTube-video" : "een Grutto AI-gesprek";
-        const notificationRows = recipients.map((recipientId) => ({
-          recipient_id: recipientId,
-          sender_id: user.id,
-          type: "grutto_resource_share",
-          message: `heeft ${kind} "${title}" met je gedeeld. [grutto_share:${saved.id}]`,
+      let recipients: string[] = [];
+      let shareRows: any[];
+      if (target === "user") {
+        recipients = [...new Set(selectedUsers.map((selected) => selected.id))];
+        shareRows = recipients.map((recipientId) => ({
+          resource_type: resourceType, resource_id: resourceId || null, owner_id: user.id,
+          recipient_id: recipientId, group_id: null, title: title.slice(0, 180), payload,
         }));
-        const { error: notificationError } = await supabase.from("notifications").insert(notificationRows);
+      } else {
+        const [group, members, admins] = await Promise.all([
+          supabase.from("study_groups").select("owner_id").eq("id", groupId).single(),
+          supabase.from("group_members").select("user_id").eq("group_id", groupId).eq("status", "accepted"),
+          supabase.from("group_admins").select("user_id").eq("group_id", groupId),
+        ]);
+        if (group.error) throw group.error;
+        if (members.error) throw members.error;
+        if (admins.error) throw admins.error;
+        recipients = [...new Set([
+          group.data.owner_id,
+          ...(members.data || []).map((member) => member.user_id),
+          ...(admins.data || []).map((admin) => admin.user_id),
+        ])].filter((id) => id !== user.id);
+        shareRows = [{
+          resource_type: resourceType, resource_id: resourceId || null, owner_id: user.id,
+          recipient_id: null, group_id: groupId, title: title.slice(0, 180), payload,
+        }];
+      }
+
+      const { data: savedRows, error } = await (supabase as any)
+        .from("grutto_resource_shares")
+        .insert(shareRows)
+        .select("id,recipient_id");
+      if (error) throw error;
+
+      if (recipients.length) {
+        const notifications = target === "user"
+          ? (savedRows || []).map((saved: any) => ({
+              recipient_id: saved.recipient_id, sender_id: user.id, type: "grutto_resource_share",
+              message: "heeft " + kind + " \"" + title + "\" met je gedeeld. [grutto_share:" + saved.id + "]",
+            }))
+          : recipients.map((recipientId) => ({
+              recipient_id: recipientId, sender_id: user.id, type: "grutto_resource_share",
+              message: "heeft " + kind + " \"" + title + "\" met je gedeeld. [grutto_share:" + savedRows?.[0]?.id + "]",
+            }));
+        const { error: notificationError } = await supabase.from("notifications").insert(notifications);
         if (notificationError) throw notificationError;
       }
 
