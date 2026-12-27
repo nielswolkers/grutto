@@ -311,7 +311,6 @@ export default function YouTubeLearningLibrary() {
         },
       },
     }));
-    return () => clearVideoContext();
   }, [selectedVideo, selectedChannel, currentMeta, transcript, transcriptName, clearVideoContext]);
 
   useEffect(() => () => clearVideoContext(), [clearVideoContext]);
