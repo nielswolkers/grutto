@@ -369,7 +369,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
         .update({ 
           name: editGroupName.trim(),
           bio: editGroupBio.trim() || null,
-          is_public: false,
+          is_public: isOfficialCommunity ? true : false,
         })
         .eq('id', fullGroup.id);
 
