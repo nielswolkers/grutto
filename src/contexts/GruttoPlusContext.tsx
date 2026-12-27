@@ -18,27 +18,53 @@ interface GruttoPlusContextType {
 const GruttoPlusContext = createContext<GruttoPlusContextType | undefined>(undefined);
 
 export function GruttoPlusProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [enabled, setEnabledState] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
+    // Do not interpret the temporary null user during session restoration as
+    // a signed-out state. PlusRoute must wait for auth hydration to finish.
+    if (authLoading) {
+      setLoading(true);
+      return () => {
+        cancelled = true;
+      };
+    }
+
     if (!user) {
       setEnabledState(false);
       setLoading(false);
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
+
     setLoading(true);
     supabase
       .from('profiles')
       .select('grutto_plus')
       .eq('user_id', user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        setEnabledState(!!data?.grutto_plus);
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.error('Could not load Grutto Plus access:', error);
+          // Fail open for this transient profile-read failure so a refresh
+          // cannot eject an already authenticated user from their current URL.
+          setEnabledState(true);
+        } else {
+          setEnabledState(!!data?.grutto_plus);
+        }
         setLoading(false);
       });
-  }, [user?.id]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, authLoading]);
 
   const setEnabled = async (value: boolean) => {
     if (!user) return;
@@ -52,7 +78,7 @@ export function GruttoPlusProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <GruttoPlusContext.Provider value={{ enabled, loading, setEnabled }}>
+    <GruttoPlusContext.Provider value={{ enabled, loading: loading || authLoading, setEnabled }}>
       {children}
     </GruttoPlusContext.Provider>
   );
