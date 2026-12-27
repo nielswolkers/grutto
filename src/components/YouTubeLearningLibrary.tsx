@@ -73,7 +73,31 @@ function formatDate(value: string | null) {
 }
 
 function normalise(value: string) {
-  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[‐‑‒–—]/g, "-").replace(/\s+/g, " ").trim();
+}
+
+function detectMathTrack(value: string): "A" | "B" | "C" | null {
+  const text = normalise(value);
+  const patterns = [
+    /\bwiskunde\s*[-:]?\s*([abc])\b/i,
+    /\bwis\s*[-:]?\s*([abc])\b/i,
+    /\bwisk\s*[-:]?\s*([abc])\b/i,
+    /\bmathematics?\s*([abc])\b/i,
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1].toUpperCase() as "A" | "B" | "C";
+  }
+  return null;
+}
+
+function detectVideoLevel(value: string): "HAVO" | "VWO" | null {
+  const text = normalise(value);
+  const havo = /\b(havo|4h|5h|h4|h5|4 havo|5 havo)\b/i.test(text);
+  const vwo = /\b(vwo|atheneum|gymnasium|4v|5v|6v|v4|v5|v6|4 vwo|5 vwo|6 vwo)\b/i.test(text);
+  // A description can mention both tracks in a generic explanation; only
+  // classify when the metadata points unambiguously to one level.
+  return havo === vwo ? null : havo ? "HAVO" : "VWO";
 }
 
 function subjectKey(value: string) {
@@ -137,6 +161,12 @@ export default function YouTubeLearningLibrary() {
   const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [channelSearchOpen, setChannelSearchOpen] = useState(false);
+  const [favoriteChannels, setFavoriteChannels] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("grutto_favorite_youtube_channels") || "[]"); }
+    catch { return []; }
+  });
+  const pageRequestInFlight = useRef(false);
   const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
   const [savingRule, setSavingRule] = useState(false);
   const [temporaryAssignments, setTemporaryAssignments] = useState<Record<string, { subjectId: string; keyword: string }>>({});
@@ -303,7 +333,10 @@ export default function YouTubeLearningLibrary() {
   }, [channels, visibleChannels, channelMeta, channelErrors]);
 
   const loadVideos = useCallback(async (meta: ChannelMeta, pageToken?: string, append = false) => {
+    if (append && pageRequestInFlight.current) return;
+    if (append) pageRequestInFlight.current = true;
     if (!meta.uploadsPlaylistId) {
+      pageRequestInFlight.current = false;
       toast.error("Voor dit kanaal is nog geen uploads-afspeellijst beschikbaar.");
       return;
     }
@@ -321,6 +354,9 @@ export default function YouTubeLearningLibrary() {
       });
       if (error || data?.error) throw new Error(await functionError(error, data));
       const incoming = (data?.videos || []) as YouTubeVideo[];
+      if (append && incoming.length === 0 && data?.nextPageToken === pageToken) {
+        throw new Error("YouTube gaf geen nieuwe video's terug. Probeer het opnieuw.");
+      }
       setVideos((current) => append
         ? [...current, ...incoming.filter((video) => !current.some((item) => item.videoId === video.videoId))]
         : incoming);
@@ -330,12 +366,16 @@ export default function YouTubeLearningLibrary() {
     } finally {
       setLoadingVideos(false);
       setLoadingMore(false);
+      if (append) pageRequestInFlight.current = false;
     }
   }, []);
 
   const openChannel = async (channel: YouTubeChannel) => {
     setSelectedChannelId(channel.id);
     setSelectedVideo(null);
+    setChannelSearchOpen(false);
+    setSearchText("");
+    pageRequestInFlight.current = false;
     setTranscript("");
     setTranscriptName("");
     try {
@@ -394,22 +434,22 @@ export default function YouTubeLearningLibrary() {
   const filteredVideos = useMemo(() => {
     const query = normalise(searchText);
     const course = normalise(selectedSubject?.name || "");
-    const mathTrack = (selectedSubject?.name || "").match(/wiskunde\s*([abc])/i)?.[1]?.toUpperCase() || null;
+    const mathTrack = detectMathTrack(selectedSubject?.name || "");
     return videos.filter((video) => {
-      const text = normalise([video.title, video.description, ...(video.tags || []), ...(video.playlistContext || [])].join(" "));
+      const text = normalise([video.title, video.description, video.channelTitle, ...(video.tags || []), ...(video.playlistContext || [])].join(" "));
       if (query && !text.includes(query)) return false;
       if (selectedSubjectId) {
         const assigned = assignedSubjectForVideo(video, selectedChannel);
-        if (assigned !== selectedSubjectId && !(course && text.includes(course))) return false;
+        const videoMathTrack = detectMathTrack(text);
+        const isMathCourse = Boolean(mathTrack) || /\bwiskunde\b/i.test(course);
+        // An explicitly different A/B/C track must never leak through a
+        // generic "Wiskunde" subject assignment.
+        if (isMathCourse && videoMathTrack && mathTrack && videoMathTrack !== mathTrack) return false;
+        const courseMatch = course && (text.includes(course) || (isMathCourse && Boolean(videoMathTrack)));
+        if (assigned !== selectedSubjectId && !courseMatch) return false;
       }
-      if (mathTrack && /wiskunde|\bwis[abc]\b/i.test(text)) {
-        const wanted = "wiskunde " + mathTrack.toLowerCase();
-        const otherMath = /wiskunde\s*[abc]|\bwis\s*[abc]\b/i.test(text);
-        const correctMath = text.includes(wanted) || text.includes("wis" + mathTrack.toLowerCase());
-        if (otherMath && !correctMath) return false;
-      }
-      if (examLevel === "VWO" && /\b(havo|4h|5h|h4|h5)\b/i.test(text)) return false;
-      if (examLevel === "HAVO" && /\b(vwo|atheneum|gymnasium|4v|5v|6v|v4|v5|v6)\b/i.test(text)) return false;
+      const videoLevel = detectVideoLevel(text);
+      if (examLevel && videoLevel && videoLevel !== examLevel) return false;
       if (activeTopic && !text.includes(normalise(activeTopic))) return false;
       return true;
     });
@@ -622,25 +662,36 @@ export default function YouTubeLearningLibrary() {
         <section className="space-y-7">
           {!selectedVideo ? (
             <>
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
-                  setSelectedChannelId(null); setSelectedVideo(null); setVideos([]); clearVideoContext();
+                  setSelectedChannelId(null); setSelectedVideo(null); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
                 }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
                 {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
                   <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
                 </div>
+                <div className="flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                  <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${favoriteChannels.includes(selectedChannel.id) ? "text-amber-500" : ""}`} aria-label={favoriteChannels.includes(selectedChannel.id) ? "Kanaal uit favorieten verwijderen" : "Kanaal bewaren als favoriet"} onClick={() => {
+                    const next = favoriteChannels.includes(selectedChannel.id)
+                      ? favoriteChannels.filter((id) => id !== selectedChannel.id)
+                      : [...favoriteChannels, selectedChannel.id];
+                    setFavoriteChannels(next);
+                    localStorage.setItem("grutto_favorite_youtube_channels", JSON.stringify(next));
+                    toast.success(next.includes(selectedChannel.id) ? "Kanaal toegevoegd aan favorieten" : "Kanaal uit favorieten verwijderd");
+                  }}><Star className={`h-4 w-4 ${favoriteChannels.includes(selectedChannel.id) ? "fill-current" : ""}`} /></Button>
+                  <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
+                    {channelSearchOpen && <input autoFocus value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Zoek binnen dit kanaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
+                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label={channelSearchOpen ? "Zoeken sluiten" : "Zoeken binnen kanaal"} onClick={() => {
+                      if (channelSearchOpen) setSearchText("");
+                      setChannelSearchOpen((open) => !open);
+                    }}><Search className="h-4 w-4" /></Button>
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h4 className="font-semibold">Alle video's</h4>
-                  <p className="text-xs text-muted-foreground">Selecteer een video om in Grutto af te spelen.</p>
-                </div>
-                <div className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 md:w-[320px]">
-                  <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Zoek in video's…" className="w-full bg-transparent text-sm outline-none" />
-                </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">Selecteer een video om in Grutto af te spelen.</p>
+                <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{filteredVideos.length} video's</p>
               </div>
 
               {topicOptions.length > 0 && (
