@@ -885,12 +885,17 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     event.currentTarget.value = "";
   };
 
-  const suggestions = useMemo(() => [
+  const suggestions = useMemo(() => youtubeMode ? [
+    "Vat deze video stap voor stap samen en benoem de belangrijkste inzichten.",
+    "Leg de belangrijkste begrippen uit deze video eenvoudig uit, met voorbeelden.",
+    "Welke formules, regels of stappen worden in deze video gebruikt? Leg uit wanneer ik ze toepas.",
+    "Overhoor me over de inhoud van deze video. Stel één vraag tegelijk en geef feedback op mijn antwoord.",
+  ] : [
     "Onderzoek dit onderwerp met wetenschappelijke studies uit OpenAlex en recente nieuwsbronnen.",
     "Bekijk mijn planning, deadlines en openstaande taken en maak een haalbaar studieplan.",
     "Analyseer mijn cijfers en studievoortgang. Waar moet ik de meeste aandacht aan geven?",
     "Maak een studieset met flashcards van dit onderwerp.",
-  ], []);
+  ], [youtubeMode]);
 
   // The standalone /grutto-ai route has its own full-page interface and persistent history.
   if (location.pathname === "/grutto-ai") return null;
