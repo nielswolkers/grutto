@@ -46,6 +46,28 @@ async function loadChannelConfig(channelDbId: string): Promise<ChannelRow | null
   return Array.isArray(rows) && rows[0] ? rows[0] as ChannelRow : null;
 }
 
+async function loadChannelConfigs(channelDbIds: string[]): Promise<ChannelRow[]> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) throw new Error("Supabase serverconfiguratie ontbreekt.");
+
+  const ids = channelDbIds.filter((id) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id),
+  ).slice(0, 30);
+  if (!ids.length) return [];
+
+  const query = new URLSearchParams({
+    select: "id,name,youtube_username,youtube_url,youtube_channel_id",
+    id: `in.(${ids.join(",")})`,
+  });
+  const response = await fetch(`${supabaseUrl}/rest/v1/youtube_channels?${query}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("De YouTube-kanaalcatalogus kon niet worden gelezen.");
+  return await response.json() as ChannelRow[];
+}
+
 async function youtubeRequest(params: Record<string, string>) {
   const apiKey = Deno.env.get("YOUTUBE_API_KEY");
   if (!apiKey) {
@@ -185,6 +207,29 @@ Deno.serve(async (req: Request) => {
       const result = await resolveChannel(channel);
       if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
       return json({ channel: (result as any).channel });
+    }
+
+    if (body.action === "channels") {
+      const ids = Array.isArray(body.channelDbIds) ? body.channelDbIds.map(String) : [];
+      if (ids.length > 30) return json({ error: "Vraag maximaal 30 kanalen tegelijk op." }, 400);
+      const channels = await loadChannelConfigs(ids);
+      const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+      if (!apiKey) {
+        return json({
+          error: "YOUTUBE_API_KEY ontbreekt. Voeg een YouTube Data API v3-key toe bij Supabase → Project Settings → Edge Functions → Secrets.",
+          channels: channels.map((channel) => ({ channelDbId: channel.id, error: "YOUTUBE_API_KEY ontbreekt." })),
+        }, 503);
+      }
+      const resolved: any[] = [];
+      for (const channel of channels) {
+        const result = await resolveChannel(channel);
+        if ((result as any).error) {
+          resolved.push({ channelDbId: channel.id, error: (result as any).error });
+        } else {
+          resolved.push({ channelDbId: channel.id, channel: (result as any).channel });
+        }
+      }
+      return json({ channels: resolved });
     }
 
     if (body.action === "videos") {
