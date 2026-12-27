@@ -118,6 +118,7 @@ function YouTubeMark({ className = "" }: { className?: string }) {
 export default function YouTubeLearningLibrary() {
   const { user } = useAuth();
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [examLevel, setExamLevel] = useState(null as "HAVO" | "VWO" | null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [channels, setChannels] = useState<YouTubeChannel[]>([]);
   const [channelMeta, setChannelMeta] = useState<Record<string, ChannelMeta>>({});
