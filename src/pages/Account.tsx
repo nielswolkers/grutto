@@ -586,6 +586,44 @@ const Account = () => {
           <CardTitle className="text-xl font-semibold">Voorkeuren</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="rounded-xl border border-border p-4 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                <Palette className="h-5 w-5 text-primary" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">Appkleur</p>
+                <p className="text-sm text-muted-foreground">Pas de accentkleur van de hele Grutto-app aan. Grijs- en wittinten blijven hetzelfde.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3" role="group" aria-label="Kies de appkleur">
+              {[
+                { id: "green", label: "Grutto groen", color: "hsl(145 62% 42%)" },
+                { id: "red", label: "Rood", color: "hsl(0 68% 48%)" },
+                { id: "pink", label: "Roze", color: "hsl(333 70% 52%)" },
+                { id: "blue", label: "Blauw", color: "hsl(215 72% 48%)" },
+                { id: "purple", label: "Paars", color: "hsl(267 58% 52%)" },
+                { id: "yellow", label: "Donkergeel", color: "hsl(43 88% 40%)" },
+                { id: "orange", label: "Oranje", color: "hsl(24 88% 48%)" },
+              ].map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleThemeColorChange(option.id)}
+                  aria-label={option.label}
+                  aria-pressed={themeColor === option.id}
+                  title={option.label}
+                  className={`h-9 w-9 rounded-full border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${themeColor === option.id ? "border-foreground scale-110 shadow-md" : "border-transparent hover:scale-105"}`}
+                  style={{ backgroundColor: option.color }}
+                >
+                  <span className="sr-only">{option.label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Geselecteerd: {({green:"Grutto groen",red:"Rood",pink:"Roze",blue:"Blauw",purple:"Paars",yellow:"Donkergeel",orange:"Oranje"} as Record<string, string>)[themeColor]}
+            </p>
+          </div>
           <div className="flex items-center gap-3 rounded-xl border border-border p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
               <Lock className="h-5 w-5 text-primary" />
