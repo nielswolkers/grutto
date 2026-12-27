@@ -8,23 +8,48 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set up auth state listener FIRST
+    let mounted = true;
+    let authEventVersion = 0;
+
+    // Subscribe before reading the persisted session so auth changes cannot be missed.
+    // INITIAL_SESSION is not allowed to end loading: getSession() is the authoritative
+    // hydration step and prevents ProtectedRoute from briefly redirecting to /auth
+    // (which then sends the user to /dashboard) during a hard refresh on a deep link.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
+      (event, nextSession) => {
+        if (!mounted) return;
+
+        if (event !== 'INITIAL_SESSION') authEventVersion += 1;
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+
+        if (event !== 'INITIAL_SESSION') setLoading(false);
       }
     );
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const versionAtReadStart = authEventVersion;
+    supabase.auth.getSession().then(({ data: { session: storedSession }, error }) => {
+      if (!mounted) return;
+
+      // If a sign-in/sign-out/refresh event arrived while getSession was pending,
+      // keep the newer event's state rather than overwriting it with this snapshot.
+      if (authEventVersion === versionAtReadStart) {
+        setSession(storedSession);
+        setUser(storedSession?.user ?? null);
+      }
+
+      if (error) console.error('Could not restore the Supabase session:', error);
+      setLoading(false);
+    }).catch((error) => {
+      if (!mounted) return;
+      console.error('Could not restore the Supabase session:', error);
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signOut = async () => {
