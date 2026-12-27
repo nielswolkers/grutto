@@ -181,7 +181,7 @@ export default function GroupProfile() {
             <div>
               <h1 className="text-2xl font-bold inline-flex items-center gap-2">
                 {group.name}
-                {group.is_public && verifiedGroupIds.includes(group.id) && <VerifiedBadge />}
+                {group.is_public && (group.id === "678ad24b-273f-4f42-802e-2566470148c9" || verifiedGroupIds.includes(group.id)) && <VerifiedBadge />}
               </h1>
               <p className="text-muted-foreground">{memberCount} leden</p>
             </div>
