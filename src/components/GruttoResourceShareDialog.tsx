@@ -58,14 +58,14 @@ export default function GruttoResourceShareDialog({
           ...(memberships.data || []).map((row) => row.group_id),
           ...(admins.data || []).map((row) => row.group_id),
         ])];
-        const ownedIds = new Set((owned.data || []).map((row) => row.id));
-        const adminIds = new Set((admins.data || []).map((row) => row.group_id));
         const result = ids.length
           ? await supabase.from("study_groups").select("id,name,owner_id,is_public").in("id", ids)
           : { data: [], error: null };
         if (result.error) throw result.error;
+        // The ids above are already restricted to groups the user owns,
+        // accepted memberships, or admin assignments. Public/private status
+        // does not change a member's ability to share into their own group.
         const available = (result.data || [])
-          .filter((group) => !group.is_public || ownedIds.has(group.id) || adminIds.has(group.id))
           .sort((a, b) => a.name.localeCompare(b.name, "nl"));
         if (!active) return;
         setGroups(available);
