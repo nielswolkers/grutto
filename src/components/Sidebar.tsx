@@ -111,8 +111,8 @@ function SidebarReorderItem({
     >
       <NavLink
         to={item.to}
-        className={"grutto-sidebar-link group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors " + (canReorder ? "pr-16" : "pr-7")}
-        activeClassName="grutto-sidebar-link-active font-medium"
+        className={"group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent " + (canReorder ? "pr-16" : "pr-7")}
+        activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
       >
         <span className="relative flex-shrink-0">
           <Icon className="h-5 w-5" />
@@ -413,7 +413,7 @@ export function Sidebar() {
             onClick={isEditingMenu ? saveMenuEditing : beginMenuEditing}
             disabled={savingMenu}
             className={
-              "grutto-menu-editor-button inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 disabled:cursor-wait " +
+              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-accent hover:text-foreground disabled:cursor-wait " +
               (isEditingMenu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100")
             }
           >
@@ -427,7 +427,7 @@ export function Sidebar() {
       <div className="space-y-1 border-t border-sidebar-border p-3">
         <NavLink
           to="/meldingen"
-          className="grutto-sidebar-link relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors"
+          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
           activeClassName="grutto-sidebar-link-active font-medium"
         >
           <div className="relative flex-shrink-0">
@@ -458,7 +458,7 @@ export function Sidebar() {
 
         <NavLink
           to="/account"
-          className="grutto-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
           activeClassName="grutto-sidebar-link-active font-medium"
         >
           <User className="h-5 w-5 flex-shrink-0" />
@@ -489,8 +489,8 @@ export function Sidebar() {
               key={item.id}
               to={item.to}
               onClick={() => setMobileMoreOpen(false)}
-              className="grutto-mobile-sidebar-link relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-sidebar-foreground transition-colors"
-              activeClassName="grutto-mobile-sidebar-link-active"
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-sidebar-foreground transition-colors active:bg-primary/10"
+              activeClassName="text-primary"
               aria-label={item.label}
             >
               <span className="relative flex h-6 items-center justify-center">
@@ -509,7 +509,7 @@ export function Sidebar() {
           onClick={() => setMobileMoreOpen((open) => !open)}
           aria-label="Meer navigatie-opties"
           aria-expanded={mobileMoreOpen}
-          className={"grutto-mobile-sidebar-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors " + (mobileMoreOpen || mobileMoreActive ? "grutto-mobile-sidebar-link-active" : "text-[#747b75]")}
+          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors active:bg-sidebar-accent " + (mobileMoreOpen || mobileMoreActive ? "text-primary" : "text-[#747b75]")}
         >
           <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2.1} />
           <span className="leading-3">Meer</span>
@@ -552,8 +552,8 @@ export function Sidebar() {
                     key={item.id}
                     to={item.to}
                     onClick={() => setMobileMoreOpen(false)}
-                    className="grutto-sidebar-link relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors"
-                    activeClassName="grutto-sidebar-link-active ring-1 ring-current/15"
+                    className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
+                    activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
                   >
                     <Icon className="h-5 w-5" />
                     <span className="max-w-full truncate">{item.label}</span>
