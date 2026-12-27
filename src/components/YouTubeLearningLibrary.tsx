@@ -745,21 +745,12 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   return (
     <div className="w-full space-y-8">
       {!embedded && !selectedChannel && (
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6">
           <PageTitle className="whitespace-nowrap">Lesmateriaal</PageTitle>
-          <ExpandableSearch
-            value={headerSearchQuery}
-            onChange={setHeaderSearchQuery}
-            expanded={headerSearchExpanded}
-            onExpandedChange={setHeaderSearchExpanded}
-            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-            placeholder="Zoek lesmateriaal..."
-            expandedWidth="min(500px, calc(100vw - 48px))"
-          />
         </div>
       )}
-      {!selectedChannel && <div className="flex flex-col gap-3">
-        <div className="w-full min-w-0 overflow-hidden">
+      {!selectedChannel && <div className="flex w-full min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <SubjectPackageSelector
             subjects={subjects}
             selectedSubjectId={selectedSubjectId}
@@ -771,6 +762,17 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             allLabel="Alle vakken"
             emptyLabel="Voeg eerst vakken toe in je Studiesets-vakkenpakket."
             testIdPrefix="youtube"
+          />
+        </div>
+        <div className="w-10 shrink-0">
+          <ExpandableSearch
+            value={headerSearchQuery}
+            onChange={setHeaderSearchQuery}
+            expanded={headerSearchExpanded}
+            onExpandedChange={setHeaderSearchExpanded}
+            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+            placeholder="Zoek lesmateriaal..."
+            expandedWidth="min(300px, calc(100vw - 96px))"
           />
         </div>
       </div>}
