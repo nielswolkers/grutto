@@ -349,38 +349,20 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className="relative h-[68px] p-6 pl-[22px]">
-        <span
-          role="img"
-          aria-label="Grutto"
-          className="absolute left-[22px] top-1/2 h-8 w-[168px] -translate-y-1/2"
+        <img
+          src={gruttoLogo}
+          alt="Grutto"
+          className="absolute h-8 w-auto grutto-brand-logo"
           style={{
-            backgroundColor: 'hsl(var(--primary))',
-            WebkitMaskImage: `url(${gruttoLogo})`,
-            maskImage: `url(${gruttoLogo})`,
-            WebkitMaskRepeat: 'no-repeat',
-            maskRepeat: 'no-repeat',
-            WebkitMaskPosition: 'left center',
-            maskPosition: 'left center',
-            WebkitMaskSize: '100% 100%',
-            maskSize: '100% 100%',
             opacity: textOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
         />
-        <span
-          role="img"
-          aria-label="Grutto"
-          className="absolute left-[22px] top-1/2 h-8 w-8 -translate-y-1/2"
+        <img
+          src={gruttoIcon}
+          alt="Grutto"
+          className="absolute h-8 w-auto grutto-brand-logo"
           style={{
-            backgroundColor: 'hsl(var(--primary))',
-            WebkitMaskImage: `url(${gruttoIcon})`,
-            maskImage: `url(${gruttoIcon})`,
-            WebkitMaskRepeat: 'no-repeat',
-            maskRepeat: 'no-repeat',
-            WebkitMaskPosition: 'center',
-            maskPosition: 'center',
-            WebkitMaskSize: '100% 100%',
-            maskSize: '100% 100%',
             opacity: iconOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
           }}
