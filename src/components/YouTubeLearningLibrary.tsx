@@ -38,6 +38,8 @@ type YouTubeVideo = {
   publishedAt: string | null;
   thumbnailUrl: string | null;
   channelTitle: string;
+  tags?: string[];
+  playlistContext?: string[];
 };
 type TopicRule = {
   id: string;
@@ -179,7 +181,7 @@ export default function YouTubeLearningLibrary() {
                   && !activeMagisterCanonicalNames.has(subjectKey(subject.name));
               });
           setSubjects(visible);
-          setExamLevel(inferExamLevelFromMagisterYears((yearResult.data || []) as any[]));
+          setExamLevel(inferExamLevelFromMagisterYears((yearResult.data || []).map((year: any) => ({ ...year, label: year.label || year.class_label }))));
         }
       } catch (error) {
         console.error("YouTube-vakken ophalen mislukt:", error);
