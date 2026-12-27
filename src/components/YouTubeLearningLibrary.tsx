@@ -78,7 +78,7 @@ function channelHandle(channel: YouTubeChannel, meta?: ChannelMeta) {
   if (!raw) return "";
   if (raw.startsWith("@")) return raw;
   if (raw.startsWith("/@")) return raw.slice(1);
-  return `@${raw.replace(/^\\/+/, "")}`;
+  return `@${raw.replace(/^\/+/, "")}`;
 }
 
 function videoMatchesRule(video: YouTubeVideo, rule: TopicRule) {
