@@ -583,8 +583,25 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     if (!channels.length) return;
     const parts = location.pathname.split("/").filter(Boolean);
     const isVideoRoute = parts[0] === "video" && parts.length >= 3;
-    const slug = isVideoRoute ? parts[2] : parts[0];
-    if (!slug || slug === "lesmateriaal") return;
+    if (!isVideoRoute) {
+      const slug = parts[0];
+      if (!slug || slug === "lesmateriaal") return;
+      const target = channels.find((channel) => {
+        const candidates = [
+          channelSlug(channel),
+          channel.youtube_username?.replace(/^@/, "").toLowerCase(),
+          channel.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+        ].filter(Boolean);
+        return candidates.includes(slug.toLowerCase());
+      });
+      if (!target || selectedChannelId === target.id || deepLinkOpened.current === location.pathname) return;
+      deepLinkOpened.current = location.pathname;
+      void openChannel(target, false);
+      return;
+    }
+
+    const videoId = parts[1];
+    const slug = parts[2];
     const target = channels.find((channel) => {
       const candidates = [
         channelSlug(channel),
@@ -593,16 +610,66 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       ].filter(Boolean);
       return candidates.includes(slug.toLowerCase());
     });
-    if (!target || selectedChannelId === target.id) return;
+
+    if (target) {
+      if (selectedChannelId === target.id || deepLinkOpened.current === location.pathname) return;
+      deepLinkOpened.current = location.pathname;
+      void openChannel(target, false);
+      return;
+    }
+
+    // Older shared links could contain a slug derived from the YouTube URL
+    // rather than Grutto's catalog slug. Resolve the video itself, then map
+    // its YouTube channel ID back to the catalog so even those links work.
     if (deepLinkOpened.current === location.pathname) return;
     deepLinkOpened.current = location.pathname;
-    void openChannel(target, false);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const videoResult = await supabase.functions.invoke("youtube-library", {
+          body: { action: "video", videoId },
+        });
+        if (cancelled) return;
+        if (videoResult.error || videoResult.data?.error || !videoResult.data?.video) {
+          throw new Error(videoResult.data?.error || "Deze gedeelde video kon niet worden gevonden.");
+        }
+        const video = videoResult.data.video as YouTubeVideo & { channelId: string };
+        let matchingChannel = channels.find((channel) => channel.youtube_channel_id === video.channelId);
+        let matchingMeta: ChannelMeta | null = null;
+        if (!matchingChannel) {
+          const channelResult = await supabase.functions.invoke("youtube-library", {
+            body: { action: "channels", channelDbIds: channels.map((channel) => channel.id) },
+          });
+          if (cancelled) return;
+          if (channelResult.error || channelResult.data?.error) {
+            throw new Error(channelResult.data?.error || "Het YouTube-kanaal kon niet worden gekoppeld.");
+          }
+          const match = (channelResult.data?.channels || []).find((row: any) => row.channel?.id === video.channelId);
+          if (match) {
+            matchingChannel = channels.find((channel) => channel.id === match.channelDbId);
+            matchingMeta = match.channel as ChannelMeta;
+          }
+        }
+        if (!matchingChannel) throw new Error("Deze video hoort niet bij een kanaal in de Grutto-catalogus.");
+        if (!matchingMeta) matchingMeta = await loadChannelMeta(matchingChannel);
+        if (cancelled) return;
+        setChannelMeta((current) => ({ ...current, [matchingChannel!.id]: matchingMeta! }));
+        setSelectedChannelId(matchingChannel.id);
+        setVideos((current) => current.some((item) => item.videoId === video.videoId) ? current : [...current, video]);
+        setSelectedVideo(video);
+        setPlayerStarted(false);
+      } catch (error) {
+        if (!cancelled) toast.error(error instanceof Error ? error.message : "Deze gedeelde video kon niet worden geopend.");
+      }
+    })();
+    return () => { cancelled = true; };
   }, [channels, location.pathname, selectedChannelId]);
 
   useEffect(() => {
     const parts = location.pathname.split("/").filter(Boolean);
     if (parts[0] !== "video" || !parts[1] || !selectedChannelId || !currentMeta?.id) return;
     const videoId = parts[1];
+    if (selectedVideo?.videoId === videoId) return;
     const match = videos.find((video) => video.videoId === videoId);
     if (match) {
       setSelectedVideo(match);
@@ -612,23 +679,22 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     let cancelled = false;
     void (async () => {
       const { data, error } = await supabase.functions.invoke("youtube-library", {
-        body: { action: "searchVideos", channelId: currentMeta?.id, query: videoId },
+        body: { action: "video", videoId },
       });
       if (cancelled) return;
-      if (error || data?.error) {
-        toast.error("Deze videolink kon niet worden geladen.");
+      if (error || data?.error || !data?.video) {
+        toast.error(data?.error || "Deze videolink kon niet worden geladen.");
         return;
       }
-      const exact = ((data?.videos || []) as YouTubeVideo[]).find((video) => video.videoId === videoId);
-      if (exact) {
-        setSelectedVideo(exact);
-        setPlayerStarted(false);
-      } else {
-        toast.error("Deze video is niet gevonden in dit kanaal.");
+      if (data.video.channelId !== currentMeta.id) {
+        toast.error("Deze video hoort niet bij het gekozen kanaal.");
+        return;
       }
+      setSelectedVideo(data.video as YouTubeVideo);
+      setPlayerStarted(false);
     })();
     return () => { cancelled = true; };
-  }, [location.pathname, selectedChannelId, videos, currentMeta?.id]);
+  }, [location.pathname, selectedChannelId, videos, currentMeta?.id, selectedVideo?.videoId]);
 
   const clearVideoContext = useCallback(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
@@ -1184,6 +1250,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             video_url: `https://www.youtube.com/watch?v=${selectedVideo.videoId}`,
             channel_name: currentMeta?.title || selectedVideo.channelTitle,
             channel_url: selectedChannel?.youtube_url || "",
+            channel_slug: selectedChannel ? channelSlug(selectedChannel, currentMeta || undefined) : "",
             transcript: transcript.trim().slice(0, 45000),
             transcript_file_name: transcriptName || null,
           } : {},
