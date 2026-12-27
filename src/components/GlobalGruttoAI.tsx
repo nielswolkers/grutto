@@ -410,6 +410,12 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   }, []);
 
   useEffect(() => {
+    const openFromContext = () => setOpen(true);
+    window.addEventListener("grutto-ai-open", openFromContext);
+    return () => window.removeEventListener("grutto-ai-open", openFromContext);
+  }, []);
+
+  useEffect(() => {
     const handleContext = (event: Event) => {
       const detail = (event as CustomEvent<Record<string, unknown> | null>).detail;
       if (!detail) {
