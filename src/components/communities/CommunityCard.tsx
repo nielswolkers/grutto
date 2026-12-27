@@ -91,7 +91,7 @@ export function CommunityCard({
               navigate(`/community/${id}`);
             }}
           >
-            Posts
+            Openen
           </Button>
         </div>
       </div>
