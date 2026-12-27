@@ -30,7 +30,7 @@ export function useMagisterConnect() {
     setBusy("Cijfers en aanwezigheid importeren…");
     try {
       const res = await magisterFetch(token, ids);
-      await saveImport(res.refresh_token ?? token, ids, res.years);
+      await saveImport(res.refresh_token ?? token, ids, res.years, res.school_name);
       toast({ title: "Magister gesynchroniseerd" });
     } catch (e: any) { toast({ title: "Importeren mislukt", description: e?.message ?? String(e), variant: "destructive" }); }
     finally { setBusy(null); }
