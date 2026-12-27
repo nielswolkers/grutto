@@ -11,7 +11,6 @@ import gruttoIcon from '@/assets/grutto-icon.png';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useSidebarState } from '@/contexts/SidebarContext';
 import { NotificationBadge } from './NotificationBadge';
-import { useGruttoPlus } from '@/contexts/GruttoPlusContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useUnreadStudyGroupPosts } from '@/hooks/useUnreadStudyGroupPosts';
 import { useSidebarOrder } from '@/contexts/SidebarOrderContext';
@@ -25,7 +24,6 @@ interface SidebarMenuItem {
   to: string;
   label: string;
   Icon: LucideIcon;
-  plusOnly?: boolean;
   pinnedOnly?: boolean;
 }
 
@@ -33,17 +31,17 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'home', to: '/dashboard', label: 'Home', Icon: Home },
   { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: Calendar },
   { id: 'study', to: '/studie', label: 'Studie', Icon: GraduationCap },
-  { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3, plusOnly: true },
-  { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare, plusOnly: true },
+  { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3 },
+  { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare },
   { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
   { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
   { id: 'lesmateriaal', to: '/lesmateriaal', label: 'Lesmateriaal', Icon: BookOpen, pinnedOnly: true },
-  { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen, plusOnly: true },
-  { id: 'whiteboard', to: '/whiteboard', label: 'Whiteboard', Icon: Presentation, plusOnly: true },
+  { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen },
+  { id: 'whiteboard', to: '/whiteboard', label: 'Whiteboard', Icon: Presentation },
   { id: 'discover', to: '/ontdekken', label: 'Ontdekken', Icon: Compass },
   { id: 'examentrainer', to: '/examentraining', label: 'Examentrainer', Icon: ClipboardCheck },
-  { id: 'communities', to: '/communities', label: 'Communities', Icon: Users, plusOnly: true },
-  { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles, plusOnly: true },
+  { id: 'communities', to: '/communities', label: 'Communities', Icon: Users },
+  { id: 'ai', to: '/grutto-ai', label: 'Grutto AI', Icon: Sparkles },
 ];
 
 const MOBILE_EXTRA_ITEMS: SidebarMenuItem[] = [
@@ -186,7 +184,6 @@ export function Sidebar() {
   const location = useLocation();
   const { isCollapsed, setIsCollapsed } = useSidebarState();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const { enabled: plusEnabled } = useGruttoPlus();
   const { user } = useAuth();
   const { unreadGroupIds } = useUnreadStudyGroupPosts(user?.id);
   const {
@@ -209,15 +206,13 @@ export function Sidebar() {
     () => activeOrder
       .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
       .filter((item): item is SidebarMenuItem => !!item
-        && (!item.plusOnly || plusEnabled)
         && (!item.pinnedOnly || activeOrder.includes(item.id))),
-    [activeOrder, plusEnabled],
+    [activeOrder],
   );
 
-  // The mobile bar follows the same persisted order and Plus visibility as desktop.
   const mobileItems = visibleItems.length > 0
     ? visibleItems
-    : SIDEBAR_ITEMS.filter((item) => (!item.plusOnly || plusEnabled) && !item.pinnedOnly);
+    : SIDEBAR_ITEMS.filter((item) => !item.pinnedOnly);
   const mobilePrimaryItems = mobileItems.slice(0, 4);
   const mobileMoreItems = mobileItems.slice(4);
   const mobileMoreActive = mobileMoreItems.some((item) =>
@@ -366,7 +361,7 @@ export function Sidebar() {
         <img
           src={gruttoIcon}
           alt="Grutto"
-          className="absolute h-8 w-auto"
+          className="absolute h-8 w-auto grutto-brand-logo"
           style={{
             opacity: iconOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
@@ -403,7 +398,7 @@ export function Sidebar() {
           </>
         ) : (
           <div className="space-y-1" aria-hidden="true">
-            {SIDEBAR_ITEMS.filter((item) => (!item.plusOnly || plusEnabled) && !item.pinnedOnly).map((item) => (
+            {SIDEBAR_ITEMS.filter((item) => !item.pinnedOnly).map((item) => (
               <div key={item.id} className="h-10 rounded-lg bg-sidebar-accent/25" />
             ))}
           </div>
@@ -494,7 +489,7 @@ export function Sidebar() {
               key={item.id}
               to={item.to}
               onClick={() => setMobileMoreOpen(false)}
-              className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-[#747b75] transition-colors active:bg-[#f1f5f1]"
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-sidebar-foreground transition-colors active:bg-primary/10"
               activeClassName="text-primary"
               aria-label={item.label}
             >
@@ -557,7 +552,7 @@ export function Sidebar() {
                     key={item.id}
                     to={item.to}
                     onClick={() => setMobileMoreOpen(false)}
-                    className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee] active:bg-[#e6f0e7]"
+                    className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
                     activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
                   >
                     <Icon className="h-5 w-5" />
@@ -578,7 +573,7 @@ export function Sidebar() {
                 to="/account"
                 onClick={() => setMobileMoreOpen(false)}
                 className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
-                activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+                activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/20"
               >
                 <User className="h-5 w-5" />
                 <span>Account</span>
