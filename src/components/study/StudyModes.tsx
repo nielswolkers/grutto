@@ -283,7 +283,7 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
           >
             <RotateCcw className="w-4 h-4" /> Herhalen
           </Button>
-          <Button size="sm" className="rounded-full gap-2 bg-primary/10 text-primary hover:bg-primary/20" onClick={() => review("good")} disabled={!!anim}>
+          <Button size="sm" className="rounded-full gap-2 !bg-[#e8f4eb] !text-[#247344] hover:!bg-[#dcefe1] !border !border-[#cfe6d5]" onClick={() => review("good")} disabled={!!anim}>
             <ThumbsUp className="w-4 h-4" /> Goed
           </Button>
         </div>
