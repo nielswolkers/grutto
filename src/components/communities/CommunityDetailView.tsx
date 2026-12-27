@@ -418,7 +418,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
   };
 
   const acceptedMembers = fullGroup.members?.filter(m => m.status === "accepted") || [];
-  const isOfficialCommunity = fullGroup.name.trim().toLowerCase() === "grutto informatie";
+  const isOfficialCommunity = fullGroup.id === "678ad24b-273f-4f42-802e-2566470148c9" || fullGroup.name.trim().toLowerCase() === "grutto informatie";
 
   if (loading) {
     return (
@@ -466,7 +466,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold text-foreground">{fullGroup.name}</h1>
-            {fullGroup.is_public && isGroupVerified(fullGroup.id) && <VerifiedBadge />}
+            {fullGroup.is_public && (isOfficialCommunity || isGroupVerified(fullGroup.id)) && <VerifiedBadge />}
             {!fullGroup.is_public && <Lock className="w-5 h-5 text-muted-foreground" />}
           </div>
           <p className="text-muted-foreground">
@@ -696,7 +696,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
 
       {/* Tab Content */}
       {activeTab === 'posts' && (
-        <GroupPosts groupId={fullGroup.id} isPublicGroup={fullGroup.is_public} isAdmin={isAdmin} />
+        <GroupPosts groupId={fullGroup.id} isPublicGroup={fullGroup.is_public} isAdmin={isAdmin} isOfficialCommunity={isOfficialCommunity} />
       )}
       {activeTab === 'members' && (
         <SimpleMembersList 
