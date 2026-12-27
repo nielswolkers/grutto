@@ -465,6 +465,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         messages: [{ role: "assistant", content: detail.content }],
         ...(youtubeMode ? { youtube_video: {
           video_id: (pageContext.youtube_video as any)?.video_id || null,
+          title: (pageContext.youtube_video as any)?.title || "YouTube-video",
           video_url: (pageContext.youtube_video as any)?.video_url || null,
           channel_name: (pageContext.youtube_video as any)?.channel_name || null,
           transcript: String((pageContext.youtube_video as any)?.transcript || "").slice(0, 45000),
@@ -479,7 +480,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
       window.removeEventListener("grutto-ai-context", handleContext);
       window.removeEventListener("grutto-ai-share-content", handleShareContent);
     };
-  }, [location.pathname, youtubeMode]);
+  }, [location.pathname, youtubeMode, pageContext]);
 
   const loadThreads = useCallback(async () => {
     if (!user) return;
