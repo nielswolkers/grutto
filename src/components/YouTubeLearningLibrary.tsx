@@ -344,6 +344,7 @@ export default function YouTubeLearningLibrary() {
     else {
       setLoadingVideos(true);
       setVideos([]);
+      setNextPageToken(null);
       setSelectedVideo(null);
       setActiveTopic(null);
       setSearchText("");
@@ -737,9 +738,9 @@ export default function YouTubeLearningLibrary() {
 
               {nextPageToken && (
                 <div className="flex justify-center">
-                  <Button type="button" variant="outline" className="rounded-full" disabled={loadingMore} onClick={() => currentMeta && void loadVideos(currentMeta, nextPageToken, true)}>
+                  <Button type="button" variant="outline" className="rounded-full" disabled={loadingMore} onClick={() => currentMeta && nextPageToken && void loadVideos(currentMeta, nextPageToken, true)} disabled={loadingMore || loadingVideos}>
                     {loadingMore ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronDown className="mr-2 h-4 w-4" />}
-                    Meer video's laden
+                    Meer video's ophalen
                   </Button>
                 </div>
               )}
