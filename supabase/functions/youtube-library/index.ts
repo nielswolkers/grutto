@@ -184,18 +184,33 @@ async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
     };
   }
 
-  const videos = (payload.items || []).map((item: any) => {
+  const playlistItems = (payload.items || []).filter((item: any) => item.contentDetails?.videoId || item.snippet?.resourceId?.videoId);
+  const videoIds = playlistItems.map((item: any) => item.contentDetails?.videoId || item.snippet?.resourceId?.videoId);
+  const detailsById = new Map<string, any>();
+  const detailUrl = new URL("https://youtube.googleapis.com/youtube/v3/videos");
+  detailUrl.searchParams.set("part", "snippet");
+  detailUrl.searchParams.set("id", videoIds.join(","));
+  detailUrl.searchParams.set("key", apiKey);
+  if (videoIds.length) {
+    const detailResponse = await fetch(detailUrl, { signal: AbortSignal.timeout(15000) });
+    if (detailResponse.ok) {
+      const detailPayload = await detailResponse.json().catch(() => ({}));
+      for (const detail of detailPayload.items || []) detailsById.set(detail.id, detail.snippet);
+    }
+  }
+  const videos = playlistItems.map((item: any) => {
     const videoId = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId;
-    if (!videoId) return null;
+    const details = detailsById.get(videoId);
     return {
       videoId,
-      title: item.snippet?.title || "Video zonder titel",
-      description: item.snippet?.description || "",
-      publishedAt: item.snippet?.publishedAt || null,
-      thumbnailUrl: thumbnailUrl(item.snippet?.thumbnails),
-      channelTitle: item.snippet?.channelTitle || "",
+      title: details?.title || item.snippet?.title || "Video zonder titel",
+      description: details?.description || item.snippet?.description || "",
+      tags: Array.isArray(details?.tags) ? details.tags : [],
+      publishedAt: details?.publishedAt || item.snippet?.publishedAt || null,
+      thumbnailUrl: thumbnailUrl(details?.thumbnails || item.snippet?.thumbnails),
+      channelTitle: details?.channelTitle || item.snippet?.channelTitle || "",
     };
-  }).filter(Boolean);
+  });
 
   return {
     videos,
