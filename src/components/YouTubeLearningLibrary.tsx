@@ -6,7 +6,7 @@ import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  ArrowLeft, BookOpen, Check, ChevronDown, CirclePlay, Clock3, Filter,
+  ArrowLeft, Check, ChevronDown, Clock3, Filter,
   Loader2, Play, Search, Sparkles, Tag, Upload, Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -346,8 +346,11 @@ export default function YouTubeLearningLibrary() {
     for (const rule of topicRules) {
       if (rule.keyword?.trim()) unique.add(rule.keyword.trim());
     }
+    for (const assignment of Object.values(temporaryAssignments)) {
+      if (assignment.keyword.trim()) unique.add(assignment.keyword.trim());
+    }
     return [...unique].sort((a, b) => a.localeCompare(b, "nl"));
-  }, [topicRules]);
+  }, [topicRules, temporaryAssignments]);
 
   const startAssignment = (video: YouTubeVideo) => {
     const assigned = assignedSubjectForVideo(video, selectedChannel);
