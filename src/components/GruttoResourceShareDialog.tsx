@@ -146,7 +146,7 @@ export default function GruttoResourceShareDialog({
               .filter((message: any) => message?.role === "assistant" && typeof message?.content === "string")
               .map((message: any) => message.content.trim())
               .filter(Boolean)
-              .join("\\n\\n")
+              .join("\n\n")
               .slice(0, 900)
           : "";
         const description = resourceType === "youtube_video"
@@ -157,7 +157,7 @@ export default function GruttoResourceShareDialog({
           video?.channel_name ? `Kanaal: ${video.channel_name}` : "",
           messagePreview ? messagePreview : "",
           shareUrl,
-        ].filter(Boolean).join("\\n\\n");
+        ].filter(Boolean).join("\n\n");
 
         const { error: postError } = await supabase.from("group_messages").insert({
           group_id: groupId,
