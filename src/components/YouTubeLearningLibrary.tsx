@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -821,16 +822,25 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             </Card>
           ) : (
             <div className="relative -mx-1">
-              <div className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
-                {visibleChannels.map((channel) => {
-                  const meta = channelMeta[channel.id];
-                  const error = channelErrors[channel.id];
-                  return (
+              <motion.div layout className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
+                <AnimatePresence mode="popLayout">
+                  {visibleChannels.map((channel) => {
+                    const meta = channelMeta[channel.id];
+                    const error = channelErrors[channel.id];
+                    return (
+                      <motion.div
+                        key={channel.id}
+                        layout
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                        className="w-[174px] shrink-0"
+                      >
                     <button
-                      key={channel.id}
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-[174px] shrink-0 flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      className="group flex w-full flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
                       <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
@@ -845,9 +855,11 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                       <span className="line-clamp-2 min-h-10 text-[17px] font-medium leading-6">{channel.name}</span>
                       <span className="mt-0.5 max-w-full truncate text-xs text-muted-foreground">{channelHandle(channel, meta)}</span>
                     </button>
-                  );
-                })}
-              </div>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              </motion.div>
             </div>
           )}
 
@@ -871,20 +883,31 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               </Card>
             ) : (
               <div className="relative -mx-1">
-                <div className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
-                  {visibleExamPracticeSites.map((site) => {
-                    const matchingChannel = channels.find(
-                      (channel) => normalise(channel.name) === normalise(site.name),
-                    );
-                    return (
-                      <ExamPracticeSiteCard
-                        key={`${site.subject}-${site.name}-${site.url}`}
-                        site={site}
-                        preferredLogoUrl={matchingChannel ? channelMeta[matchingChannel.id]?.thumbnailUrl : null}
-                      />
-                    );
-                  })}
-                </div>
+                <motion.div layout className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
+                  <AnimatePresence mode="popLayout">
+                    {visibleExamPracticeSites.map((site) => {
+                      const matchingChannel = channels.find(
+                        (channel) => normalise(channel.name) === normalise(site.name),
+                      );
+                      return (
+                        <motion.div
+                          key={`${site.subject}-${site.name}-${site.url}`}
+                          layout
+                          initial={{ opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.85 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                          className="w-[174px] shrink-0"
+                        >
+                          <ExamPracticeSiteCard
+                            site={site}
+                            preferredLogoUrl={matchingChannel ? channelMeta[matchingChannel.id]?.thumbnailUrl : null}
+                          />
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                </motion.div>
               </div>
             )}
           </div>
