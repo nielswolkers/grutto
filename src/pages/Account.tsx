@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot, GraduationCap } from "lucide-react";
+import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot, GraduationCap, Palette } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useGruttoPlus } from "@/contexts/GruttoPlusContext";
 import { getStoredAccessToken, logout as spotifyLogout, refreshAccessToken, redirectToSpotifyAuth } from "@/auth/spotifyAuth";
@@ -56,6 +56,27 @@ const Account = () => {
   // Spotify state
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [spotifyUser, setSpotifyUser] = useState<any>(null);
+
+  // App-wide accent color preference
+  const [themeColor, setThemeColor] = useState(() => {
+    try {
+      const saved = localStorage.getItem("grutto_theme_color");
+      return ["green", "red", "pink", "blue", "purple", "yellow", "orange"].includes(saved || "") ? saved! : "green";
+    } catch {
+      return "green";
+    }
+  });
+
+  const handleThemeColorChange = (color: string) => {
+    setThemeColor(color);
+    try {
+      localStorage.setItem("grutto_theme_color", color);
+    } catch (error) {
+      console.error("Themakleur kon niet worden opgeslagen:", error);
+    }
+    document.documentElement.dataset.themeColor = color;
+    window.dispatchEvent(new CustomEvent("grutto-theme-color-change", { detail: { color } }));
+  };
 
   // Grutto AI preference
   const [gruttoAiEnabled, setGruttoAiEnabled] = useState(() => {
