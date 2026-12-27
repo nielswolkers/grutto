@@ -209,7 +209,7 @@ export default function YouTubeLearningLibrary() {
       });
       if (cancelled) return;
       if (error || data?.error) {
-        const message = functionError(error, data);
+        const message = await functionError(error, data);
         setChannelErrors((current) => {
           const next = { ...current };
           for (const channel of missing) next[channel.id] = message;
