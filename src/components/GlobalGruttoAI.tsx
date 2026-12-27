@@ -400,9 +400,14 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
     if (!youtubeVideoIdRef.current) setPageContext({ pathname: location.pathname, page: pageName(location.pathname) });
   }, [location.pathname]);
 
+  const isCommunityOrPersonProfilePage =
+    location.pathname.startsWith("/community/") ||
+    location.pathname.startsWith("/groep/") ||
+    location.pathname.startsWith("/profiel/");
+
   useEffect(() => {
-    if (location.pathname.startsWith("/community/")) setOpen(false);
-  }, [location.pathname]);
+    if (isCommunityOrPersonProfilePage) setOpen(false);
+  }, [isCommunityOrPersonProfilePage]);
 
   useEffect(() => {
     const handleVisibility = (event: Event) => {
@@ -904,8 +909,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   // The standalone /grutto-ai route has its own full-page interface and persistent history.
   if (location.pathname === "/grutto-ai") return null;
 
-  const isCommunityDetailPage = location.pathname.startsWith("/community/");
-  const launcherHidden = hiddenActivities.length > 0 || isCommunityDetailPage;
+  const launcherHidden = hiddenActivities.length > 0 || isCommunityOrPersonProfilePage;
 
   return (
     <>
