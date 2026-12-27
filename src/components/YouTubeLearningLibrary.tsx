@@ -150,29 +150,40 @@ function YouTubeMark({ className = "" }: { className?: string }) {
   </svg>;
 }
 
-function ExamPracticeSiteCard({ site }: { site: ExamPracticeSite }) {
-  const [logoFailed, setLogoFailed] = useState(false);
+function ExamPracticeSiteCard({
+  site,
+  preferredLogoUrl = null,
+}: {
+  site: ExamPracticeSite;
+  preferredLogoUrl?: string | null;
+}) {
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   let hostname = "";
   try {
     hostname = new URL(site.url).hostname;
   } catch {
     // Invalid URLs are prevented by the database check; keep a safe visual fallback.
   }
-  const logoUrl = hostname
+  const faviconUrl = hostname
     ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128`
     : null;
+  const logoUrl = preferredLogoUrl || faviconUrl;
+
+  useEffect(() => {
+    setFailedLogoUrl(null);
+  }, [logoUrl]);
 
   return (
     <article className="group flex w-[174px] shrink-0 flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-      <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
-        {logoUrl && !logoFailed ? (
+      <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-[28px] border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+        {logoUrl && failedLogoUrl !== logoUrl ? (
           <img
             src={logoUrl}
             alt=""
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-contain p-6"
-            onError={() => setLogoFailed(true)}
+            className={preferredLogoUrl ? "h-full w-full object-cover" : "h-full w-full object-contain p-6"}
+            onError={() => setFailedLogoUrl(logoUrl)}
           />
         ) : (
           <BookOpen className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
@@ -857,12 +868,18 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             ) : (
               <div className="relative -mx-1">
                 <div className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
-                  {visibleExamPracticeSites.map((site) => (
-                    <ExamPracticeSiteCard
-                      key={`${site.subject}-${site.name}-${site.url}`}
-                      site={site}
-                    />
-                  ))}
+                  {visibleExamPracticeSites.map((site) => {
+                    const matchingChannel = channels.find(
+                      (channel) => normalise(channel.name) === normalise(site.name),
+                    );
+                    return (
+                      <ExamPracticeSiteCard
+                        key={`${site.subject}-${site.name}-${site.url}`}
+                        site={site}
+                        preferredLogoUrl={matchingChannel ? channelMeta[matchingChannel.id]?.thumbnailUrl : null}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             )}
