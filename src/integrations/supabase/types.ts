@@ -1147,6 +1147,7 @@ export type Database = {
           grades: NonNullable<Json>
           id: string
           label: string
+          profile: string | null
           synced_at: string
           user_id: string
           year_id: number
@@ -1161,6 +1162,7 @@ export type Database = {
           grades?: NonNullable<Json>
           id?: string
           label: string
+          profile?: string | null
           synced_at?: string
           user_id: string
           year_id: number
@@ -1174,6 +1176,7 @@ export type Database = {
           grades?: NonNullable<Json>
           id?: string
           label?: string
+          profile?: string | null
           synced_at?: string
           user_id?: string
           year_id?: number
@@ -1422,6 +1425,28 @@ export type Database = {
           },
         ]
       }
+      profile_education: {
+        Row: {
+          education_profile: string | null
+          school_name: string | null
+          synced_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          education_profile?: string | null
+          school_name?: string | null
+          synced_at?: string
+          user_id: string
+        }
+        Update: {
+          education_profile?: string | null
+          school_name?: string | null
+          synced_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1433,6 +1458,7 @@ export type Database = {
           grutto_plus: boolean
           id: string
           is_private: boolean
+          show_education_info: boolean
           sidebar_hidden_items: string[]
           study_goal_minutes: number
           updated_at: string
@@ -1450,6 +1476,7 @@ export type Database = {
           grutto_plus?: boolean
           id?: string
           is_private?: boolean
+          show_education_info?: boolean
           sidebar_hidden_items?: string[]
           study_goal_minutes?: number
           updated_at?: string
@@ -1466,6 +1493,7 @@ export type Database = {
           grutto_plus?: boolean
           id?: string
           is_private?: boolean
+          show_education_info?: boolean
           sidebar_hidden_items?: string[]
           study_goal_minutes?: number
           updated_at?: string
