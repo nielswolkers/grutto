@@ -145,16 +145,7 @@ export default function GroupProfile() {
   if (isMember) {
     return (
       <div className="w-full relative">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={returnToCommunities}
-          className="rounded-full mb-4"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
-
-        {/* Banner */}
+        {/* Banner — same layout as the community posts page */}
         <div className="relative h-48 rounded-2xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
           {group.banner_url && (
             <img
@@ -163,10 +154,18 @@ export default function GroupProfile() {
               className="w-full h-full object-cover"
             />
           )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={returnToCommunities}
+            className="absolute top-3 left-3 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background/90"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </Button>
         </div>
         
         {/* Avatar */}
-        <div className="relative flex justify-start px-8" style={{ marginTop: '-3.9375rem' }}>
+        <div className="relative flex justify-start px-8" style={{ marginTop: '-3.9375rem', zIndex: 10 }}>
           <Avatar className="border-4 border-background shadow-xl ring-4 ring-background bg-background" style={{ width: '7.875rem', height: '7.875rem' }}>
             {group.avatar_url ? (
               <AvatarImage src={group.avatar_url} alt={group.name} className="object-cover" />
@@ -218,16 +217,7 @@ export default function GroupProfile() {
 
   return (
     <div className="w-full relative">
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={returnToCommunities}
-        className="rounded-full mb-4"
-      >
-        <ChevronLeft className="w-5 h-5" />
-      </Button>
-
-      {/* Banner */}
+      {/* Banner — same layout as the community posts page */}
       <div className="relative h-48 rounded-2xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
         {group.banner_url && (
           <img
@@ -236,6 +226,14 @@ export default function GroupProfile() {
             className="w-full h-full object-cover"
           />
         )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={returnToCommunities}
+          className="absolute top-3 left-3 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background/90"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </Button>
       </div>
       
       {/* Avatar - positioned exactly halfway on banner (decreased by 10%) */}
