@@ -66,11 +66,21 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-/** Blocks Grutto Plus pages when the setting is off. */
+/**
+ * Keep the requested route mounted while Grutto Plus state is restored.
+ * A redirect to /dashboard here breaks hard refreshes on Plus pages (for
+ * example /cijfers and /taken) whenever the profile flag is briefly false
+ * or unavailable. Access decisions must not discard the user's current URL.
+ */
 function PlusRoute({ children }: { children: React.ReactNode }) {
-  const { enabled, loading } = useGruttoPlus();
-  if (loading) return null;
-  if (!enabled) return <Navigate to="/dashboard" replace />;
+  const { loading } = useGruttoPlus();
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Laden...</div>
+      </div>
+    );
+  }
   return <>{children}</>;
 }
 
