@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import Notities from "./pages/Notities";
 import Whiteboard from "./pages/Whiteboard";
@@ -141,6 +142,24 @@ function AppRoutes() {
     </Routes>
   );
 }
+
+const ThemeColorSync = () => {
+  useEffect(() => {
+    const applyThemeColor = (color?: string) => {
+      const allowed = ["green", "red", "pink", "blue", "purple", "yellow", "orange"];
+      const stored = color || localStorage.getItem("grutto_theme_color") || "green";
+      document.documentElement.dataset.themeColor = allowed.includes(stored) ? stored : "green";
+    };
+    applyThemeColor();
+    const handleChange = (event: Event) => {
+      const customEvent = event as CustomEvent<{ color?: string }>;
+      applyThemeColor(customEvent.detail?.color);
+    };
+    window.addEventListener("grutto-theme-color-change", handleChange);
+    return () => window.removeEventListener("grutto-theme-color-change", handleChange);
+  }, []);
+  return null;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
