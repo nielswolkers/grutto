@@ -599,7 +599,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
 
   useEffect(() => {
     const parts = location.pathname.split("/").filter(Boolean);
-    if (parts[0] !== "video" || !parts[1] || !selectedChannelId) return;
+    if (parts[0] !== "video" || !parts[1] || !selectedChannelId || !currentMeta?.id) return;
     const videoId = parts[1];
     const match = videos.find((video) => video.videoId === videoId);
     if (match) {
