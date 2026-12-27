@@ -118,6 +118,7 @@ function AppRoutes() {
         <Route path="/whiteboard" element={<PlusRoute><Whiteboard /></PlusRoute>} />
         <Route path="/ontdekken" element={<Discover />} />
         <Route path="/lesmateriaal" element={<Lesmateriaal />} />
+        <Route path="/video/:videoId/:channelSlug" element={<Lesmateriaal />} />
         <Route path="/examentraining" element={<Examentraining />} />
         <Route path="/communities" element={<PlusRoute><Communities /></PlusRoute>} />
         <Route path="/zoeken" element={<SearchResults />} />
@@ -134,6 +135,7 @@ function AppRoutes() {
         <Route path="/studieset/:setId" element={<StudySetView />} />
         <Route path="/studieset-kopie/:shareId" element={<StudySetCopyView />} />
         <Route path="/delen/:shareId" element={<SharedResource />} />
+        <Route path="/:channelSlug" element={<Lesmateriaal />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
