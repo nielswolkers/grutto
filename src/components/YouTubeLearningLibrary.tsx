@@ -77,6 +77,7 @@ function normalise(value: string) {
 function subjectKey(value: string) {
   const key = normalise(value)
     .replace(/\b(taal en literatuur|taal)\b/g, "")
+    .replace(/\b(vwo|havo|atheneum|gymnasium)\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
   const aliases: Record<string, string> = {
@@ -225,9 +226,14 @@ export default function YouTubeLearningLibrary() {
     if (!selectedSubjectId) return channels;
     const selected = subjects.find((subject) => subject.id === selectedSubjectId);
     if (!selected) return channels;
-    const subjectName = normalise(selected.name);
+    const selectedKey = subjectKey(selected.name);
     return channels.filter((channel) =>
-      (channel.subject_names || []).some((name) => subjectKey(name) === subjectKey(selected.name)),
+      (channel.subject_names || []).some((name) => {
+        const channelKey = subjectKey(name);
+        return channelKey === selectedKey
+          || channelKey.startsWith(selectedKey + " ")
+          || selectedKey.startsWith(channelKey + " ");
+      }),
     );
   }, [channels, selectedSubjectId, subjects]);
 
@@ -493,12 +499,9 @@ export default function YouTubeLearningLibrary() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Videolessen</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Uitleg van vertrouwde YouTube-kanalen, verzameld in Grutto.</p>
+
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-xs text-muted-foreground">
-            <Youtube className="h-4 w-4 text-red-500" />
-            YouTube
-          </div>
+
         </div>
 
         <div className="w-full min-w-0 overflow-hidden">
@@ -550,11 +553,7 @@ export default function YouTubeLearningLibrary() {
       {!selectedChannel ? (
         <section className="space-y-6">
           <div className="flex items-end justify-between gap-3">
-            <div>
-              <h3 className="text-base font-semibold">YouTube-kanalen</h3>
-              <p className="text-sm text-muted-foreground">Kies een docent of kanaal om alle beschikbare video's te bekijken.</p>
-            </div>
-            <span className="text-xs tabular-nums text-muted-foreground">{visibleChannels.length} kanalen</span>
+            <h3 className="text-base font-semibold">YouTube-kanalen</h3>
           </div>
 
           {visibleChannels.length === 0 ? (
@@ -565,7 +564,7 @@ export default function YouTubeLearningLibrary() {
             </Card>
           ) : (
             <div className="relative -mx-1">
-              <div className="flex gap-8 overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
+              <div className="flex gap-[35px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
                 {visibleChannels.map((channel) => {
                   const meta = channelMeta[channel.id];
                   const error = channelErrors[channel.id];
@@ -574,9 +573,9 @@ export default function YouTubeLearningLibrary() {
                       key={channel.id}
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-[148px] shrink-0 flex-col items-center text-center transition-transform hover:-translate-y-0.5"
+                      className="group flex w-[148px] shrink-0 flex-col items-center rounded-[26px] border bg-card p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
-                      <span className="relative mb-3 flex h-[114px] w-[114px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+                      <span className="relative mb-3 flex h-[171px] w-[171px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
                           <img src={meta.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                         ) : error ? (
@@ -596,9 +595,7 @@ export default function YouTubeLearningLibrary() {
               </div>
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            Kanaalafbeeldingen en video's worden via de officiële YouTube Data API opgehaald. Grutto slaat geen videobestanden op.
-          </p>
+
         </section>
       ) : (
         <section className="space-y-7">
@@ -625,9 +622,7 @@ export default function YouTubeLearningLibrary() {
                 <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
               </div>
             </div>
-            <a href={selectedChannel.youtube_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-              YouTube-kanaal openen
-            </a>
+
           </div>
 
           {!selectedVideo ? (
