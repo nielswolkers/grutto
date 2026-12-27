@@ -140,15 +140,17 @@ export default function GruttoResourceShareDialog({
               recipient_id: saved.recipient_id,
               sender_id: user.id,
               type: "grutto_resource_share",
+              resource_share_id: saved.id,
               message: "heeft " + kind + " \"" + title + "\" met je gedeeld. [grutto_share:" + saved.id + "]",
             }))
           : recipients.map((recipientId) => ({
               recipient_id: recipientId,
               sender_id: user.id,
               type: "grutto_resource_share",
+              resource_share_id: savedRows?.[0]?.id,
               message: "heeft " + kind + " \"" + title + "\" met je gedeeld. [grutto_share:" + savedRows?.[0]?.id + "]",
             }));
-        const { error: notificationError } = await supabase.from("notifications").insert(notificationRows);
+        const { error: notificationError } = await (supabase as any).from("notifications").insert(notificationRows);
         if (notificationError) throw notificationError;
       }
 
