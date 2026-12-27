@@ -576,7 +576,7 @@ export default function YouTubeLearningLibrary({ embedded = false }: { embedded?
 
   return (
     <div className="w-full space-y-8">
-      {!selectedChannel && (
+      {!embedded && !selectedChannel && (
         <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
           <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
 
