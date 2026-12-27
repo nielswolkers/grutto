@@ -1,0 +1,203 @@
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type ChannelRow = {
+  id: string;
+  name: string;
+  youtube_username: string | null;
+  youtube_url: string;
+  youtube_channel_id: string | null;
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+function thumbnailUrl(thumbnails: any): string | null {
+  return thumbnails?.maxres?.url
+    || thumbnails?.high?.url
+    || thumbnails?.medium?.url
+    || thumbnails?.default?.url
+    || null;
+}
+
+async function loadChannelConfig(channelDbId: string): Promise<ChannelRow | null> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceKey) throw new Error("Supabase serverconfiguratie ontbreekt.");
+
+  const query = new URLSearchParams({
+    select: "id,name,youtube_username,youtube_url,youtube_channel_id",
+    id: `eq.${channelDbId}`,
+    limit: "1",
+  });
+  const response = await fetch(`${supabaseUrl}/rest/v1/youtube_channels?${query}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("De YouTube-kanaalcatalogus kon niet worden gelezen.");
+  const rows = await response.json();
+  return Array.isArray(rows) && rows[0] ? rows[0] as ChannelRow : null;
+}
+
+async function youtubeRequest(params: Record<string, string>) {
+  const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+  if (!apiKey) {
+    return { error: "YOUTUBE_API_KEY ontbreekt. Voeg een YouTube Data API v3-key toe bij Supabase → Project Settings → Edge Functions → Secrets.", status: 503 };
+  }
+  const url = new URL("https://youtube.googleapis.com/youtube/v3/channels");
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  url.searchParams.set("key", apiKey);
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const reason = payload?.error?.errors?.[0]?.reason || "";
+    const message = payload?.error?.message || "YouTube kon het kanaal niet ophalen.";
+    return {
+      error: reason === "quotaExceeded"
+        ? "De dagelijkse YouTube API-quota is bereikt. Probeer het morgen opnieuw."
+        : String(message).slice(0, 400),
+      status: response.status === 403 ? 429 : response.status,
+    };
+  }
+  return { payload, status: 200 };
+}
+
+async function resolveChannel(channel: ChannelRow) {
+  const username = channel.youtube_username?.trim() || "";
+  const url = channel.youtube_url || "";
+  const directId = channel.youtube_channel_id
+    || url.match(/youtube\.com\/channel\/([A-Za-z0-9_-]+)/i)?.[1];
+
+  const queries: Record<string, string>[] = [];
+  if (directId) queries.push({ id: directId, part: "snippet,contentDetails" });
+  else if (username.startsWith("@")) queries.push({ forHandle: username, part: "snippet,contentDetails" });
+  else if (username) {
+    queries.push({ forUsername: username, part: "snippet,contentDetails" });
+    queries.push({ forHandle: `@${username}`, part: "snippet,contentDetails" });
+  } else {
+    const legacyUser = url.match(/youtube\.com\/user\/([^/?]+)/i)?.[1];
+    const handle = url.match(/youtube\.com\/@([^/?]+)/i)?.[1];
+    if (legacyUser) queries.push({ forUsername: legacyUser, part: "snippet,contentDetails" });
+    if (handle) queries.push({ forHandle: `@${handle}`, part: "snippet,contentDetails" });
+  }
+
+  if (!queries.length) return { error: "Dit kanaal heeft nog geen koppelbare YouTube-handle of kanaal-ID.", status: 422 };
+
+  let lastError: any = null;
+  for (const params of queries) {
+    const result = await youtubeRequest(params);
+    if ((result as any).error) {
+      lastError = result;
+      if ((result as any).status === 503 || (result as any).status === 429) return result;
+      continue;
+    }
+    const items = (result as any).payload?.items || [];
+    if (!items.length) continue;
+    const item = items[0];
+    const uploadsPlaylistId = item.contentDetails?.relatedPlaylists?.uploads;
+    return {
+      channel: {
+        id: item.id,
+        title: item.snippet?.title || channel.name,
+        description: item.snippet?.description || "",
+        customUrl: item.snippet?.customUrl || channel.youtube_username || "",
+        thumbnailUrl: thumbnailUrl(item.snippet?.thumbnails),
+        uploadsPlaylistId: uploadsPlaylistId || null,
+        sourceUrl: channel.youtube_url,
+      },
+      status: 200,
+    };
+  }
+  return lastError || { error: "YouTube kon dit kanaal niet vinden. Controleer de handle of voeg de kanaal-ID toe aan de catalogus.", status: 404 };
+}
+
+async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
+  const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+  if (!apiKey) return { error: "YOUTUBE_API_KEY ontbreekt. Voeg een YouTube Data API v3-key toe bij Supabase → Project Settings → Edge Functions → Secrets.", status: 503 };
+  if (!/^UU[A-Za-z0-9_-]{20,}$/.test(uploadsPlaylistId)) {
+    return { error: "Ongeldige uploads-playlist voor dit kanaal.", status: 400 };
+  }
+  const url = new URL("https://youtube.googleapis.com/youtube/v3/playlistItems");
+  url.searchParams.set("part", "snippet,contentDetails");
+  url.searchParams.set("playlistId", uploadsPlaylistId);
+  url.searchParams.set("maxResults", "50");
+  url.searchParams.set("key", apiKey);
+  if (pageToken && /^[A-Za-z0-9_-]{1,512}$/.test(pageToken)) url.searchParams.set("pageToken", pageToken);
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const reason = payload?.error?.errors?.[0]?.reason || "";
+    const message = payload?.error?.message || "De video's konden niet worden geladen.";
+    return {
+      error: reason === "quotaExceeded"
+        ? "De dagelijkse YouTube API-quota is bereikt. Probeer het morgen opnieuw."
+        : String(message).slice(0, 400),
+      status: response.status === 403 ? 429 : response.status,
+    };
+  }
+
+  const videos = (payload.items || []).map((item: any) => {
+    const videoId = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId;
+    if (!videoId) return null;
+    return {
+      videoId,
+      title: item.snippet?.title || "Video zonder titel",
+      description: item.snippet?.description || "",
+      publishedAt: item.snippet?.publishedAt || null,
+      thumbnailUrl: thumbnailUrl(item.snippet?.thumbnails),
+      channelTitle: item.snippet?.channelTitle || "",
+    };
+  }).filter(Boolean);
+
+  return {
+    videos,
+    nextPageToken: payload.nextPageToken || null,
+    totalResults: payload.pageInfo?.totalResults || null,
+    resultsPerPage: payload.pageInfo?.resultsPerPage || videos.length,
+    status: 200,
+  };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "Gebruik POST." }, 405);
+
+  try {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") return json({ error: "Ongeldig verzoek." }, 400);
+
+    if (body.action === "channel") {
+      const channelDbId = String(body.channelDbId || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(channelDbId)) {
+        return json({ error: "Ongeldig kanaal." }, 400);
+      }
+      const channel = await loadChannelConfig(channelDbId);
+      if (!channel) return json({ error: "Kanaal bestaat niet in de Grutto-catalogus." }, 404);
+      const result = await resolveChannel(channel);
+      if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
+      return json({ channel: (result as any).channel });
+    }
+
+    if (body.action === "videos") {
+      const playlistId = String(body.uploadsPlaylistId || "");
+      const result = await listVideos(playlistId, typeof body.pageToken === "string" ? body.pageToken : undefined);
+      if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
+      return json(result);
+    }
+
+    return json({ error: "Onbekende actie." }, 400);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Onbekende fout";
+    console.error("youtube-library error:", message);
+    return json({ error: "YouTube-integratie is tijdelijk niet beschikbaar." }, 500);
+  }
+});
