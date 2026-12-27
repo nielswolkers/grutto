@@ -84,10 +84,13 @@ function subjectKey(value: string) {
     "wiskunde b": "wiskunde",
     "wiskunde c": "wiskunde",
     "nederlandse taal en literatuur": "nederlands",
+    "nederlandse": "nederlands",
     "nederlands": "nederlands",
     "engelse taal en literatuur": "engels",
+    "engelse": "engels",
     "engels": "engels",
     "franse taal en literatuur": "frans",
+    "franse": "frans",
     "frans": "frans",
   };
   return aliases[key] || key;
@@ -143,7 +146,7 @@ export default function YouTubeLearningLibrary() {
       setLoadingSubjects(true);
       try {
         const [subjectsResult, currentCourses] = await Promise.all([
-          supabase.from("subjects").select("id,name,emoji,color,sort_order").eq("user_id", user.id).order("sort_order"),
+          supabase.from("subjects").select("id,name,emoji,color,sort_order,source").eq("user_id", user.id).order("sort_order"),
           getCurrentMagisterCourses(user.id),
         ]);
         if (subjectsResult.error) throw subjectsResult.error;
