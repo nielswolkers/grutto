@@ -413,7 +413,7 @@ export function Sidebar() {
             onClick={isEditingMenu ? saveMenuEditing : beginMenuEditing}
             disabled={savingMenu}
             className={
-              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-accent hover:text-foreground disabled:cursor-wait " +
+              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-wait " +
               (isEditingMenu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100")
             }
           >
@@ -428,7 +428,7 @@ export function Sidebar() {
         <NavLink
           to="/meldingen"
           className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-          activeClassName="grutto-sidebar-link-active font-medium"
+          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         >
           <div className="relative flex-shrink-0">
             <Bell className="h-5 w-5" />
@@ -459,7 +459,7 @@ export function Sidebar() {
         <NavLink
           to="/account"
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-          activeClassName="grutto-sidebar-link-active font-medium"
+          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
         >
           <User className="h-5 w-5 flex-shrink-0" />
           <span
@@ -509,7 +509,7 @@ export function Sidebar() {
           onClick={() => setMobileMoreOpen((open) => !open)}
           aria-label="Meer navigatie-opties"
           aria-expanded={mobileMoreOpen}
-          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors active:bg-sidebar-accent " + (mobileMoreOpen || mobileMoreActive ? "text-primary" : "text-[#747b75]")}
+          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent " + (mobileMoreOpen || mobileMoreActive ? "text-primary" : "text-[#747b75]")}
         >
           <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2.1} />
           <span className="leading-3">Meer</span>
@@ -563,8 +563,8 @@ export function Sidebar() {
               <NavLink
                 to="/meldingen"
                 onClick={() => setMobileMoreOpen(false)}
-                className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
-                activeClassName="grutto-sidebar-link-active ring-1 ring-current/15"
+                className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
+                activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
               >
                 <span className="relative"><Bell className="h-5 w-5" /><NotificationBadge collapsed /></span>
                 <span>Meldingen</span>
@@ -572,7 +572,7 @@ export function Sidebar() {
               <NavLink
                 to="/account"
                 onClick={() => setMobileMoreOpen(false)}
-                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
+                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
                 activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/20"
               >
                 <User className="h-5 w-5" />
