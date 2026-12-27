@@ -388,16 +388,30 @@ export default function YouTubeLearningLibrary() {
     return null;
   }, [temporaryAssignments, topicRules, subjects]);
 
+  const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) || null;
   const filteredVideos = useMemo(() => {
     const query = normalise(searchText);
+    const course = normalise(selectedSubject?.name || "");
+    const mathTrack = (selectedSubject?.name || "").match(/wiskunde\s*([abc])/i)?.[1]?.toUpperCase() || null;
     return videos.filter((video) => {
-      if (query && !normalise(video.title + " " + video.description).includes(query)) return false;
-      const assignedSubjectId = assignedSubjectForVideo(video, selectedChannel);
-      if (selectedSubjectId && assignedSubjectId !== selectedSubjectId) return false;
-      if (activeTopic && !normalise(video.title + " " + video.description).includes(normalise(activeTopic))) return false;
+      const text = normalise([video.title, video.description, ...(video.tags || []), ...(video.playlistContext || [])].join(" "));
+      if (query && !text.includes(query)) return false;
+      if (selectedSubjectId) {
+        const assigned = assignedSubjectForVideo(video, selectedChannel);
+        if (assigned !== selectedSubjectId && !(course && text.includes(course))) return false;
+      }
+      if (mathTrack && /wiskunde|\bwis[abc]\b/i.test(text)) {
+        const wanted = "wiskunde " + mathTrack.toLowerCase();
+        const otherMath = /wiskunde\s*[abc]|\bwis\s*[abc]\b/i.test(text);
+        const correctMath = text.includes(wanted) || text.includes("wis" + mathTrack.toLowerCase());
+        if (otherMath && !correctMath) return false;
+      }
+      if (examLevel === "VWO" && /\b(havo|4h|5h|h4|h5)\b/i.test(text)) return false;
+      if (examLevel === "HAVO" && /\b(vwo|atheneum|gymnasium|4v|5v|6v|v4|v5|v6)\b/i.test(text)) return false;
+      if (activeTopic && !text.includes(normalise(activeTopic))) return false;
       return true;
     });
-  }, [videos, searchText, selectedSubjectId, activeTopic, selectedChannel, assignedSubjectForVideo]);
+  }, [videos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel]);
 
   const topicOptions = useMemo(() => {
     const unique = new Set<string>();
