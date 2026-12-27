@@ -57,6 +57,12 @@ fn school_name_from_account(account: &Value, base: &str) -> Option<String> {
         label_value(&account["vestiging"]),
         label_value(&account["Organisatie"]),
         label_value(&account["organisatie"]),
+        label_value(&account["Persoon"]["Instelling"]),
+        label_value(&account["Persoon"]["instelling"]),
+        label_value(&account["Persoon"]["School"]),
+        label_value(&account["Persoon"]["school"]),
+        label_value(&account["Persoon"]["Vestiging"]),
+        label_value(&account["Persoon"]["vestiging"]),
         s(&account["SchoolNaam"]),
         s(&account["schoolNaam"]),
         s(&account["InstellingNaam"]),
@@ -91,6 +97,32 @@ fn school_name_from_account(account: &Value, base: &str) -> Option<String> {
 
 fn profile_value_name(value: &Value) -> Option<String> {
     label_value(value)
+}
+
+fn enrollment_school_name(year: &Value) -> Option<String> {
+    let direct = [
+        label_value(&year["Instelling"]),
+        label_value(&year["instelling"]),
+        label_value(&year["School"]),
+        label_value(&year["school"]),
+        label_value(&year["Vestiging"]),
+        label_value(&year["vestiging"]),
+        label_value(&year["Organisatie"]),
+        label_value(&year["organisatie"]),
+    ].into_iter().flatten().find(|value| !value.trim().is_empty());
+    if direct.is_some() {
+        return direct;
+    }
+
+    for parent in ["Opleiding", "opleiding", "Studie", "studie"] {
+        let value = &year[parent];
+        for key in ["Instelling", "instelling", "School", "school", "Vestiging", "vestiging"] {
+            if let Some(label) = label_value(&value[key]) {
+                return Some(label);
+            }
+        }
+    }
+    None
 }
 
 fn enrollment_profile(year: &Value) -> Option<String> {
@@ -370,6 +402,7 @@ impl MagisterClient {
                 course_averages: averages,
                 courses,
                 profile: enrollment_profile(&year),
+                school_name: enrollment_school_name(&year),
                 attendance,
             });
         }
