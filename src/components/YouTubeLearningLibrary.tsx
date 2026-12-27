@@ -599,13 +599,34 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
 
   useEffect(() => {
     const parts = location.pathname.split("/").filter(Boolean);
-    if (parts[0] !== "video" || !parts[1] || !selectedChannelId || !videos.length) return;
-    const match = videos.find((video) => video.videoId === parts[1]);
+    if (parts[0] !== "video" || !parts[1] || !selectedChannelId) return;
+    const videoId = parts[1];
+    const match = videos.find((video) => video.videoId === videoId);
     if (match) {
       setSelectedVideo(match);
       setPlayerStarted(false);
+      return;
     }
-  }, [location.pathname, selectedChannelId, videos]);
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.functions.invoke("youtube-library", {
+        body: { action: "searchVideos", channelId: currentMeta?.id, query: videoId },
+      });
+      if (cancelled) return;
+      if (error || data?.error) {
+        toast.error("Deze videolink kon niet worden geladen.");
+        return;
+      }
+      const exact = ((data?.videos || []) as YouTubeVideo[]).find((video) => video.videoId === videoId);
+      if (exact) {
+        setSelectedVideo(exact);
+        setPlayerStarted(false);
+      } else {
+        toast.error("Deze video is niet gevonden in dit kanaal.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [location.pathname, selectedChannelId, videos, currentMeta?.id]);
 
   const clearVideoContext = useCallback(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
