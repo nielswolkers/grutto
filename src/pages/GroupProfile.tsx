@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ interface GroupProfileData {
 export default function GroupProfile() {
   const { groupId } = useParams<{ groupId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnToCommunities = () => navigate("/communities", { state: { activeView: (location.state as any)?.communitiesView === "ontdekken" ? "ontdekken" : "mijn" } });
   const { user } = useAuth();
   const [group, setGroup] = useState<GroupProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -132,7 +134,7 @@ export default function GroupProfile() {
         <Users className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
         <h2 className="text-xl font-semibold mb-2">Community niet gevonden</h2>
         <p className="text-muted-foreground mb-4">Deze Community bestaat niet of is privé</p>
-        <Button variant="outline" onClick={() => navigate(-1)} className="rounded-full">
+        <Button variant="outline" onClick={returnToCommunities} className="rounded-full">
           Terug
         </Button>
       </div>
