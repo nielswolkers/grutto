@@ -357,7 +357,7 @@ export function Sidebar() {
         <img
           src={gruttoLogo}
           alt="Grutto"
-          className="absolute h-8 w-auto"
+          className="absolute h-8 w-auto grutto-brand-logo"
           style={{
             opacity: textOpacity,
             transition: isDragging ? 'none' : 'opacity 0.3s ease-out',
@@ -495,7 +495,7 @@ export function Sidebar() {
               to={item.to}
               onClick={() => setMobileMoreOpen(false)}
               className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-[#747b75] transition-colors active:bg-[#f1f5f1]"
-              activeClassName="text-[#16834b]"
+              activeClassName="text-primary"
               aria-label={item.label}
             >
               <span className="relative flex h-6 items-center justify-center">
@@ -514,7 +514,7 @@ export function Sidebar() {
           onClick={() => setMobileMoreOpen((open) => !open)}
           aria-label="Meer navigatie-opties"
           aria-expanded={mobileMoreOpen}
-          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors active:bg-[#f1f5f1] " + (mobileMoreOpen || mobileMoreActive ? "text-[#16834b]" : "text-[#747b75]")}
+          className={"flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors active:bg-[#f1f5f1] " + (mobileMoreOpen || mobileMoreActive ? "text-primary" : "text-[#747b75]")}
         >
           <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2.1} />
           <span className="leading-3">Meer</span>
@@ -558,7 +558,7 @@ export function Sidebar() {
                     to={item.to}
                     onClick={() => setMobileMoreOpen(false)}
                     className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee] active:bg-[#e6f0e7]"
-                    activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+                    activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
                   >
                     <Icon className="h-5 w-5" />
                     <span className="max-w-full truncate">{item.label}</span>
@@ -569,7 +569,7 @@ export function Sidebar() {
                 to="/meldingen"
                 onClick={() => setMobileMoreOpen(false)}
                 className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-[#f6f8f6] px-2 py-3 text-center text-xs font-medium text-[#465047] transition-colors hover:bg-[#edf4ee]"
-                activeClassName="bg-[#e6f3e9] text-[#137c45] ring-1 ring-[#b9dfc5]"
+                activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
               >
                 <span className="relative"><Bell className="h-5 w-5" /><NotificationBadge collapsed /></span>
                 <span>Meldingen</span>
