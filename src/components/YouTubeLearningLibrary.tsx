@@ -144,7 +144,7 @@ function YouTubeMark({ className = "" }: { className?: string }) {
   </svg>;
 }
 
-export default function YouTubeLearningLibrary({ embedded = false }: { embedded?: boolean }) {
+export default function YouTubeLearningLibrary({ embedded = false, onDetailViewChange }: { embedded?: boolean; onDetailViewChange?: (isDetailView: boolean) => void }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [headerSearchQuery, setHeaderSearchQuery] = useState("");
@@ -278,6 +278,11 @@ export default function YouTubeLearningLibrary({ embedded = false }: { embedded?
     [channels, selectedChannelId],
   );
   const currentMeta = selectedChannelId ? channelMeta[selectedChannelId] : null;
+
+  useEffect(() => {
+    onDetailViewChange?.(Boolean(selectedChannelId));
+    return () => onDetailViewChange?.(false);
+  }, [selectedChannelId, onDetailViewChange]);
   const visibleChannels = useMemo(() => {
     if (!selectedSubjectId) return channels;
     const selected = subjects.find((subject) => subject.id === selectedSubjectId);
@@ -718,6 +723,10 @@ export default function YouTubeLearningLibrary({ embedded = false }: { embedded?
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
                   setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
                 }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
+                <div className="flex min-w-0 items-center gap-3">
+                  {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
+                  <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
+                </div>
                 <div className="fixed right-[92px] top-5 z-40 flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
                   <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${favoriteChannels.includes(selectedChannel.id) ? "text-amber-500" : ""}`} aria-label={favoriteChannels.includes(selectedChannel.id) ? "Kanaal uit favorieten verwijderen" : "Kanaal bewaren als favoriet"} onClick={() => {
                     const next = favoriteChannels.includes(selectedChannel.id)
