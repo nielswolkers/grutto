@@ -503,7 +503,9 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
             </AlertDialog>
           )}
 
-          {isAdmin && (\n            <>\n              <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+          {isAdmin && (
+            <>
+              <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" className="rounded-full gap-2">
                     <UserPlus className="w-4 h-4" />
