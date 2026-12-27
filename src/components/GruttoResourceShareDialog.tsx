@@ -134,6 +134,44 @@ export default function GruttoResourceShareDialog({
         .select("id,recipient_id");
       if (error) throw error;
 
+      // A group share must also become a normal timeline post. The shared
+      // resource remains in grutto_resource_shares; the post links to its
+      // in-app viewer so group members can open the complete shared item.
+      if (target === "group" && savedRows?.[0]?.id) {
+        const shareId = savedRows[0].id;
+        const shareUrl = `${window.location.origin}/delen/${shareId}`;
+        const video = (payload as any)?.video || (payload as any)?.youtube_video || {};
+        const messagePreview = Array.isArray((payload as any)?.messages)
+          ? (payload as any).messages
+              .filter((message: any) => message?.role === "assistant" && typeof message?.content === "string")
+              .map((message: any) => message.content.trim())
+              .filter(Boolean)
+              .join("\\n\\n")
+              .slice(0, 900)
+          : "";
+        const description = resourceType === "youtube_video"
+          ? "heeft een YouTube-video gedeeld"
+          : "heeft een gesprek met Grutto AI gedeeld";
+        const postContent = [
+          `📤 ${description}: “${title.slice(0, 180)}”`,
+          video?.channel_name ? `Kanaal: ${video.channel_name}` : "",
+          messagePreview ? messagePreview : "",
+          shareUrl,
+        ].filter(Boolean).join("\\n\\n");
+
+        const { error: postError } = await supabase.from("group_messages").insert({
+          group_id: groupId,
+          sender_id: user.id,
+          content: postContent,
+        });
+        if (postError) {
+          // Avoid leaving a share that looks successful but is missing from
+          // the group's Posts timeline.
+          await (supabase as any).from("grutto_resource_shares").delete().eq("id", shareId);
+          throw postError;
+        }
+      }
+
       if (recipients.length) {
         const notificationRows = target === "user"
           ? (savedRows || []).map((saved: any) => ({
