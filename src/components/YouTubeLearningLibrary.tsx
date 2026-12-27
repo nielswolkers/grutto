@@ -833,20 +833,14 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     ? "relative mx-auto flex w-full max-w-[min(100%,1600px)] flex-1 items-center justify-center"
                     : "relative mt-8 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
                     <div className={playerExpanded ? "relative aspect-video w-full max-h-full overflow-hidden rounded-2xl bg-black shadow-sm" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
-                      {playerStarted ? (
-                        <iframe
-                          title={selectedVideo.title}
-                          src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=1&controls=1&rel=0&playsinline=1&fs=0&iv_load_policy=3`}
-                          className="h-full w-full border-0"
-                          allow="autoplay; encrypted-media; gyroscope; picture-in-picture"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                        />
-                      ) : (
-                        <button type="button" onClick={() => setPlayerStarted(true)} className="group relative flex h-full w-full items-center justify-center bg-black text-white" aria-label="Video afspelen">
-                          {selectedVideo.thumbnailUrl && <img src={selectedVideo.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-65" />}
-                          <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-red-600 shadow-xl transition-transform group-hover:scale-110"><Play className="ml-1 h-8 w-8 fill-white text-white" /></span>
-                        </button>
-                      )}
+                      <iframe
+                        title={selectedVideo.title}
+                        src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&playsinline=1&fs=1&iv_load_policy=3`}
+                        className="h-full w-full border-0"
+                        allow="autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                      />
                     </div>
                   </div>
                   <div className={playerExpanded ? "mx-auto mt-3 flex w-full max-w-5xl shrink-0 items-center justify-between gap-3" : "mt-2 flex justify-end"}>
