@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
+import { getCurrentMagisterCourses } from "@/lib/magister";
 import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
 import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-type Subject = { id: string; name: string; emoji: string; color?: string };
+type Subject = { id: string; name: string; emoji: string; color?: string; source?: string | null };
 type YouTubeChannel = {
   id: string;
   name: string;
@@ -71,7 +71,26 @@ function formatDate(value: string | null) {
 }
 
 function normalise(value: string) {
-  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim();
+}
+
+function subjectKey(value: string) {
+  const key = normalise(value)
+    .replace(/\\b(taal en literatuur|taal)\\b/g, "")
+    .replace(/\\s+/g, " ")
+    .trim();
+  const aliases: Record<string, string> = {
+    "wiskunde a": "wiskunde",
+    "wiskunde b": "wiskunde",
+    "wiskunde c": "wiskunde",
+    "nederlandse taal en literatuur": "nederlands",
+    "nederlands": "nederlands",
+    "engelse taal en literatuur": "engels",
+    "engels": "engels",
+    "franse taal en literatuur": "frans",
+    "frans": "frans",
+  };
+  return aliases[key] || key;
 }
 
 function channelHandle(channel: YouTubeChannel, meta?: ChannelMeta) {
@@ -128,7 +147,19 @@ export default function YouTubeLearningLibrary() {
           getCurrentMagisterCourses(user.id),
         ]);
         if (subjectsResult.error) throw subjectsResult.error;
-        if (!cancelled) setSubjects(filterVisibleStudySubjects(subjectsResult.data || [], currentCourses) as Subject[]);
+        if (!cancelled) {
+          const rows = (subjectsResult.data || []) as Subject[];
+          // Magister course labels can be more specific than the package
+          // labels (e.g. "Wiskunde B" vs "Wiskunde"). Match canonical names.
+          const currentKeys = new Set((currentCourses || []).map(subjectKey));
+          const visible = currentCourses === null || currentCourses.length === 0
+            ? rows.filter((subject) => subject.source !== "legacy_timer")
+            : rows.filter((subject) =>
+                subject.source === "manual"
+                || currentKeys.has(subjectKey(subject.name)),
+              );
+          setSubjects(visible);
+        }
       } catch (error) {
         console.error("YouTube-vakken ophalen mislukt:", error);
         if (!cancelled) toast.error("Je vakkenpakket kon niet worden geladen.");
@@ -183,7 +214,7 @@ export default function YouTubeLearningLibrary() {
     if (!selected) return channels;
     const subjectName = normalise(selected.name);
     return channels.filter((channel) =>
-      (channel.subject_names || []).some((name) => normalise(name) === subjectName),
+      (channel.subject_names || []).some((name) => subjectKey(name) === subjectKey(selected.name)),
     );
   }, [channels, selectedSubjectId, subjects]);
 
@@ -324,7 +355,7 @@ export default function YouTubeLearningLibrary() {
     if (platformRule?.subject_id) return platformRule.subject_id;
     if (channel) {
       const match = subjects.find((subject) =>
-        (channel.subject_names || []).some((name) => normalise(name) === normalise(subject.name)),
+        (channel.subject_names || []).some((name) => subjectKey(name) === subjectKey(subject.name)),
       );
       return match?.id || null;
     }
@@ -444,7 +475,7 @@ export default function YouTubeLearningLibrary() {
   }
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-8">
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -490,7 +521,7 @@ export default function YouTubeLearningLibrary() {
       )}
 
       {!selectedChannel ? (
-        <section className="space-y-4">
+        <section className="space-y-6">
           <div className="flex items-end justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold">YouTube-kanalen</h3>
@@ -507,7 +538,7 @@ export default function YouTubeLearningLibrary() {
             </Card>
           ) : (
             <div className="relative -mx-1">
-              <div className="flex gap-5 overflow-x-auto px-1 pb-4 [scrollbar-width:thin]">
+              <div className="flex gap-8 overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
                 {visibleChannels.map((channel) => {
                   const meta = channelMeta[channel.id];
                   const error = channelErrors[channel.id];
@@ -516,9 +547,9 @@ export default function YouTubeLearningLibrary() {
                       key={channel.id}
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-[112px] shrink-0 flex-col items-center text-center transition-transform hover:-translate-y-0.5"
+                      className="group flex w-[148px] shrink-0 flex-col items-center text-center transition-transform hover:-translate-y-0.5"
                     >
-                      <span className="relative mb-2 flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+                      <span className="relative mb-3 flex h-[114px] w-[114px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
                           <img src={meta.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                         ) : error ? (
@@ -526,8 +557,8 @@ export default function YouTubeLearningLibrary() {
                         ) : (
                           <span className="text-sm font-semibold text-muted-foreground">{channel.name.slice(0, 2).toUpperCase()}</span>
                         )}
-                        <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-red-600 text-white">
-                          <Youtube className="h-3 w-3" />
+                        <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-red-600 text-white">
+                          <Youtube className="h-4 w-4" />
                         </span>
                       </span>
                       <span className="line-clamp-2 min-h-10 text-sm font-medium leading-5">{channel.name}</span>
@@ -543,7 +574,7 @@ export default function YouTubeLearningLibrary() {
           </p>
         </section>
       ) : (
-        <section className="space-y-5">
+        <section className="space-y-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
@@ -600,7 +631,7 @@ export default function YouTubeLearningLibrary() {
               ) : filteredVideos.length === 0 ? (
                 <Card className="rounded-2xl"><CardContent className="p-8 text-center text-sm text-muted-foreground">Geen video's die overeenkomen met de gekozen filters.</CardContent></Card>
               ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                   {filteredVideos.map((video) => {
                     const assignedSubjectId = assignedSubjectForVideo(video, selectedChannel);
                     const assignedSubject = subjects.find((subject) => subject.id === assignedSubjectId);
@@ -636,7 +667,7 @@ export default function YouTubeLearningLibrary() {
               )}
             </>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
               <div className="min-w-0 space-y-4">
                 <Button type="button" variant="ghost" className="rounded-full px-3" onClick={() => setSelectedVideo(null)}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Terug naar video's
