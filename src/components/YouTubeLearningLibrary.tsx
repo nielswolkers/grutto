@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -836,13 +837,13 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       </div>}
 
       {!selectedChannel && (
-        <div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+        {createPortal(<div className="fixed right-[112px] top-[32.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+20.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
           <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${headerSearchExpanded ? "w-[220px]" : "w-9"}`}>
             {headerSearchExpanded && <input autoFocus value={headerSearchQuery} onChange={(event) => setHeaderSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); }} placeholder="Zoek lesmateriaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Zoek lesmateriaal" onClick={() => { if (headerSearchExpanded && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); else setHeaderSearchExpanded((open) => !open); }}><Search className="h-4 w-4" /></Button>
           </div>
           <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${showFavoriteVideos ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Favoriete video’s" onClick={() => setShowFavoriteVideos((current) => !current)}><Filter className="h-4 w-4" /></Button>
-        </div>
+        </div>, document.body)}
       )}
 
       {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
@@ -1010,7 +1011,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
                 </div>
-                <div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                {createPortal(<div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
 
                   <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
                   <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
@@ -1020,7 +1021,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                       setChannelSearchOpen((open) => !open);
                     }}><Search className="h-4 w-4" /></Button>
                   </div>
-                </div>
+                </div>, document.body)}
               </div>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">Selecteer een video om in Grutto af te spelen.</p>
@@ -1087,10 +1088,10 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
                 </div>
-                <div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                {createPortal(<div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
                   
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
-                </div>
+                </div>, document.body)}
               </div>
                 <div className="space-y-0">
                   <div className={playerFullscreen
