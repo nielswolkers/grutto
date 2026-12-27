@@ -24,14 +24,35 @@
   }
 }
 
+:root {
+  --grutto-ai-glow-a: rgba(34, 197, 94, 0.88);
+  --grutto-ai-glow-b: rgba(20, 184, 166, 0.84);
+  --grutto-ai-glow-c: rgba(59, 130, 246, 0.9);
+}
+:root[data-theme-color="purple"] {
+  --grutto-ai-glow-a: rgba(59, 130, 246, 0.9);
+  --grutto-ai-glow-b: rgba(124, 58, 237, 0.88);
+  --grutto-ai-glow-c: rgba(168, 85, 247, 0.86);
+}
+:root[data-theme-color="orange"] {
+  --grutto-ai-glow-a: rgba(239, 68, 68, 0.9);
+  --grutto-ai-glow-b: rgba(249, 115, 22, 0.88);
+  --grutto-ai-glow-c: rgba(251, 146, 60, 0.86);
+}
+:root[data-theme-color="yellow"] {
+  --grutto-ai-glow-a: rgba(234, 179, 8, 0.92);
+  --grutto-ai-glow-b: rgba(249, 115, 22, 0.88);
+  --grutto-ai-glow-c: rgba(251, 191, 36, 0.86);
+}
+
 .grutto-ai-launcher-glow,
 .grutto-ai-overlay-glow-source {
   background: conic-gradient(
     from var(--grutto-ai-gradient-angle),
-    rgba(34, 197, 94, 0.88),
-    rgba(20, 184, 166, 0.84),
-    rgba(59, 130, 246, 0.9),
-    rgba(34, 197, 94, 0.88)
+    var(--grutto-ai-glow-a),
+    var(--grutto-ai-glow-b),
+    var(--grutto-ai-glow-c),
+    var(--grutto-ai-glow-a)
   );
   will-change: opacity, filter;
   animation:
