@@ -732,7 +732,7 @@ export default function Ontdekken() {
             expanded={searchExpanded}
             onExpandedChange={setSearchExpanded}
             onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-            placeholder="Zoek gebruikers, communities en posts..."
+            placeholder="Zoek gebruikers en communities..."
             expandedWidth="min(500px, calc(100vw - 48px))"
           />
         </div>
@@ -740,7 +740,8 @@ export default function Ontdekken() {
 
       {activeView === "mijn" ? (
         // My Communities View - New card design grid
-        <div className="space-y-6">
+        <div className="space-y-3">
+          <p className="text-xs font-medium text-muted-foreground">Mijn communities</p>
           {myGroups.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
@@ -777,10 +778,10 @@ export default function Ontdekken() {
           )}
         </div>
       ) : (
-        // Ontdekken View - Communities + Publications Feed
-        <div className="space-y-6">
-          {publicGroups.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="space-y-3">
+          <p className="text-xs font-medium text-muted-foreground">Communities ontdekken</p>
+          {publicGroups.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {publicGroups.map((group) => (
                 <CommunityCard
                   key={group.id}
@@ -795,354 +796,11 @@ export default function Ontdekken() {
                 />
               ))}
             </div>
+          ) : (
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              Er zijn nog geen communities om te ontdekken.
+            </div>
           )}
-
-          {/* Publications Feed - Constrained width */}
-          <div className="max-w-2xl mx-auto">
-            {/* Create Publication */}
-            {user && (
-              <Card className="mb-6">
-                <CardContent className="p-4">
-                  <div className="flex gap-3">
-                    <Avatar className="w-12 h-12 bg-background">
-                      <AvatarImage src={myProfile?.avatar_url || undefined} className="object-cover" />
-                      <AvatarFallback className="bg-muted">
-                        {myProfile ? getInitials(myProfile.display_name || myProfile.full_name) : "?"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <Textarea
-                        placeholder="Deel iets met de community... (Ctrl+V om afbeelding te plakken)"
-                        value={newContent}
-                        onChange={(e) => setNewContent(e.target.value)}
-                        className="min-h-[80px] resize-none border-none shadow-none focus-visible:ring-0 p-0 text-base"
-                      />
-
-                      {/* Image Preview */}
-                      {imagePreview && (
-                        <div className="relative mt-3">
-                          <img
-                            src={imagePreview}
-                            alt="Preview"
-                            className="rounded-xl max-h-64 object-cover"
-                          />
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="absolute top-2 right-2 rounded-full h-8 w-8"
-                            onClick={clearAttachments}
-                          >
-                            <X className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* Video Preview */}
-                      {videoPreview && (
-                        <div className="relative mt-3">
-                          <video
-                            src={videoPreview}
-                            controls
-                            className="rounded-xl max-h-64 w-full"
-                          />
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="absolute top-2 right-2 rounded-full h-8 w-8"
-                            onClick={clearAttachments}
-                          >
-                            <X className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* File Preview */}
-                      {selectedFile && (
-                        <div className="mt-3 flex items-center gap-2 p-3 rounded-xl bg-muted">
-                          <FileText className="w-5 h-5 text-muted-foreground" />
-                          <span className="flex-1 truncate text-sm">{selectedFile.name}</span>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 rounded-full"
-                            onClick={clearAttachments}
-                          >
-                            <X className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* Actions */}
-                      <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                        <div className="flex gap-1">
-                          <input
-                            ref={imageInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageSelect}
-                            className="hidden"
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="rounded-full h-9 w-9"
-                            onClick={() => imageInputRef.current?.click()}
-                          >
-                            <ImageIcon className="w-5 h-5 text-muted-foreground" />
-                          </Button>
-
-                          <input
-                            ref={videoInputRef}
-                            type="file"
-                            accept="video/*"
-                            onChange={handleVideoSelect}
-                            className="hidden"
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="rounded-full h-9 w-9"
-                            onClick={() => videoInputRef.current?.click()}
-                            title="Video uploaden (max 100MB)"
-                          >
-                            <svg className="w-5 h-5 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <rect x="2" y="4" width="20" height="16" rx="2" />
-                              <polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none" />
-                            </svg>
-                          </Button>
-
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            onChange={handleFileSelect}
-                            className="hidden"
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="rounded-full h-9 w-9"
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            <FileText className="w-5 h-5 text-muted-foreground" />
-                          </Button>
-                        </div>
-
-                        <Button
-                          onClick={publishPost}
-                          disabled={isPublishing || (!newContent.trim() && !selectedImage && !selectedFile && !selectedVideo)}
-                          className="rounded-full"
-                        >
-                          {isPublishing ? (
-                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                          ) : (
-                            "Publiceren"
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Publications List */}
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-              </div>
-            ) : publications.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p className="text-lg font-medium">Nog geen publicaties</p>
-                <p className="text-sm">Wees de eerste die iets deelt!</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {publications.map((pub) => (
-                  <Card key={pub.id} className="overflow-hidden">
-                    <CardContent className="p-4">
-                      {/* Header */}
-                      <div className="flex items-start justify-between mb-3">
-                        <button
-                          onClick={() => pub.profile?.username && navigate(`/profiel/${pub.profile.username}`)}
-                          className="flex items-center gap-3 hover:opacity-80 transition-opacity"
-                        >
-                          <Avatar className="w-12 h-12">
-                            {pub.profile?.avatar_url && <AvatarImage src={pub.profile.avatar_url} className="object-cover" />}
-                            <AvatarFallback>
-                              {getInitials(pub.profile?.display_name || pub.profile?.full_name || "?")}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="text-left">
-                            <p className="font-semibold flex items-center">
-                              {pub.profile?.display_name || pub.profile?.full_name}
-                              {pub.profile?.user_id && isUserVerified(pub.profile.user_id) && (
-                                <VerifiedBadge />
-                              )}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              @{pub.profile?.username} • {formatDate(pub.created_at)}
-                            </p>
-                          </div>
-                        </button>
-
-                        {pub.user_id === user?.id && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="rounded-full h-8 w-8">
-                                <MoreHorizontal className="w-4 h-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => setPublicationToDelete(pub)}
-                                className="text-destructive"
-                              >
-                                <Trash2 className="w-4 h-4 mr-2" />
-                                Verwijderen
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </div>
-
-                      {/* Content */}
-                      {pub.content && (
-                        <p className="text-foreground whitespace-pre-wrap mb-3">
-                          <LinkifiedText text={pub.content} />
-                        </p>
-                      )}
-
-                      {/* Image */}
-                      {pub.image_url && (
-                        <img
-                          src={pub.image_url}
-                          alt="Publication"
-                          className="rounded-xl max-h-96 w-full object-cover"
-                        />
-                      )}
-
-                      {/* Video */}
-                      {pub.video_url && (
-                        <video
-                          src={pub.video_url}
-                          controls
-                          className="rounded-xl max-h-96 w-full"
-                        />
-                      )}
-
-                      {/* File */}
-                      {pub.file_url && pub.file_name && (
-                        <a
-                          href={pub.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-3 p-3 rounded-xl bg-muted hover:bg-muted/80 transition-colors"
-                        >
-                          <FileText className="w-5 h-5 text-primary" />
-                          <span className="flex-1 truncate">{pub.file_name}</span>
-                        </a>
-                      )}
-
-                      {/* Comments Section */}
-                      <div className="mt-4 pt-3 border-t">
-                        <button
-                          onClick={() => toggleComments(pub.id)}
-                          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          <span>{pub.comment_count || 0} reacties</span>
-                          {expandedComments.has(pub.id) ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
-                        </button>
-
-                        {expandedComments.has(pub.id) && (
-                          <div className="mt-3 space-y-3">
-                            {/* Comment input */}
-                            {user && (
-                              <div className="flex items-start gap-2">
-                                <Avatar className="w-8 h-8">
-                                  {myProfile?.avatar_url && <AvatarImage src={myProfile.avatar_url} className="object-cover" />}
-                                  <AvatarFallback className="text-xs">
-                                    {myProfile ? getInitials(myProfile.display_name || myProfile.full_name) : "?"}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1 flex gap-2">
-                                  <Input
-                                    placeholder="Schrijf een reactie... 😊"
-                                    value={newComments.get(pub.id) || ""}
-                                    onChange={(e) => setNewComments(prev => new Map(prev).set(pub.id, e.target.value))}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        postComment(pub.id);
-                                      }
-                                    }}
-                                    className="flex-1 h-9 rounded-full text-sm"
-                                  />
-                                  <Button
-                                    size="sm"
-                                    className="rounded-full h-9 w-9 p-0"
-                                    disabled={postingComment === pub.id || !newComments.get(pub.id)?.trim()}
-                                    onClick={() => postComment(pub.id)}
-                                  >
-                                    {postingComment === pub.id ? (
-                                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                    ) : (
-                                      <Send className="w-4 h-4" />
-                                    )}
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Comments list */}
-                            {commentsMap.get(pub.id)?.map((comment) => (
-                              <div key={comment.id} className="flex items-start gap-2">
-                                <Avatar 
-                                  className="w-8 h-8 cursor-pointer"
-                                  onClick={() => comment.profile?.username && navigate(`/profiel/${comment.profile.username}`)}
-                                >
-                                  {comment.profile?.avatar_url && <AvatarImage src={comment.profile.avatar_url} className="object-cover" />}
-                                  <AvatarFallback className="text-xs">
-                                    {getInitials(comment.profile?.display_name || comment.profile?.full_name || "?")}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1 bg-muted rounded-2xl px-3 py-2">
-                                  <p 
-                                    className="text-sm font-medium cursor-pointer hover:underline flex items-center"
-                                    onClick={() => comment.profile?.username && navigate(`/profiel/${comment.profile.username}`)}
-                                  >
-                                    {comment.profile?.display_name || comment.profile?.full_name}
-                                    {comment.profile?.user_id && isUserVerified(comment.profile.user_id) && (
-                                      <VerifiedBadge className="w-4 h-4" />
-                                    )}
-                                  </p>
-                                  <p className="text-sm">{comment.content}</p>
-                                  <p className="text-xs text-muted-foreground mt-1">
-                                    {formatDate(comment.created_at)}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-
-                            {commentsMap.get(pub.id)?.length === 0 && (
-                              <p className="text-sm text-muted-foreground text-center py-2">
-                                Nog geen reacties. Wees de eerste!
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
