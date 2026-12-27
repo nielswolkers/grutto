@@ -139,8 +139,29 @@ export default function GruttoResourceShareDialog({
       // in-app viewer so group members can open the complete shared item.
       if (target === "group" && savedRows?.[0]?.id) {
         const shareId = savedRows[0].id;
-        const shareUrl = `${window.location.origin}/delen/${shareId}`;
         const video = (payload as any)?.video || (payload as any)?.youtube_video || {};
+        const rawChannelUrl = typeof video?.channel_url === "string" ? video.channel_url : "";
+        let channelSlug = "";
+        if (rawChannelUrl) {
+          try {
+            const channelPath = new URL(rawChannelUrl).pathname.split("/").filter(Boolean).pop() || "";
+            channelSlug = channelPath
+              .replace(/^@/, "")
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\\u0300-\\u036f]/g, "")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "");
+          } catch {
+            channelSlug = "";
+          }
+        }
+        // Videos use the exact same /video/:videoId/:channelSlug route as
+        // opening a video from Lesmateriaal. Non-video AI shares retain their
+        // existing in-app shared-resource page.
+        const shareUrl = video?.video_id && channelSlug
+          ? `${window.location.origin}/video/${encodeURIComponent(video.video_id)}/${channelSlug}`
+          : `${window.location.origin}/delen/${shareId}`;
         const messagePreview = Array.isArray((payload as any)?.messages)
           ? (payload as any).messages
               .filter((message: any) => message?.role === "assistant" && typeof message?.content === "string")
