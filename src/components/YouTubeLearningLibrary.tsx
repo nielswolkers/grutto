@@ -51,8 +51,15 @@ type TopicRule = {
 type AssignmentMode = "now" | "video" | "platform";
 type AssignmentDraft = { video: YouTubeVideo; keyword: string; subjectId: string; mode: AssignmentMode };
 
-function functionError(error: any, data: any) {
+async function functionError(error: any, data: any): Promise<string> {
   if (data?.error) return String(data.error);
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const body = await response.clone().json();
+      if (body?.error) return String(body.error);
+    } catch { /* use the standard message below */ }
+  }
   return error?.message || "YouTube kon niet worden geladen.";
 }
 
@@ -176,7 +183,7 @@ export default function YouTubeLearningLibrary() {
       body: { action: "channel", channelDbId: channel.id },
     });
     if (error || data?.error || !data?.channel) {
-      const message = functionError(error, data);
+      const message = await functionError(error, data);
       setChannelErrors((current) => ({ ...current, [channel.id]: message }));
       throw new Error(message);
     }
@@ -243,7 +250,7 @@ export default function YouTubeLearningLibrary() {
       const { data, error } = await supabase.functions.invoke("youtube-library", {
         body: { action: "videos", uploadsPlaylistId: meta.uploadsPlaylistId, pageToken },
       });
-      if (error || data?.error) throw new Error(functionError(error, data));
+      if (error || data?.error) throw new Error(await functionError(error, data));
       const incoming = (data?.videos || []) as YouTubeVideo[];
       setVideos((current) => append
         ? [...current, ...incoming.filter((video) => !current.some((item) => item.videoId === video.videoId))]
