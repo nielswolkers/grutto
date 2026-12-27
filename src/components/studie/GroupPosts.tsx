@@ -119,9 +119,10 @@ interface GroupPostsProps {
   groupId: string;
   isPublicGroup?: boolean;
   isAdmin?: boolean;
+  isOfficialCommunity?: boolean;
 }
 
-export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: GroupPostsProps) {
+export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true, isOfficialCommunity = false }: GroupPostsProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -552,6 +553,10 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
   };
 
   const publishPost = async () => {
+    if (isOfficialCommunity && !["niels", "grutto"].includes((myProfile?.username || "").toLowerCase())) {
+      toast.error("Alleen @niels en @grutto kunnen posten in Grutto Informatie");
+      return;
+    }
     if (!user || (!newContent.trim() && !selectedImage && !selectedVideo && !selectedFile)) {
       toast.error("Voeg tekst, een afbeelding, video of bestand toe");
       return;
@@ -997,8 +1002,10 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
     );
   }
 
-  // Determine if user can post (for public groups: only admins, for private groups: everyone)
-  const canPost = !isPublicGroup || isAdmin;
+  // Grutto Informatie is an official announcement channel: only @niels and @grutto can publish.
+  const canPost = isOfficialCommunity
+    ? ["niels", "grutto"].includes((myProfile?.username || "").toLowerCase())
+    : (!isPublicGroup || isAdmin);
 
   return (
     <div className="space-y-4 max-w-[80%] mx-auto">
@@ -1154,13 +1161,21 @@ export function GroupPosts({ groupId, isPublicGroup = false, isAdmin = true }: G
         </Card>
       )}
 
-      {/* Poll Creation Dialog */}
-      <CreatePollDialog
-        groupId={groupId}
-        open={showPollDialog}
-        onOpenChange={setShowPollDialog}
-        onPollCreated={loadPolls}
-      />
+      {/* Poll creation is only available to users allowed to publish in this community. */}
+      {canPost && (
+        <CreatePollDialog
+          groupId={groupId}
+          open={showPollDialog}
+          onOpenChange={setShowPollDialog}
+          onPollCreated={loadPolls}
+        />
+      )}
+
+      {isOfficialCommunity && !canPost && (
+        <p className="text-center text-sm text-muted-foreground py-3">
+          Alleen @niels en @grutto kunnen berichten plaatsen in deze community.
+        </p>
+      )}
 
       {/* Polls */}
       {polls.map((poll) => (
