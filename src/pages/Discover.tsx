@@ -192,7 +192,7 @@ export default function Discover() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("materials")}
+              onClick={() => navigate("/lesmateriaal")}
               aria-pressed={activeTab === "materials"}
               className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "materials" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
@@ -269,7 +269,7 @@ export default function Discover() {
         </div>
       )}
 
-      {activeTab === "materials" && <YouTubeLearningLibrary />}
+      {activeTab === "materials" && <div className="hidden"><YouTubeLearningLibrary /></div>}
     </div>
   );
 }
