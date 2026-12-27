@@ -759,8 +759,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               ) : (
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                   {filteredVideos.map((video) => {
-                    const assignedSubjectId = assignedSubjectForVideo(video, selectedChannel);
-                    const assignedSubject = subjects.find((subject) => subject.id === assignedSubjectId);
                     return (
                       <Card key={video.videoId} className="group overflow-hidden rounded-2xl">
                         <button type="button" onClick={() => { setSelectedVideo(video); setPlayerStarted(false); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
@@ -771,7 +769,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                           <CardContent className="p-4">
                             <h5 className="line-clamp-2 text-sm font-semibold leading-5">{video.title}</h5>
                             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">{formatDate(video.publishedAt) && <><Clock3 className="h-3 w-3" />{formatDate(video.publishedAt)}</>}</div>
-                            {assignedSubject && <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{assignedSubject.emoji} {assignedSubject.name}</span>}
                           </CardContent>
                         </button>
                         <div className="flex items-center justify-end border-t px-3 py-2">
