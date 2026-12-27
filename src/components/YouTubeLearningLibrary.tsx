@@ -426,7 +426,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       setLoadingMore(false);
       if (append) pageRequestInFlight.current = false;
     }
-  }, []);
+  }, [videos]);
 
   const openChannel = async (channel: YouTubeChannel) => {
     setSelectedChannelId(channel.id);
