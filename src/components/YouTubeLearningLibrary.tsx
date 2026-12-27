@@ -151,9 +151,10 @@ export default function YouTubeLearningLibrary() {
     (async () => {
       setLoadingSubjects(true);
       try {
-        const [subjectsResult, currentCourses] = await Promise.all([
+        const [subjectsResult, currentCourses, yearResult] = await Promise.all([
           supabase.from("subjects").select("id,name,emoji,color,sort_order,source").eq("user_id", user.id).order("sort_order"),
           getCurrentMagisterCourses(user.id),
+          supabase.from("magister_years").select("label,class_label,begin_date,end_date").eq("user_id", user.id),
         ]);
         if (subjectsResult.error) throw subjectsResult.error;
         if (!cancelled) {
@@ -178,6 +179,7 @@ export default function YouTubeLearningLibrary() {
                   && !activeMagisterCanonicalNames.has(subjectKey(subject.name));
               });
           setSubjects(visible);
+          setExamLevel(inferExamLevelFromMagisterYears((yearResult.data || []) as any[]));
         }
       } catch (error) {
         console.error("YouTube-vakken ophalen mislukt:", error);
