@@ -900,7 +900,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   // The standalone /grutto-ai route has its own full-page interface and persistent history.
   if (location.pathname === "/grutto-ai") return null;
 
-  const launcherHidden = hiddenActivities.length > 0;
+  const isCommunityDetailPage = location.pathname.startsWith("/community/");
+  const launcherHidden = hiddenActivities.length > 0 || isCommunityDetailPage;
 
   return (
     <>
@@ -913,7 +914,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
         onClick={() => setOpen(true)}
         initial={activationKey > 0 ? { scale: 0.001, opacity: 0 } : false}
         animate={{ scale: launcherHidden ? 0.001 : 1, opacity: launcherHidden ? 0 : 1 }}
-        transition={{ duration: 0.62, ease: [0.18, 1, 0.3, 1] }}
+        transition={{ duration: 0.48, ease: [0.18, 1, 0.3, 1] }}
         style={{ transformOrigin: "center center", pointerEvents: launcherHidden ? "none" : "auto" }}
         className="fixed right-8 top-6 max-sm:right-[calc(env(safe-area-inset-right)+12px)] max-sm:top-[calc(env(safe-area-inset-top)+12px)] z-[65] flex h-[63px] w-[63px] shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
