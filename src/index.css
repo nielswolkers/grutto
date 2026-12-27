@@ -590,13 +590,12 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
 
 
 /* Selected app palette drives the desktop and mobile navigation surfaces. */
-:root[data-theme-color="red"] { --sidebar-accent: 0 65% 94%; --sidebar-accent-foreground: 0 55% 30%; --grutto-logo-filter: hue-rotate(215deg) saturate(1.12); }
-:root[data-theme-color="pink"] { --sidebar-accent: 333 65% 94%; --sidebar-accent-foreground: 333 55% 32%; --grutto-logo-filter: hue-rotate(188deg) saturate(1.08); }
-:root[data-theme-color="blue"] { --sidebar-accent: 215 65% 93%; --sidebar-accent-foreground: 215 55% 30%; --grutto-logo-filter: hue-rotate(70deg) saturate(1.08); }
-:root[data-theme-color="purple"] { --sidebar-accent: 267 55% 94%; --sidebar-accent-foreground: 267 48% 32%; --grutto-logo-filter: hue-rotate(122deg) saturate(1.08); }
-:root[data-theme-color="yellow"] { --sidebar-accent: 43 85% 92%; --sidebar-accent-foreground: 38 75% 25%; --grutto-logo-filter: hue-rotate(258deg) saturate(1.18); }
-:root[data-theme-color="orange"] { --sidebar-accent: 24 85% 94%; --sidebar-accent-foreground: 24 70% 28%; --grutto-logo-filter: hue-rotate(239deg) saturate(1.12); }
-.grutto-brand-logo { filter: var(--grutto-logo-filter, none); }
+:root[data-theme-color="red"] { --sidebar-accent: 0 65% 94%; --sidebar-accent-foreground: 0 55% 30%; }
+:root[data-theme-color="pink"] { --sidebar-accent: 333 65% 94%; --sidebar-accent-foreground: 333 55% 32%; }
+:root[data-theme-color="blue"] { --sidebar-accent: 215 65% 93%; --sidebar-accent-foreground: 215 55% 30%; }
+:root[data-theme-color="purple"] { --sidebar-accent: 267 55% 94%; --sidebar-accent-foreground: 267 48% 32%; }
+:root[data-theme-color="yellow"] { --sidebar-accent: 43 85% 92%; --sidebar-accent-foreground: 38 75% 25%; }
+:root[data-theme-color="orange"] { --sidebar-accent: 24 85% 94%; --sidebar-accent-foreground: 24 70% 28%; }
 
 /* Older screens still use Tailwind's literal green/emerald button classes.
    Recolor those actions without changing neutral surfaces or status indicators. */
