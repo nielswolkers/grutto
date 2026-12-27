@@ -547,7 +547,7 @@ export default function CommunityPage() {
           )}
 
           {/* Settings for owner */}
-          {isOwner && (
+          {isAdmin && (
             <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="icon" className="rounded-full">
