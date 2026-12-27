@@ -157,32 +157,9 @@ export default function Ontdekken() {
   const isGroupVerified = (groupId: string) => verifiedGroupIds.includes(groupId);
 
   useEffect(() => {
-    if (activeView === "ontdekken") loadPublications();
-    loadMyProfile();
     loadMyGroups();
     loadPublicGroups();
-
-    const channel = supabase
-      .channel("publications-realtime")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "publications",
-        },
-        () => {
-          if (activeView === "ontdekken") {
-            loadPublications();
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [activeView, user]);
+  }, [user]);
 
   // Handle navigation with openCommunityId state - redirect to community page
   useEffect(() => {
