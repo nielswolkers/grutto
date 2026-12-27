@@ -237,15 +237,22 @@ Deno.serve(async (req: Request) => {
           channels: channels.map((channel) => ({ channelDbId: channel.id, error: "YOUTUBE_API_KEY ontbreekt." })),
         }, 503);
       }
-      const resolved: any[] = [];
-      for (const channel of channels) {
-        const result = await resolveChannel(channel);
-        if ((result as any).error) {
-          resolved.push({ channelDbId: channel.id, error: (result as any).error });
-        } else {
-          resolved.push({ channelDbId: channel.id, channel: (result as any).channel });
+      // Resolve channels concurrently. Sequential lookups made the catalogue
+      // appear frozen while every channel waited for a separate Google request.
+      const resolved = await Promise.all(channels.map(async (channel) => {
+        try {
+          const result = await resolveChannel(channel);
+          if ((result as any).error) {
+            return { channelDbId: channel.id, error: (result as any).error };
+          }
+          return { channelDbId: channel.id, channel: (result as any).channel };
+        } catch (error) {
+          return {
+            channelDbId: channel.id,
+            error: error instanceof Error ? error.message : "YouTube-kanaal ophalen mislukt.",
+          };
         }
-      }
+      }));
       return json({ channels: resolved });
     }
 
