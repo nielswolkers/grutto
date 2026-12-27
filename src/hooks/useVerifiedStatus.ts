@@ -64,7 +64,7 @@ export function useVerifiedGroups() {
           supabase
             .from('study_groups')
             .select('id')
-            .eq('name', 'Grutto Informatie')
+            .eq('id', '678ad24b-273f-4f42-802e-2566470148c9')
             .maybeSingle(),
         ]);
 
