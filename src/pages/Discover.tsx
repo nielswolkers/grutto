@@ -145,6 +145,7 @@ export default function Discover() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [pinningAppId, setPinningAppId] = useState<string | null>(null);
+  const [isInChannel, setIsInChannel] = useState(false);
 
   const togglePinned = async (appId: string) => {
     if (!orderLoaded || pinningAppId) return;
@@ -172,6 +173,7 @@ export default function Discover() {
 
   return (
     <div className="w-full">
+      {!isInChannel && (
       <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
         <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
 
@@ -213,6 +215,7 @@ export default function Discover() {
           />
         </div>
       </div>
+      )}
 
       {activeTab === "apps" && (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -272,7 +275,7 @@ export default function Discover() {
         </div>
       )}
 
-      {activeTab === "materials" && <YouTubeLearningLibrary embedded />}
+      {activeTab === "materials" && <YouTubeLearningLibrary embedded onDetailViewChange={setIsInChannel} />}
 
 
       
