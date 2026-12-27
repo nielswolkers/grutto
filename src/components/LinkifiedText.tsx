@@ -62,7 +62,12 @@ export function LinkifiedText({ text, className = "" }: LinkifiedTextProps) {
       let internalPath: string | null = null;
       try {
         const parsedUrl = new URL(href, window.location.origin);
-        if (parsedUrl.origin === window.location.origin) {
+        const isGruttoVideoRoute = /^\/video\/[A-Za-z0-9_-]{11}\/[^/]+\/?$/.test(parsedUrl.pathname);
+        // Shared video URLs can contain the production hostname while the app
+        // is running on a preview, custom domain, or desktop webview origin.
+        // Treat the canonical Grutto player route as an in-app route regardless
+        // of hostname so it never opens an external tab/window.
+        if (parsedUrl.origin === window.location.origin || isGruttoVideoRoute) {
           internalPath = `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
         }
       } catch {
