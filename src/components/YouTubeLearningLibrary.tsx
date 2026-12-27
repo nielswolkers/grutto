@@ -280,9 +280,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const currentMeta = selectedChannelId ? channelMeta[selectedChannelId] : null;
 
   useEffect(() => {
-    onDetailViewChange?.(Boolean(selectedChannelId));
+    onDetailViewChange?.(Boolean(selectedChannelId || selectedVideo));
     return () => onDetailViewChange?.(false);
-  }, [selectedChannelId, onDetailViewChange]);
+  }, [selectedChannelId, selectedVideo, onDetailViewChange]);
   const visibleChannels = useMemo(() => {
     if (!selectedSubjectId) return channels;
     const selected = subjects.find((subject) => subject.id === selectedSubjectId);
