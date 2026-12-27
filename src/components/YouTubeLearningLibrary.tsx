@@ -554,12 +554,13 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
 
   const channelSlug = (channel: YouTubeChannel, meta?: ChannelMeta) => {
     const raw = meta?.customUrl || channel.youtube_username || channel.name;
-    return normalise(raw.replace(/^\\/@?/, "").replace(/^@/, "")).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return normalise(raw.replace(/^\/@?/, "").replace(/^@/, "")).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   };
 
   const openChannel = async (channel: YouTubeChannel, updateUrl = true) => {
     setSelectedChannelId(channel.id);
     setSelectedVideo(null);
+    if (updateUrl) navigate("/" + channelSlug(channel, channelMeta[channel.id]));
     setSearchedVideos([]); setSearchNextPageToken(null);
     setChannelSearchOpen(false);
     setSearchText("");
@@ -568,11 +569,43 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     setTranscriptName("");
     try {
       const meta = channelMeta[channel.id] || await loadChannelMeta(channel);
+      if (updateUrl) navigate("/" + channelSlug(channel, meta));
       await loadVideos(meta);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Dit YouTube-kanaal kon niet worden geopend.");
     }
   };
+
+  const deepLinkOpened = useRef("");
+  useEffect(() => {
+    if (!channels.length) return;
+    const parts = location.pathname.split("/").filter(Boolean);
+    const isVideoRoute = parts[0] === "video" && parts.length >= 3;
+    const slug = isVideoRoute ? parts[2] : parts[0];
+    if (!slug || slug === "lesmateriaal") return;
+    const target = channels.find((channel) => {
+      const candidates = [
+        channelSlug(channel),
+        channel.youtube_username?.replace(/^@/, "").toLowerCase(),
+        channel.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+      ].filter(Boolean);
+      return candidates.includes(slug.toLowerCase());
+    });
+    if (!target || selectedChannelId === target.id) return;
+    if (deepLinkOpened.current === location.pathname) return;
+    deepLinkOpened.current = location.pathname;
+    void openChannel(target, false);
+  }, [channels, location.pathname, selectedChannelId]);
+
+  useEffect(() => {
+    const parts = location.pathname.split("/").filter(Boolean);
+    if (parts[0] !== "video" || !parts[1] || !selectedChannelId || !videos.length) return;
+    const match = videos.find((video) => video.videoId === parts[1]);
+    if (match) {
+      setSelectedVideo(match);
+      setPlayerStarted(false);
+    }
+  }, [location.pathname, selectedChannelId, videos]);
 
   const clearVideoContext = useCallback(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
@@ -956,7 +989,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
                 </div>
-                <div className="fixed right-[112px] top-[32.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+20.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                <div className="fixed right-[112px] top-[34.5px] z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+22.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
 
                   <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
                   <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
