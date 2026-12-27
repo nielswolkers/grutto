@@ -169,7 +169,7 @@ async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
   url.searchParams.set("playlistId", uploadsPlaylistId);
   url.searchParams.set("maxResults", "50");
   url.searchParams.set("key", apiKey);
-  if (pageToken && /^[A-Za-z0-9_-]{1,512}$/.test(pageToken)) url.searchParams.set("pageToken", pageToken);
+  if (pageToken && pageToken.length <= 2048 && !/[\\u0000-\\u001f\\u007f]/.test(pageToken)) url.searchParams.set("pageToken", pageToken);
 
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({}));
