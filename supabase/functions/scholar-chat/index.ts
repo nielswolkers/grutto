@@ -1885,7 +1885,7 @@ Deno.serve(async (req) => {
     // serial database/API waits for broad personal-data questions.
     const autoContextStartedAt = performance.now();
     const autoContext: any[] = [];
-    const autoContextRequests = getAutoContextRequests(prompt, appContext, examContext);
+    const autoContextRequests = youtubeMode ? [] : getAutoContextRequests(prompt, appContext, examContext);
     if (autoContextRequests.length) setProgress(progressLabelForAutoContext(autoContextRequests, prompt, String(appContext?.pathname || "")));
     const autoContextResults = await Promise.all(autoContextRequests.map(async (request) => {
       try {
@@ -1942,7 +1942,9 @@ Deno.serve(async (req) => {
     }
 
     // Load server-maintained behavior rules and semantic/keyword knowledge before answering.
-    const aiSystemContext = await loadAiKnowledgeAndRules(db, prompt);
+    const aiSystemContext = youtubeMode
+      ? { rules: [], knowledge: [], embedding_error: null, knowledge_error: null }
+      : await loadAiKnowledgeAndRules(db, prompt);
     if (aiSystemContext.rules.length) {
       convo.splice(1, 0, {
         role: "system",
@@ -2038,10 +2040,12 @@ Deno.serve(async (req) => {
       const aiJson = await cloudflareChat({
         messages: convo,
         sessionAffinity,
-        tools: isLastRound ? undefined : TOOLS,
+        tools: isLastRound ? undefined : youtubeMode
+          ? TOOLS.filter((tool: any) => ["create_study_set", "start_exam_practice"].includes(tool.function?.name))
+          : TOOLS,
         tool_choice: isLastRound ? undefined : (round === 0 && forceExamPractice
           ? { type: "function", function: { name: "start_exam_practice" } }
-          : round === 0 && forceStudySetCreation
+          : round === 0 && forceStudySetCreation && (!youtubeMode || Boolean(youtubeTranscript))
             ? { type: "function", function: { name: "create_study_set" } }
             : "auto"),
       });
@@ -2070,7 +2074,10 @@ Deno.serve(async (req) => {
           const startedAt = performance.now();
           if (item.parseError) return { ...item, result: { error: item.parseError } };
           try {
-            const result = await runTool(item.name, item.args, userId, whiteboard, examContext);
+            if (youtubeMode && item.name === "start_exam_practice" && (!item.args?.level || !item.args?.subject || !item.args?.topic)) {
+              return { ...item, result: { error: "Voor Oefenen vanuit een video moet de gebruiker zelf niveau (HAVO/VWO), vak en thema noemen. Vraag dit eerst en probeer daarna opnieuw." } };
+            }
+            const result = await runTool(item.name, item.args, userId, youtubeMode ? null : whiteboard, youtubeMode ? null : examContext, youtubeMode);
             console.info(JSON.stringify({
               event: "grutto_ai_tool_latency", tool: item.name,
               duration_ms: Math.round(performance.now() - startedAt),
@@ -2184,8 +2191,12 @@ Deno.serve(async (req) => {
 
       payload.intro = stripUiMarkup(payload.intro) || "";
       payload.comparison = stripUiMarkup(payload.comparison) || "";
-      payload.data_cards = Array.isArray(payload.data_cards) ? payload.data_cards : [];
-      payload.charts = Array.isArray(payload.charts) ? payload.charts : [];
+      payload.data_cards = youtubeMode ? [] : (Array.isArray(payload.data_cards) ? payload.data_cards : []);
+      payload.charts = youtubeMode ? [] : (Array.isArray(payload.charts) ? payload.charts : []);
+      if (youtubeMode) {
+        payload.results = [];
+        payload.comparison = "";
+      }
       if (gradePresentation.status !== "not_requested") {
         payload.data_cards = gradePresentation.data_cards;
         payload.charts = gradePresentation.charts;
@@ -2208,7 +2219,7 @@ Deno.serve(async (req) => {
       }
       payload.app_action = appAction;
       payload.followUps = Array.isArray(payload.followUps) ? payload.followUps.map(stripUiMarkup).filter(Boolean).slice(0,3) : [];
-      payload.results = Array.isArray(payload.results) ? payload.results.map((r: any) => {
+      payload.results = youtubeMode ? [] : (Array.isArray(payload.results) ? payload.results.map((r: any) => {
         const link = normalizeUrl(stripUiMarkup(r.link));
         const host = hostnameOf(link);
         const match = allResults.find((c) => (c.link || "").toLowerCase() === link.toLowerCase()) || allResults.find((c) => (c.title || "").toLowerCase() === String(r.title || "").toLowerCase());
@@ -2228,10 +2239,10 @@ Deno.serve(async (req) => {
         return { ...r, title, authors, year, venue, link, reason: stripUiMarkup(r.reason), citation, published_date, updated_date,
           favicon: match?.favicon ?? (host ? `https://www.google.com/s2/favicons?domain=${host}&sz=64` : null),
           source, open_access: access === "open", access, kind, _weight: weight };
-      }).filter((r: any) => r.title && r.link) : [];
+      }).filter((r: any) => r.title && r.link) : []);
 
       // ===== #5: Validate links =====
-      if (payload.results.length) {
+      if (!youtubeMode && payload.results.length) {
         const validated = await validateResults(payload.results);
         payload.results = validated;
       }
@@ -2256,7 +2267,7 @@ Deno.serve(async (req) => {
         payload.intro = "Ik heb nog geen studieset opgeslagen: de aanmaakactie is niet door de database bevestigd. Geef eventueel het gewenste vak erbij, dan kan ik de set aan het juiste vak koppelen.";
       }
 
-      if (!/(?:中文|汉语|chinese|in het chinees|in het engels|in english|answer in english)/i.test(prompt)) {
+      if (!youtubeMode && !/(?:中文|汉语|chinese|in het chinees|in het engels|in english|answer in english)/i.test(prompt)) {
         await enforceDutchResponse(payload, requestUsage, sessionAffinity);
       }
 
