@@ -240,51 +240,70 @@ export default function Ontdekken() {
   };
 
   const loadPublicGroups = async () => {
-    // Exclude every community the current user already has access to:
-    // accepted members, owners, and explicitly assigned admins.
-    const [membershipsResult, ownedResult, adminsResult] = user
-      ? await Promise.all([
-          supabase
-            .from("group_members")
-            .select("group_id")
-            .eq("user_id", user.id)
-            .eq("status", "accepted"),
-          supabase
-            .from("study_groups")
-            .select("id")
-            .eq("owner_id", user.id),
-          supabase
-            .from("group_admins")
-            .select("group_id")
-            .eq("user_id", user.id),
-        ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+    // Never show a community until membership, ownership and admin access
+    // have all been checked successfully for the signed-in user.
+    if (!user) {
+      setPublicGroups([]);
+      return;
+    }
+
+    const [membershipsResult, ownedResult, adminsResult] = await Promise.all([
+      supabase
+        .from("group_members")
+        .select("group_id")
+        .eq("user_id", user.id)
+        .eq("status", "accepted"),
+      supabase
+        .from("study_groups")
+        .select("id")
+        .eq("owner_id", user.id),
+      supabase
+        .from("group_admins")
+        .select("group_id")
+        .eq("user_id", user.id),
+    ]);
+
+    const membershipError = membershipsResult.error || ownedResult.error || adminsResult.error;
+    if (membershipError) {
+      console.error("Could not verify community memberships before Discover:", {
+        memberships: membershipsResult.error,
+        owned: ownedResult.error,
+        admins: adminsResult.error,
+      });
+      // Fail closed: showing a joined community is worse than showing an
+      // empty Discover list when Supabase cannot verify the user's access.
+      setPublicGroups([]);
+      toast.error("Je lidmaatschappen konden niet worden gecontroleerd");
+      return;
+    }
 
     const joinedIds = new Set<string>([
-      ...(membershipsResult.data || []).map((membership: any) => membership.group_id),
-      ...(ownedResult.data || []).map((group: any) => group.id),
-      ...(adminsResult.data || []).map((admin: any) => admin.group_id),
+      ...(membershipsResult.data || []).map(membership => membership.group_id),
+      ...(ownedResult.data || []).map(group => group.id),
+      ...(adminsResult.data || []).map(admin => admin.group_id),
     ]);
 
     const { data, error } = await supabase
       .from("study_groups")
       .select("id, name, avatar_url, banner_url, bio, owner_id, is_public")
       .eq("is_public", true)
-      .order("created_at", { ascending: false })
-      .limit(48);
+      .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Failed to load public communities:", error);
+      setPublicGroups([]);
       toast.error("Kon communities niet laden");
       return;
     }
 
+    // Filter the complete public result, not a limited page that may be
+    // dominated by communities the user already belongs to.
     const discoverableGroups = (data || []).filter(group => !joinedIds.has(group.id));
     const enrichedGroups: StudyGroup[] = [];
     for (const group of discoverableGroups) {
       const { count } = await supabase
         .from("group_members")
-        .select("*", { count: 'exact', head: true })
+        .select("*", { count: "exact", head: true })
         .eq("group_id", group.id)
         .eq("status", "accepted");
       enrichedGroups.push({
