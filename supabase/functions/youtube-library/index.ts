@@ -27,10 +27,22 @@ function thumbnailUrl(thumbnails: any): string | null {
     || null;
 }
 
-async function loadChannelConfig(channelDbId: string): Promise<ChannelRow | null> {
+function userScopedRestHeaders(req: Request): HeadersInit {
+  const apiKey = req.headers.get("apikey")
+    || Deno.env.get("SUPABASE_ANON_KEY")
+    || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const authorization = req.headers.get("authorization");
+  if (!apiKey || !authorization) {
+    throw new Error("De geauthenticeerde Supabase-verbinding ontbreekt. Meld je opnieuw aan en probeer opnieuw.");
+  }
+  // Forward the signed-in user's JWT so the existing authenticated SELECT
+  // policy on youtube_channels applies. No service-role key is needed here.
+  return { apikey: apiKey, Authorization: authorization };
+}
+
+async function loadChannelConfig(channelDbId: string, req: Request): Promise<ChannelRow | null> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) throw new Error("Supabase serverconfiguratie ontbreekt.");
+  if (!supabaseUrl) throw new Error("SUPABASE_URL ontbreekt in de Edge Function-configuratie.");
 
   const query = new URLSearchParams({
     select: "id,name,youtube_username,youtube_url,youtube_channel_id",
@@ -38,18 +50,20 @@ async function loadChannelConfig(channelDbId: string): Promise<ChannelRow | null
     limit: "1",
   });
   const response = await fetch(`${supabaseUrl}/rest/v1/youtube_channels?${query}`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    headers: userScopedRestHeaders(req),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error("De YouTube-kanaalcatalogus kon niet worden gelezen.");
+  if (!response.ok) {
+    const details = await response.text().catch(() => "");
+    throw new Error(`Kanaalcatalogus ophalen mislukt (HTTP ${response.status}). ${details.slice(0, 180)}`);
+  }
   const rows = await response.json();
   return Array.isArray(rows) && rows[0] ? rows[0] as ChannelRow : null;
 }
 
-async function loadChannelConfigs(channelDbIds: string[]): Promise<ChannelRow[]> {
+async function loadChannelConfigs(channelDbIds: string[], req: Request): Promise<ChannelRow[]> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) throw new Error("Supabase serverconfiguratie ontbreekt.");
+  if (!supabaseUrl) throw new Error("SUPABASE_URL ontbreekt in de Edge Function-configuratie.");
 
   const ids = channelDbIds.filter((id) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id),
@@ -61,10 +75,13 @@ async function loadChannelConfigs(channelDbIds: string[]): Promise<ChannelRow[]>
     id: `in.(${ids.join(",")})`,
   });
   const response = await fetch(`${supabaseUrl}/rest/v1/youtube_channels?${query}`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    headers: userScopedRestHeaders(req),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error("De YouTube-kanaalcatalogus kon niet worden gelezen.");
+  if (!response.ok) {
+    const details = await response.text().catch(() => "");
+    throw new Error(`Kanaalcatalogus ophalen mislukt (HTTP ${response.status}). ${details.slice(0, 180)}`);
+  }
   return await response.json() as ChannelRow[];
 }
 
@@ -202,7 +219,7 @@ Deno.serve(async (req: Request) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(channelDbId)) {
         return json({ error: "Ongeldig kanaal." }, 400);
       }
-      const channel = await loadChannelConfig(channelDbId);
+      const channel = await loadChannelConfig(channelDbId, req);
       if (!channel) return json({ error: "Kanaal bestaat niet in de Grutto-catalogus." }, 404);
       const result = await resolveChannel(channel);
       if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
@@ -212,7 +229,7 @@ Deno.serve(async (req: Request) => {
     if (body.action === "channels") {
       const ids = Array.isArray(body.channelDbIds) ? body.channelDbIds.map(String) : [];
       if (ids.length > 30) return json({ error: "Vraag maximaal 30 kanalen tegelijk op." }, 400);
-      const channels = await loadChannelConfigs(ids);
+      const channels = await loadChannelConfigs(ids, req);
       const apiKey = Deno.env.get("YOUTUBE_API_KEY");
       if (!apiKey) {
         return json({
@@ -243,6 +260,6 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Onbekende fout";
     console.error("youtube-library error:", message);
-    return json({ error: "YouTube-integratie is tijdelijk niet beschikbaar." }, 500);
+    return json({ error: `YouTube-integratie: ${message.slice(0, 300)}` }, 500);
   }
 });
