@@ -553,7 +553,7 @@ export function Sidebar() {
                     to={item.to}
                     onClick={() => setMobileMoreOpen(false)}
                     className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
-                    activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
+                    activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/25"
                   >
                     <Icon className="h-5 w-5" />
                     <span className="max-w-full truncate">{item.label}</span>
@@ -564,7 +564,7 @@ export function Sidebar() {
                 to="/meldingen"
                 onClick={() => setMobileMoreOpen(false)}
                 className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
-                activeClassName="bg-accent text-accent-foreground ring-1 ring-primary/25"
+                activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/25"
               >
                 <span className="relative"><Bell className="h-5 w-5" /><NotificationBadge collapsed /></span>
                 <span>Meldingen</span>
