@@ -7,8 +7,8 @@ import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  ArrowLeft, Check, ChevronDown, Clock3, Filter,
-  Loader2, Play, Search, Share2, Sparkles, Tag, Upload, Youtube,
+  ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
+  Share2, Sparkles, Star, Tag, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -106,6 +106,13 @@ function videoMatchesRule(video: YouTubeVideo, rule: TopicRule) {
   const keyword = normalise(rule.keyword || "");
   if (!keyword) return false;
   return normalise(video.title + " " + video.description).includes(keyword);
+}
+
+function YouTubeMark({ className = "" }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} aria-label="YouTube" role="img">
+    <path fill="#FF0033" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/>
+    <path fill="#fff" d="m9.6 15.8 6.2-3.8-6.2-3.8v7.6Z"/>
+  </svg>;
 }
 
 export default function YouTubeLearningLibrary() {
@@ -495,7 +502,7 @@ export default function YouTubeLearningLibrary() {
       {!selectedChannel && <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Videolessen</h2>
+            
 
           </div>
 
@@ -561,7 +568,7 @@ export default function YouTubeLearningLibrary() {
             </Card>
           ) : (
             <div className="relative -mx-1">
-              <div className="flex gap-[35px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
+              <div className="flex gap-[28px] overflow-x-auto px-2 pb-5 [scrollbar-width:thin]">
                 {visibleChannels.map((channel) => {
                   const meta = channelMeta[channel.id];
                   const error = channelErrors[channel.id];
@@ -570,21 +577,19 @@ export default function YouTubeLearningLibrary() {
                       key={channel.id}
                       type="button"
                       onClick={() => void openChannel(channel)}
-                      className="group flex w-[205px] shrink-0 flex-col items-center rounded-[26px] border bg-card p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      className="group flex w-[174px] shrink-0 flex-col items-center rounded-[23px] border bg-card p-2.5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
-                      <span className="relative mb-3 flex h-[171px] w-[171px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
+                      <span className="relative mb-3 flex h-[137px] w-[137px] items-center justify-center overflow-hidden rounded-full border bg-muted shadow-sm transition-shadow group-hover:shadow-md">
                         {meta?.thumbnailUrl ? (
                           <img src={meta.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                         ) : error ? (
-                          <Youtube className="h-8 w-8 text-red-500" />
+                          <YouTubeMark className="h-8 w-8" />
                         ) : (
                           <span className="text-sm font-semibold text-muted-foreground">{channel.name.slice(0, 2).toUpperCase()}</span>
                         )}
-                        <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-red-600 text-white">
-                          <Youtube className="h-4 w-4" />
-                        </span>
+                        
                       </span>
-                      <span className="line-clamp-2 min-h-10 text-sm font-medium leading-5">{channel.name}</span>
+                      <span className="line-clamp-2 min-h-10 text-[17px] font-medium leading-6">{channel.name}</span>
                       <span className="mt-0.5 max-w-full truncate text-xs text-muted-foreground">{channelHandle(channel, meta)}</span>
                     </button>
                   );
@@ -596,31 +601,18 @@ export default function YouTubeLearningLibrary() {
         </section>
       ) : (
         <section className="space-y-7">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 shrink-0 rounded-full"
-              onClick={() => {
-                setSelectedChannelId(null);
-                setSelectedVideo(null);
-                setVideos([]);
-                clearVideoContext();
-              }}
-              aria-label="Terug naar kanalen"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />}
-            <div className="min-w-0">
-              <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
-              <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
-            </div>
-          </div>
-
           {!selectedVideo ? (
             <>
+              <div className="flex items-center gap-3">
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
+                  setSelectedChannelId(null); setSelectedVideo(null); setVideos([]); clearVideoContext();
+                }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
+                {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />}
+                <div className="min-w-0">
+                  <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
+                  <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
+                </div>
+              </div>
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                   <h4 className="font-semibold">Alle video's</h4>
@@ -683,11 +675,25 @@ export default function YouTubeLearningLibrary() {
               )}
             </>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
-              <div className="min-w-0 space-y-4">
-                <Button type="button" variant="ghost" className="rounded-full px-3" onClick={() => setSelectedVideo(null)}>
-                  <ArrowLeft className="mr-2 h-4 w-4" /> Terug naar video's
-                </Button>
+            <div className="min-w-0 space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setSelectedVideo(null)} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
+                  {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />}
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{currentMeta?.title || selectedChannel.name}</p><p className="text-xs text-muted-foreground">Videoles</p></div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                  <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => {
+                    const key = "grutto_saved_youtube_videos";
+                    const current = JSON.parse(localStorage.getItem(key) || "[]");
+                    const exists = current.some((item: any) => item.videoId === selectedVideo.videoId);
+                    const next = exists ? current.filter((item: any) => item.videoId !== selectedVideo.videoId) : [...current, { videoId: selectedVideo.videoId, title: selectedVideo.title, channel: currentMeta?.title || selectedChannel.name, url: "https://www.youtube.com/watch?v=" + selectedVideo.videoId }];
+                    localStorage.setItem(key, JSON.stringify(next));
+                    toast.success(exists ? "Video verwijderd uit bewaard" : "Video bewaard");
+                  }}><Star className="mr-1.5 h-4 w-4" /> Bewaar</Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
+                </div>
+              </div>
                 <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm">
                   <iframe
                     title={selectedVideo.title}
@@ -705,15 +711,7 @@ export default function YouTubeLearningLibrary() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" className="rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
-                  <button
-                    type="button"
-                    onClick={() => setShareOpen(true)}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-border/80 bg-background/85 px-4 text-sm font-medium shadow-[0_6px_20px_rgba(15,23,42,0.08)] backdrop-blur transition hover:bg-muted/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label="Deel video binnen Grutto"
-                    title="Deel video binnen Grutto"
-                  >
-                    <Share2 className="h-4 w-4" /> Delen
-                  </button>
+
                   <Button type="button" variant="outline" className="rounded-full" onClick={() => startAssignment(selectedVideo)}><Tag className="mr-2 h-4 w-4" /> Thema toewijzen</Button>
                 </div>
               </div>
