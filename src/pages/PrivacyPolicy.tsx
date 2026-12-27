@@ -2,7 +2,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
 
-const updated = "23 december 2026";
+const updated = "27 december 2026";
 
 export default function PrivacyPolicy() {
   return (
@@ -108,7 +108,10 @@ export default function PrivacyPolicy() {
             Grutto AI is een optionele functie. Wanneer je de assistent gebruikt, worden je prompt en relevante gespreksgeschiedenis verwerkt om een antwoord te maken. Afhankelijk van je vraag kan Grutto ook relevante Grutto-informatie meesturen, zoals taken, eigen Grutto-agenda-afspraken, gekoppelde ICS-agenda-informatie, studiesets, flashcards of whiteboard-inhoud. Bestanden of afbeeldingen die je zelf aan een AI-gesprek toevoegt, worden eveneens verwerkt voor dat gesprek.
           </p>
           <p>
-            De huidige AI-aanroep loopt via de Lovable AI Gateway en gebruikt het model Google Gemini 2.5 Flash. De gateway en modelaanbieder verwerken de inhoud die nodig is om het antwoord te genereren. De verwerking en eventuele bewaartermijnen bij deze partijen zijn mede afhankelijk van hun actuele voorwaarden en configuratie. De relevante links zijn <a href="https://lovable.dev/privacy" target="_blank" rel="noreferrer">Lovable Privacy Policy</a> en <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Google Gemini API-voorwaarden</a>.
+            De huidige AI-aanroep loopt via Cloudflare Workers AI en gebruikt het model <code>@cf/zai-org/glm-4.7-flash</code>. Cloudflare verwerkt de prompt, relevante gespreksgeschiedenis en geselecteerde Grutto-context die nodig zijn om het antwoord te genereren. Raadpleeg de actuele <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare Privacy Policy</a> en <a href="https://www.cloudflare.com/service-specific-terms/" target="_blank" rel="noreferrer">Cloudflare Service-Specific Terms</a> voor de voorwaarden van deze verwerking.
+          </p>
+          <p>
+            Wanneer je vanaf een YouTube-video Grutto AI opent, kan de videonaam, kanaalnaam, beschrijving en de ondertiteltekst die je zelf uploadt als context aan je AI-gesprek worden toegevoegd. Grutto haalt de gesproken tekst van openbare video's niet zelfstandig op.
           </p>
           <p>
             Google Agenda-gegevens die via de Google Calendar API zijn verkregen, worden uitdrukkelijk uitgesloten van de AI-context. Grutto gebruikt zulke gegevens niet om algemene AI-modellen te trainen of te verbeteren. De AI-assistent kan wel gegevens verwerken die je zelf in Grutto hebt geplaatst of uit andere agenda-integraties hebt geïmporteerd, voor zover die gegevens nodig zijn om je vraag te beantwoorden.
@@ -132,7 +135,7 @@ export default function PrivacyPolicy() {
           </p>
           <ul>
             <li><strong>Supabase:</strong> authenticatie, database, bestandsopslag en serverfuncties van Grutto.</li>
-            <li><strong>Lovable AI Gateway en de betreffende AI-modelaanbieder:</strong> prompts en geselecteerde Grutto-context voor Grutto AI, wanneer je die functie gebruikt.</li>
+            <li><strong>Cloudflare Workers AI:</strong> prompts en geselecteerde Grutto-context voor Grutto AI, wanneer je die functie gebruikt.</li>
             <li><strong>Google/YouTube:</strong> OAuth en Google Calendar API voor de agenda-koppeling en de YouTube Data API voor de kanaal- en videogegevens in Lesmateriaal.</li>
             <li><strong>Spotify:</strong> de Spotify API wanneer je Spotify koppelt.</li>
             <li><strong>Magister en agenda-aanbieders:</strong> voor synchronisatie die je zelf start of activeert.</li>
