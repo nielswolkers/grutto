@@ -240,6 +240,32 @@ export default function Ontdekken() {
   };
 
   const loadPublicGroups = async () => {
+    // Exclude every community the current user already has access to:
+    // accepted members, owners, and explicitly assigned admins.
+    const [membershipsResult, ownedResult, adminsResult] = user
+      ? await Promise.all([
+          supabase
+            .from("group_members")
+            .select("group_id")
+            .eq("user_id", user.id)
+            .eq("status", "accepted"),
+          supabase
+            .from("study_groups")
+            .select("id")
+            .eq("owner_id", user.id),
+          supabase
+            .from("group_admins")
+            .select("group_id")
+            .eq("user_id", user.id),
+        ])
+      : [{ data: [] }, { data: [] }, { data: [] }];
+
+    const joinedIds = new Set<string>([
+      ...(membershipsResult.data || []).map((membership: any) => membership.group_id),
+      ...(ownedResult.data || []).map((group: any) => group.id),
+      ...(adminsResult.data || []).map((admin: any) => admin.group_id),
+    ]);
+
     const { data, error } = await supabase
       .from("study_groups")
       .select("id, name, avatar_url, banner_url, bio, owner_id, is_public")
@@ -253,8 +279,9 @@ export default function Ontdekken() {
       return;
     }
 
+    const discoverableGroups = (data || []).filter(group => !joinedIds.has(group.id));
     const enrichedGroups: StudyGroup[] = [];
-    for (const group of data || []) {
+    for (const group of discoverableGroups) {
       const { count } = await supabase
         .from("group_members")
         .select("*", { count: 'exact', head: true })
