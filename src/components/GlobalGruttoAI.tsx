@@ -401,6 +401,10 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   }, [location.pathname]);
 
   useEffect(() => {
+    if (location.pathname.startsWith("/community/")) setOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
     const handleVisibility = (event: Event) => {
       const detail = (event as CustomEvent<{ source?: string; hidden?: boolean }>).detail;
       const source = detail?.source;
