@@ -54,14 +54,21 @@ export function useVerifiedGroups() {
       }
 
       try {
-        // Get the first 10 registered groups
-        const { data } = await supabase
-          .from('study_groups')
-          .select('id')
-          .order('created_at', { ascending: true })
-          .limit(10);
+        // The first 10 registered groups and the official Grutto community are verified.
+        const [{ data }, { data: officialGroup }] = await Promise.all([
+          supabase
+            .from('study_groups')
+            .select('id')
+            .order('created_at', { ascending: true })
+            .limit(10),
+          supabase
+            .from('study_groups')
+            .select('id')
+            .eq('name', 'Grutto Informatie')
+            .maybeSingle(),
+        ]);
 
-        const ids = data?.map(g => g.id) || [];
+        const ids = [...new Set([...(data?.map(g => g.id) || []), ...(officialGroup ? [officialGroup.id] : [])])];
         verifiedGroupIds = ids;
         setGroupIds(ids);
       } catch (error) {
