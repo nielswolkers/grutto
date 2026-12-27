@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { getCurrentMagisterCourses } from "@/lib/magister";
+import { getCurrentMagisterCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
 import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
 import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
