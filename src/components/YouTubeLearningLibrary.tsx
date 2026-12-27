@@ -543,7 +543,7 @@ export default function YouTubeLearningLibrary() {
       {Object.values(channelErrors).length > 0 && (
         <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
           <CardContent className="flex items-start gap-3 p-4 text-sm">
-            <Youtube className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+            <YouTubeMark className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="min-w-0">
               <p className="font-medium">YouTube-kanalen konden niet volledig worden geladen</p>
               <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
@@ -680,7 +680,7 @@ export default function YouTubeLearningLibrary() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setSelectedVideo(null)} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />}
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{currentMeta?.title || selectedChannel.name}</p><p className="text-xs text-muted-foreground">Videoles</p></div>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{currentMeta?.title || selectedChannel.name}</p></div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => {
@@ -714,9 +714,8 @@ export default function YouTubeLearningLibrary() {
 
                   <Button type="button" variant="outline" className="rounded-full" onClick={() => startAssignment(selectedVideo)}><Tag className="mr-2 h-4 w-4" /> Thema toewijzen</Button>
                 </div>
-              </div>
 
-              <aside className="space-y-4 rounded-2xl border bg-card p-4">
+              <div className="flex flex-wrap items-start gap-4 rounded-2xl border bg-card p-4">
                 <div>
                   <h4 className="font-semibold">Grutto AI-video context</h4>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">De YouTube-modus van Grutto AI gebruikt uitsluitend de ondertiteltekst die je toevoegt. Zonder transcript kan Grutto AI de inhoud van de video niet betrouwbaar uitleggen.</p>
@@ -726,8 +725,7 @@ export default function YouTubeLearningLibrary() {
                 {transcriptName && <p className="text-xs text-muted-foreground"><Check className="mr-1 inline h-3.5 w-3.5 text-emerald-600" /> {transcriptName} toegevoegd</p>}
                 <p className="text-xs text-muted-foreground">Ondersteund: .srt, .vtt en .txt (maximaal 2 MB). De tekst wordt alleen aan dit AI-gesprek doorgegeven en niet als videobestand opgeslagen.</p>
                 <Button type="button" variant="ghost" className="w-full rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Open Grutto AI</Button>
-              </aside>
-            </div>
+              </div>
           )}
         </section>
       )}
