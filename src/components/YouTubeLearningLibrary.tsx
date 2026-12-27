@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
-  Share2, Sparkles, Star, Tag, Upload,
+  Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -157,6 +157,8 @@ export default function YouTubeLearningLibrary() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
+  const [playerStarted, setPlayerStarted] = useState(false);
+  const [playerExpanded, setPlayerExpanded] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
@@ -665,7 +667,7 @@ export default function YouTubeLearningLibrary() {
             <>
               <div className="flex min-w-0 items-center gap-3">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
-                  setSelectedChannelId(null); setSelectedVideo(null); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
+                  setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
                 }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
                 {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />}
                 <div className="min-w-0 flex-1">
@@ -716,7 +718,7 @@ export default function YouTubeLearningLibrary() {
                     const assignedSubject = subjects.find((subject) => subject.id === assignedSubjectId);
                     return (
                       <Card key={video.videoId} className="group overflow-hidden rounded-2xl">
-                        <button type="button" onClick={() => { setSelectedVideo(video); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
+                        <button type="button" onClick={() => { setSelectedVideo(video); setPlayerStarted(false); setPlayerExpanded(false); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
                           <div className="relative aspect-video overflow-hidden bg-muted">
                             {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />}
                             <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/15"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-black shadow"><Play className="ml-0.5 h-5 w-5 fill-current" /></span></span>
@@ -749,7 +751,7 @@ export default function YouTubeLearningLibrary() {
             <div className="min-w-0 space-y-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setSelectedVideo(null)} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />}
                   <div className="min-w-0"><p className="truncate text-sm font-semibold">{currentMeta?.title || selectedChannel.name}</p></div>
                 </div>
@@ -765,15 +767,39 @@ export default function YouTubeLearningLibrary() {
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>
               </div>
-                <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm">
-                  <iframe
-                    title={selectedVideo.title}
-                    src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&enablejsapi=1`}
-                    className="h-full w-full"
-                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    referrerPolicy="strict-origin-when-cross-origin"
-                  />
+                <div className={playerExpanded
+                  ? "fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-background p-3 sm:p-6"
+                  : "space-y-0"}>
+                  {playerExpanded && (
+                    <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm font-semibold">{selectedVideo.title}</p>
+                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setPlayerExpanded(false)} aria-label="Grote weergave sluiten"><X className="h-5 w-5" /></Button>
+                    </div>
+                  )}
+                  <div className={playerExpanded
+                    ? "relative mx-auto flex w-full max-w-[ min(100%,1600px) ] flex-1 items-center justify-center"
+                    : "relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
+                    <div className={playerExpanded ? "relative aspect-video w-full max-h-full overflow-hidden rounded-2xl bg-black shadow-sm" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
+                      {playerStarted ? (
+                        <iframe
+                          title={selectedVideo.title}
+                          src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=1&controls=1&rel=0&playsinline=1&fs=0&iv_load_policy=3`}
+                          className="h-full w-full border-0"
+                          allow="autoplay; encrypted-media; gyroscope; picture-in-picture"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                        />
+                      ) : (
+                        <button type="button" onClick={() => setPlayerStarted(true)} className="group relative flex h-full w-full items-center justify-center bg-black text-white" aria-label="Video afspelen">
+                          {selectedVideo.thumbnailUrl && <img src={selectedVideo.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-65" />}
+                          <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-red-600 shadow-xl transition-transform group-hover:scale-110"><Play className="ml-1 h-8 w-8 fill-white text-white" /></span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className={playerExpanded ? "mx-auto mt-3 flex w-full max-w-5xl shrink-0 items-center justify-between gap-3" : "mt-2 flex justify-end"}>
+                    {!playerExpanded && <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setPlayerExpanded(true)}><Maximize2 className="mr-2 h-4 w-4" /> Grote weergave</Button>}
+                    {playerExpanded && <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setPlayerExpanded(false)}><Minimize2 className="mr-2 h-4 w-4" /> Verkleinen</Button>}
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <h4 className="text-lg font-semibold">{selectedVideo.title}</h4>
