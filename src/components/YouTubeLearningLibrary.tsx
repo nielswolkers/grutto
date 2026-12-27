@@ -710,9 +710,11 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
           {!selectedVideo ? (
             <>
               <div className="flex min-w-0 items-center gap-3">
-                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
-                  setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
-                }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
+                <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => {
+                    setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
+                  }} aria-label="Terug naar kanalen"><ArrowLeft className="h-4 w-4" /></Button>
+                </div>
                 <div className="flex min-w-0 items-center gap-3">
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
@@ -793,7 +795,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
           ) : (
             <div className="min-w-0 space-y-5">
               <div className="flex min-w-0 items-center gap-3 pr-[280px]">
-                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
+                <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-4 w-4" /></Button>
+                </div>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
