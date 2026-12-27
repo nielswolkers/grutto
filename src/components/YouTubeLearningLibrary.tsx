@@ -73,6 +73,14 @@ function normalise(value: string) {
   return value.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
+function channelHandle(channel: YouTubeChannel, meta?: ChannelMeta) {
+  const raw = channel.youtube_username || meta?.customUrl || "";
+  if (!raw) return "";
+  if (raw.startsWith("@")) return raw;
+  if (raw.startsWith("/@")) return raw.slice(1);
+  return `@${raw.replace(/^\\/+/, "")}`;
+}
+
 function videoMatchesRule(video: YouTubeVideo, rule: TopicRule) {
   const keyword = normalise(rule.keyword || "");
   if (!keyword) return false;
@@ -519,7 +527,7 @@ export default function YouTubeLearningLibrary() {
                         </span>
                       </span>
                       <span className="line-clamp-2 min-h-10 text-sm font-medium leading-5">{channel.name}</span>
-                      <span className="mt-0.5 max-w-full truncate text-xs text-muted-foreground">{channel.youtube_username || meta?.customUrl || ""}</span>
+                      <span className="mt-0.5 max-w-full truncate text-xs text-muted-foreground">{channelHandle(channel, meta)}</span>
                     </button>
                   );
                 })}
@@ -552,7 +560,7 @@ export default function YouTubeLearningLibrary() {
               )}
               <div className="min-w-0">
                 <h3 className="truncate font-semibold">{currentMeta?.title || selectedChannel.name}</h3>
-                <p className="text-xs text-muted-foreground">{selectedChannel.youtube_username || currentMeta?.customUrl || ""}</p>
+                <p className="text-xs text-muted-foreground">{channelHandle(selectedChannel, currentMeta)}</p>
               </div>
             </div>
             <a href={selectedChannel.youtube_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
