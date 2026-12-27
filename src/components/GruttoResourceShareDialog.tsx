@@ -167,7 +167,7 @@ export default function GruttoResourceShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="z-[81] sm:max-w-md" overlayClassName="z-[80]">
         <DialogHeader>
           <DialogTitle>Binnen Grutto delen</DialogTitle>
           <DialogDescription className="line-clamp-2">{title}</DialogDescription>
@@ -191,7 +191,7 @@ export default function GruttoResourceShareDialog({
             <label className="text-sm font-medium">Kies een studiegroep</label>
             <Select value={groupId} onValueChange={setGroupId}>
               <SelectTrigger><SelectValue placeholder="Selecteer studiegroep" /></SelectTrigger>
-              <SelectContent>{groups.map((group) => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}</SelectContent>
+              <SelectContent className="z-[82]">{groups.map((group) => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
         )}
