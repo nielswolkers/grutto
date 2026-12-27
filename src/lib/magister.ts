@@ -11,8 +11,9 @@ export type GradeRow = {
 };
 export type CourseAverage = { course: string; average: string };
 export type Attendance = { total_lessons: number; absent: number; sick: number; unauthorized: number; late: number; excused: number; present: number; percentage: number };
-export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; attendance: Attendance };
+export type SchoolYear = { id: number; label: string; begin: string; end: string; grades: GradeRow[]; course_averages: CourseAverage[]; courses?: string[]; profile?: string | null; attendance: Attendance };
 export type YearInfo = { id: number; class_label: string; period: string; begin: string };
+export type DutchSchoolProfile = "NT" | "NG" | "EM" | "CM";
 export type MagisterExamLevel = "HAVO" | "VWO";
 
 /** Infer the exam track only from explicit class/education labels returned by Magister. */
@@ -58,6 +59,64 @@ function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
     if (!unique.has(key)) unique.set(key, name);
   }
   return [...unique.values()].sort((a, b) => a.localeCompare(b, "nl-NL"));
+}
+
+function parseDutchSchoolProfile(value?: string | null): DutchSchoolProfile | null {
+  const label = (value ?? "")
+    .toLocaleLowerCase("nl-NL")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/&/g, " en ")
+    .replace(/[‐-‒–—]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+
+  if (/^(nt)$/.test(label) || /\\bnatuur en techniek\\b/.test(label)) return "NT";
+  if (/^(ng)$/.test(label) || /\\bnatuur en gezondheid\\b/.test(label)) return "NG";
+  if (/^(em)$/.test(label) || /\\beconomie en maatschappij\\b/.test(label)) return "EM";
+  if (/^(cm)$/.test(label) || /\\bcultuur en maatschappij\\b/.test(label)) return "CM";
+  return null;
+}
+
+/**
+ * Prefer the explicit enrollment profile returned by Magister. Only infer
+ * from subjects when the combination is sufficiently distinctive; ambiguous
+ * course packages deliberately remain unlabelled rather than being guessed.
+ */
+export function inferDutchSchoolProfile(
+  courses: string[],
+  explicitProfiles: Array<string | null | undefined> = [],
+): DutchSchoolProfile | null {
+  const explicit = [...new Set(explicitProfiles
+    .map(parseDutchSchoolProfile)
+    .filter((value): value is DutchSchoolProfile => value !== null))];
+  if (explicit.length === 1) return explicit[0];
+  if (explicit.length > 1) return null;
+
+  const normalized = courses.map((course) => course
+    .toLocaleLowerCase("nl-NL")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[‐-‒–—]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim());
+  const has = (pattern: RegExp) => normalized.some((course) => pattern.test(course));
+
+  const hasPhysics = has(/^natuurkunde$/);
+  const hasChemistry = has(/^scheikunde$/);
+  const hasBiology = has(/^biologie$/);
+  const hasMathB = has(/^wiskunde\\s*b$/) || has(/^wiskunde b$/);
+  const hasEconomics = has(/^economie$/);
+  const hasHistory = has(/^geschiedenis$/);
+  const hasGeography = has(/^aardrijkskunde$/);
+
+  const candidates: DutchSchoolProfile[] = [];
+  if (hasPhysics && hasChemistry && hasMathB && !hasBiology) candidates.push("NT");
+  if (hasBiology && hasChemistry && !hasPhysics) candidates.push("NG");
+  if (hasEconomics && hasHistory) candidates.push("EM");
+  if (hasHistory && hasGeography && !hasEconomics && !hasPhysics && !hasChemistry && !hasBiology) candidates.push("CM");
+
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 function dateKey(value?: string | null): string {
@@ -301,11 +360,11 @@ export async function isDesktop() {
 
 export async function magisterLogin() {
   const invoke = await tauri();
-  return invoke<{ refresh_token: string | null; years: YearInfo[] }>("magister_login");
+  return invoke<{ refresh_token: string | null; years: YearInfo[]; school_name: string | null }>("magister_login");
 }
 export async function magisterFetch(refreshToken: string, yearIds: number[] | null) {
   const invoke = await tauri();
-  return invoke<{ refresh_token: string | null; years: SchoolYear[] }>("magister_fetch", { refreshToken, yearIds });
+  return invoke<{ refresh_token: string | null; years: SchoolYear[]; school_name: string | null }>("magister_fetch", { refreshToken, yearIds });
 }
 
 export async function getConnection() {
@@ -315,7 +374,7 @@ export async function getConnection() {
   return data;
 }
 
-export async function saveImport(refreshToken: string | null, yearIds: number[], years: SchoolYear[]) {
+export async function saveImport(refreshToken: string | null, yearIds: number[], years: SchoolYear[], schoolName?: string | null) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Niet ingelogd");
 
@@ -395,6 +454,7 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
       user_id: user.id, year_id: y.id, label: y.label, begin_date: y.begin, end_date: y.end,
       grades: y.grades as any, course_averages: y.course_averages as any,
       courses: uniqueCourseNames([...(y.courses ?? []), ...y.grades.map((grade) => grade.course), ...y.course_averages.map((average) => average.course)]) as any,
+      profile: y.profile ?? null,
       attendance: y.attendance as any, synced_at: now,
     })), { onConflict: "user_id,year_id" });
     if (e2) throw e2;
@@ -403,6 +463,27 @@ export async function saveImport(refreshToken: string | null, yearIds: number[],
   // the school year active today. Older-only grade imports must not replace it.
   if (currentSchoolYears.length > 0) {
     await ensureMagisterSubjects(user.id, importedCourses);
+
+    const profileEducationDb = supabase as any;
+    const { data: existingEducation, error: existingEducationError } = await profileEducationDb
+      .from("profile_education")
+      .select("school_name")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (existingEducationError) throw existingEducationError;
+
+    const { error: educationError } = await profileEducationDb
+      .from("profile_education")
+      .upsert({
+        user_id: user.id,
+        school_name: schoolName?.trim() || existingEducation?.school_name || null,
+        education_profile: inferDutchSchoolProfile(
+          importedCourses,
+          currentSchoolYears.map((year) => year.profile ?? null),
+        ),
+        synced_at: now,
+      }, { onConflict: "user_id" });
+    if (educationError) throw educationError;
   }
 
   // The active Magister class determines which exam syllabus the student sees.
@@ -435,6 +516,7 @@ export async function loadYears(): Promise<SchoolYear[]> {
     id: Number(r.year_id), label: r.label, begin: r.begin_date ?? "", end: r.end_date ?? "",
     grades: r.grades ?? [], course_averages: r.course_averages ?? [],
     courses: Array.isArray(r.courses) ? r.courses : [],
+    profile: r.profile ?? null,
     attendance: r.attendance ?? {},
   }));
 }
@@ -458,7 +540,7 @@ export async function autoSync() {
     if (!conn?.refresh_token) return;
     const ids = (conn.selected_year_ids ?? []).map(Number);
     const res = await magisterFetch(conn.refresh_token, ids.length ? ids : null);
-    await saveImport(res.refresh_token ?? conn.refresh_token, ids, res.years);
+    await saveImport(res.refresh_token ?? conn.refresh_token, ids, res.years, res.school_name);
   } catch (e) { console.warn("Magister sync mislukt", e); }
   finally { syncing = false; }
 }
