@@ -9,7 +9,7 @@ import { LinkifiedText } from "@/components/LinkifiedText";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useVerifiedUsers } from "@/hooks/useVerifiedStatus";
 import { UserGroupAffiliations } from "@/components/studie/UserGroupAffiliations";
-import { ChevronLeft, User, Calendar, FileText } from "lucide-react";
+import { ChevronLeft, User, Calendar, FileText, GraduationCap } from "lucide-react";
 import { format } from "date-fns";
 import { nl } from "date-fns/locale";
 import { toast } from "sonner";
@@ -24,6 +24,9 @@ interface UserProfileData {
   banner_url: string | null;
   created_at: string | null;
   is_private: boolean;
+  show_education_info: boolean;
+  school_name: string | null;
+  education_profile: string | null;
 }
 
 interface Publication {
@@ -98,7 +101,7 @@ export default function UserProfile() {
       const [detailsResult, privacyResult] = await Promise.all([
         supabase
           .from("profiles")
-          .select("bio, banner_url, created_at")
+          .select("bio, banner_url, created_at, show_education_info")
           .eq("user_id", basicProfile.user_id)
           .maybeSingle(),
         supabase
@@ -117,11 +120,31 @@ export default function UserProfile() {
         console.error("Could not load profile privacy setting:", privacyResult.error);
       }
 
+      const showEducationInfo = detailsResult.data?.show_education_info === true;
+      let educationInfo: { school_name: string | null; education_profile: string | null } | null = null;
+      // The owner can still see their own school details after hiding them
+      // from everyone else. Other viewers only request them when enabled.
+      if (showEducationInfo || user?.id === basicProfile.user_id) {
+        const { data: education, error: educationError } = await (supabase as any)
+          .from("profile_education")
+          .select("school_name, education_profile")
+          .eq("user_id", basicProfile.user_id)
+          .maybeSingle();
+        if (educationError) {
+          console.warn("Could not load Magister profile education:", educationError);
+        } else {
+          educationInfo = education;
+        }
+      }
+
       const data: UserProfileData = {
         ...basicProfile,
         bio: detailsResult.data?.bio ?? null,
         banner_url: detailsResult.data?.banner_url ?? null,
         created_at: detailsResult.data?.created_at ?? null,
+        show_education_info: showEducationInfo,
+        school_name: educationInfo?.school_name ?? null,
+        education_profile: educationInfo?.education_profile ?? null,
         // Fail closed: never assume an account is public when its privacy
         // setting cannot be read.
         is_private: privacyResult.data?.is_private ?? true,
@@ -331,6 +354,17 @@ export default function UserProfile() {
               {verifiedUserIds.includes(profile.user_id) && <VerifiedBadge />}
             </h1>
             <p className="text-muted-foreground">@{profile.username}</p>
+            {(profile.show_education_info || isOwnProfile) && (profile.school_name || profile.education_profile) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                {profile.school_name && <span>{profile.school_name}</span>}
+                {profile.school_name && profile.education_profile && <span aria-hidden="true">·</span>}
+                {profile.education_profile && <span>Vakkenpakket {profile.education_profile}</span>}
+                {isOwnProfile && !profile.show_education_info && (
+                  <span className="text-xs">· Alleen zichtbaar voor jou</span>
+                )}
+              </div>
+            )}
           </div>
           
           {/* Follow/Edit button - positioned on same row as title */}
