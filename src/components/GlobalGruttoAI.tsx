@@ -461,7 +461,16 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
       const detail = (event as CustomEvent<{ content?: string }>).detail;
       if (!detail?.content?.trim()) return;
       setShareTitle("Grutto AI-antwoord");
-      setSharePayload({ messages: [{ role: "assistant", content: detail.content }] });
+      setSharePayload({
+        messages: [{ role: "assistant", content: detail.content }],
+        ...(youtubeMode ? { youtube_video: {
+          video_id: (pageContext.youtube_video as any)?.video_id || null,
+          video_url: (pageContext.youtube_video as any)?.video_url || null,
+          channel_name: (pageContext.youtube_video as any)?.channel_name || null,
+          transcript: String((pageContext.youtube_video as any)?.transcript || "").slice(0, 45000),
+          transcript_file_name: (pageContext.youtube_video as any)?.transcript_file_name || null,
+        } } : {}),
+      });
       setShareOpen(true);
     };
     window.addEventListener("grutto-ai-context", handleContext);
@@ -716,7 +725,12 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
           thread_id: threadId,
           attachments: youtubeMode ? [] : payloadAttachments,
           whiteboard: youtubeMode ? null : readWhiteboard(),
-          app_context: youtubeMode ? { youtube_video: pageContext.youtube_video } : pageContext,
+          app_context: youtubeMode ? {
+            youtube_video: {
+              video_id: (pageContext.youtube_video as any)?.video_id || null,
+              transcript: String((pageContext.youtube_video as any)?.transcript || "").slice(0, 45000),
+            },
+          } : pageContext,
           exam_context: youtubeMode ? null : pageContext.exam_context,
           youtube_mode: youtubeMode,
         },
