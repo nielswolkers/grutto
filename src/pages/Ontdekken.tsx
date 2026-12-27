@@ -825,6 +825,7 @@ export default function Ontdekken() {
                   member_count={group.member_count || 1}
                   isVerified={isGroupVerified(group.id)}
                   isAdmin={adminGroupIds.has(group.id) || group.owner_id === user?.id}
+                  communitiesView="ontdekken"
                 />
               ))}
             </div>
