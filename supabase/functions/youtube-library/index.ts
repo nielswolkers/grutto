@@ -158,6 +158,34 @@ async function resolveChannel(channel: ChannelRow) {
   return lastError || { error: "YouTube kon dit kanaal niet vinden. Controleer de handle of voeg de kanaal-ID toe aan de catalogus.", status: 404 };
 }
 
+async function searchChannelVideos(channelId: string, query: string, pageToken?: string) {
+  const apiKey = Deno.env.get("YOUTUBE_API_KEY");
+  if (!apiKey) return { error: "YOUTUBE_API_KEY ontbreekt in Supabase Edge Function Secrets.", status: 503 };
+  if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) return { error: "Ongeldige YouTube-kanaal-ID voor zoeken.", status: 400 };
+  const cleanQuery = query.trim().slice(0, 100);
+  if (!cleanQuery) return { error: "Vul een zoekterm in.", status: 400 };
+  const url = new URL("https://youtube.googleapis.com/youtube/v3/search");
+  url.searchParams.set("part", "snippet"); url.searchParams.set("channelId", channelId);
+  url.searchParams.set("type", "video"); url.searchParams.set("q", cleanQuery);
+  url.searchParams.set("maxResults", "50"); url.searchParams.set("order", "relevance"); url.searchParams.set("key", apiKey);
+  if (pageToken) {
+    if (pageToken.length > 2048 || /[\\u0000-\\u001f\\u007f]/.test(pageToken)) return { error: "Ongeldige YouTube-paginatoken. Start de zoekopdracht opnieuw.", status: 400 };
+    url.searchParams.set("pageToken", pageToken);
+  }
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const reason = payload?.error?.errors?.[0]?.reason || "";
+    const message = payload?.error?.message || "Zoeken in dit YouTube-kanaal is mislukt.";
+    return { error: reason === "quotaExceeded" ? "De dagelijkse YouTube API-quota is bereikt. Zoeken gebruikt extra YouTube-quota; probeer het morgen opnieuw." : String(message).slice(0, 400), status: response.status === 403 ? 429 : response.status };
+  }
+  const videos = (payload.items || []).filter((item: any) => item.id?.videoId).map((item: any) => ({
+    videoId: item.id.videoId, title: item.snippet?.title || "Video zonder titel", description: item.snippet?.description || "",
+    tags: [], publishedAt: item.snippet?.publishedAt || null, thumbnailUrl: thumbnailUrl(item.snippet?.thumbnails), channelTitle: item.snippet?.channelTitle || "",
+  }));
+  return { videos, nextPageToken: payload.nextPageToken || null, totalResults: payload.pageInfo?.totalResults || null, resultsPerPage: payload.pageInfo?.resultsPerPage || videos.length, status: 200 };
+}
+
 async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
   const apiKey = Deno.env.get("YOUTUBE_API_KEY");
   if (!apiKey) return { error: "YOUTUBE_API_KEY ontbreekt. Voeg een YouTube Data API v3-key toe bij Supabase → Project Settings → Edge Functions → Secrets.", status: 503 };
@@ -169,7 +197,10 @@ async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
   url.searchParams.set("playlistId", uploadsPlaylistId);
   url.searchParams.set("maxResults", "50");
   url.searchParams.set("key", apiKey);
-  if (pageToken && pageToken.length <= 2048 && !/[\\u0000-\\u001f\\u007f]/.test(pageToken)) url.searchParams.set("pageToken", pageToken);
+  if (pageToken) {
+    if (pageToken.length > 2048 || /[\\u0000-\\u001f\\u007f]/.test(pageToken)) return { error: "Ongeldige YouTube-paginatoken. Start het laden opnieuw.", status: 400 };
+    url.searchParams.set("pageToken", pageToken);
+  }
 
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({}));
@@ -269,6 +300,12 @@ Deno.serve(async (req: Request) => {
         }
       }));
       return json({ channels: resolved });
+    }
+
+    if (body.action === "searchVideos") {
+      const result = await searchChannelVideos(String(body.channelId || ""), String(body.query || ""), typeof body.pageToken === "string" ? body.pageToken : undefined);
+      if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
+      return json(result);
     }
 
     if (body.action === "videos") {

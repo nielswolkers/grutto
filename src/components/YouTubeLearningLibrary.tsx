@@ -160,6 +160,10 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
+  const [searchedVideos, setSearchedVideos] = useState<YouTubeVideo[]>([]);
+  const [searchNextPageToken, setSearchNextPageToken] = useState<string | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchLoadingMore, setSearchLoadingMore] = useState(false);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
@@ -175,6 +179,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     catch { return []; }
   });
   const pageRequestInFlight = useRef(false);
+  const searchRequestId = useRef(0);
   const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
   const [savingRule, setSavingRule] = useState(false);
   const [temporaryAssignments, setTemporaryAssignments] = useState<Record<string, { subjectId: string; keyword: string }>>({});
@@ -269,6 +274,45 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     [channels, selectedChannelId],
   );
   const currentMeta = selectedChannelId ? channelMeta[selectedChannelId] : null;
+
+  useEffect(() => {
+    const query = searchText.trim();
+    const channelId = currentMeta?.id;
+    const requestId = ++searchRequestId.current;
+    if (!selectedChannelId || !channelId || !query) {
+      setSearchedVideos([]); setSearchNextPageToken(null); setSearchLoading(false);
+      return;
+    }
+    setSearchLoading(true); setSearchedVideos([]); setSearchNextPageToken(null);
+    const timeout = window.setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("youtube-library", { body: { action: "searchVideos", channelId, query } });
+        if (requestId !== searchRequestId.current) return;
+        if (error || data?.error) throw new Error(await functionError(error, data));
+        setSearchedVideos((data?.videos || []) as YouTubeVideo[]); setSearchNextPageToken(data?.nextPageToken || null);
+      } catch (error) {
+        if (requestId === searchRequestId.current) { setSearchedVideos([]); setSearchNextPageToken(null); toast.error(error instanceof Error ? error.message : "Zoeken in alle kanaalvideo's is mislukt."); }
+      } finally { if (requestId === searchRequestId.current) setSearchLoading(false); }
+    }, 350);
+    return () => window.clearTimeout(timeout);
+  }, [searchText, selectedChannelId, currentMeta?.id]);
+
+  const loadMoreSearchResults = useCallback(async () => {
+    if (!currentMeta?.id || !searchText.trim() || !searchNextPageToken || searchLoadingMore) return;
+    const requestId = searchRequestId.current; setSearchLoadingMore(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("youtube-library", { body: { action: "searchVideos", channelId: currentMeta.id, query: searchText.trim(), pageToken: searchNextPageToken } });
+      if (error || data?.error) throw new Error(await functionError(error, data));
+      if (requestId !== searchRequestId.current) return;
+      const incoming = (data?.videos || []) as YouTubeVideo[];
+      setSearchedVideos((current) => [...current, ...incoming.filter((video) => !current.some((item) => item.videoId === video.videoId))]);
+      setSearchNextPageToken(data?.nextPageToken || null);
+    } catch (error) {
+      if (requestId === searchRequestId.current) toast.error(error instanceof Error ? error.message : "Meer zoekresultaten konden niet worden geladen.");
+    } finally { if (requestId === searchRequestId.current) setSearchLoadingMore(false); }
+  }, [currentMeta?.id, searchText, searchNextPageToken, searchLoadingMore]);
+
+
 
   useEffect(() => {
     onDetailViewChange?.(Boolean(selectedChannelId || selectedVideo));
@@ -387,6 +431,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const openChannel = async (channel: YouTubeChannel) => {
     setSelectedChannelId(channel.id);
     setSelectedVideo(null);
+    setSearchedVideos([]); setSearchNextPageToken(null);
     setChannelSearchOpen(false);
     setSearchText("");
     pageRequestInFlight.current = false;
@@ -456,9 +501,10 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) || null;
   const filteredVideos = useMemo(() => {
     const query = normalise(searchText);
+    const sourceVideos = query ? searchedVideos : videos;
     const course = normalise(selectedSubject?.name || "");
     const mathTrack = detectMathTrack(selectedSubject?.name || "");
-    return videos.filter((video) => {
+    return sourceVideos.filter((video) => {
       const text = normalise([video.title, video.description, video.channelTitle, ...(video.tags || []), ...(video.playlistContext || [])].join(" "));
       if (query && !text.includes(query)) return false;
       if (selectedSubjectId) {
@@ -476,7 +522,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       if (activeTopic && !text.includes(normalise(activeTopic))) return false;
       return true;
     });
-  }, [videos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel]);
+  }, [videos, searchedVideos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel]);
 
   const topicOptions = useMemo(() => {
     const unique = new Set<string>();
@@ -694,7 +740,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               <div className="flex min-w-0 items-center gap-3">
                 <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
                   <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => {
-                    setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
+                    setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setSearchedVideos([]); setSearchNextPageToken(null); setChannelSearchOpen(false); clearVideoContext();
                   }} aria-label="Terug naar kanalen"><ArrowLeft className="h-4 w-4" /></Button>
                 </div>
                 <div className="flex min-w-0 items-center gap-3">
@@ -734,7 +780,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                 </div>
               )}
 
-              {loadingVideos ? (
+              {searchLoading || loadingVideos ? (
                 <div className="flex min-h-[200px] items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Video's ophalen…</div>
               ) : filteredVideos.length === 0 ? (
                 <Card className="rounded-2xl"><CardContent className="p-8 text-center text-sm text-muted-foreground">Geen video's die overeenkomen met de gekozen filters.</CardContent></Card>
@@ -762,11 +808,14 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                 </div>
               )}
 
-              {nextPageToken && (
+              {(searchText.trim() ? searchNextPageToken : nextPageToken) && (
                 <div className="flex justify-center">
-                  <Button type="button" variant="outline" className="rounded-full" disabled={loadingMore} onClick={() => currentMeta && nextPageToken && void loadVideos(currentMeta, nextPageToken, true)} disabled={loadingMore || loadingVideos}>
-                    {loadingMore ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronDown className="mr-2 h-4 w-4" />}
-                    Meer video's ophalen
+                  <Button type="button" variant="outline" className="rounded-full" disabled={searchText.trim() ? searchLoadingMore || searchLoading : loadingMore || loadingVideos} onClick={() => {
+                    if (searchText.trim()) void loadMoreSearchResults();
+                    else if (currentMeta && nextPageToken) void loadVideos(currentMeta, nextPageToken, true);
+                  }}>
+                    {(searchText.trim() ? searchLoadingMore : loadingMore) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronDown className="mr-2 h-4 w-4" />}
+                    {searchText.trim() ? "Meer zoekresultaten laden" : "Meer video’s laden"}
                   </Button>
                 </div>
               )}
