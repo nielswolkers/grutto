@@ -265,7 +265,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
         ]);
         if (subjectsResult.error) throw subjectsResult.error;
         if (!cancelled) {
-          const rows = (subjectsResult.data || []) as Subject[];
+          const rows = ((subjectsResult.data || []) as Subject[]).filter(
+            (subject) => !/^(mentor|coach|coachuur)$/i.test(subject.name.trim()),
+          );
           // Magister course labels can be more specific than the package
           // labels (e.g. "Wiskunde B" vs "Wiskunde"). Match canonical names.
           const currentCanonicalNames = new Set((currentCourses || []).map(subjectKey));
