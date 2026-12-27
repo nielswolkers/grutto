@@ -172,6 +172,7 @@ const App = () => (
             <GlobalAppErrorDialog />
             <GlobalAppErrorBoundary>
               <BrowserRouter>
+                <ThemeColorSync />
                 <AppRoutes />
               </BrowserRouter>
             </GlobalAppErrorBoundary>
