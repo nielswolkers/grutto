@@ -578,6 +578,18 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     }
   };
 
+  useEffect(() => {
+    if (location.pathname !== "/lesmateriaal" || !videoOpenedFromFavorites || !selectedVideo) return;
+    setSelectedVideo(null);
+    setSelectedChannelId(null);
+    setVideos([]);
+    setPlayerStarted(false);
+    setShowFavoriteVideos(true);
+    setChannelFavoritesOnly(false);
+    setVideoOpenedFromFavorites(false);
+    clearVideoContext();
+  }, [location.pathname, videoOpenedFromFavorites, selectedVideo, clearVideoContext]);
+
   const deepLinkOpened = useRef("");
   useEffect(() => {
     if (!channels.length) return;
