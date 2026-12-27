@@ -50,11 +50,17 @@ export function inferExamLevelFromMagisterYears<T extends {
   return levels.length === 1 ? levels[0] : null;
 }
 
+const NON_SUBJECT_MAGISTER_LABELS = new Set(["mentor", "coach", "coachuur"]);
+
+function isNonSubjectMagisterLabel(value: string): boolean {
+  return NON_SUBJECT_MAGISTER_LABELS.has(value.trim().toLocaleLowerCase("nl-NL"));
+}
+
 function uniqueCourseNames(names: Array<string | null | undefined>): string[] {
   const unique = new Map<string, string>();
   for (const raw of names) {
     const name = raw?.trim();
-    if (!name) continue;
+    if (!name || isNonSubjectMagisterLabel(name)) continue;
     const key = name.toLocaleLowerCase("nl-NL");
     if (!unique.has(key)) unique.set(key, name);
   }
@@ -155,8 +161,10 @@ export function filterVisibleStudySubjects<T extends { name: string; source?: st
   if (currentMagisterCourses === null) return subjects;
   const currentNames = new Set(currentMagisterCourses.map((name) => name.trim().toLocaleLowerCase("nl-NL")));
   return subjects.filter((subject) =>
-    subject.source === "manual" ||
-    (subject.source === "magister" && currentNames.has(subject.name.trim().toLocaleLowerCase("nl-NL")))
+    !isNonSubjectMagisterLabel(subject.name) && (
+      subject.source === "manual" ||
+      (subject.source === "magister" && currentNames.has(subject.name.trim().toLocaleLowerCase("nl-NL")))
+    )
   );
 }
 
