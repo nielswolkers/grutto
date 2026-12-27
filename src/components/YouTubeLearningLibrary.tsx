@@ -827,7 +827,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   )}
                   <div className={playerExpanded
                     ? "relative mx-auto flex w-full max-w-[min(100%,1600px)] flex-1 items-center justify-center"
-                    : "relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
+                    : "relative mt-4 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
                     <div className={playerExpanded ? "relative aspect-video w-full max-h-full overflow-hidden rounded-2xl bg-black shadow-sm" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
                       {playerStarted ? (
                         <iframe
