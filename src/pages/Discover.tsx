@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
 import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
+import YouTubeLearningLibrary from "@/components/YouTubeLearningLibrary";
 
 type DiscoverTab = "apps" | "materials";
 
@@ -268,7 +269,7 @@ export default function Discover() {
         </div>
       )}
 
-      {activeTab === "materials" && null}
+      {activeTab === "materials" && <YouTubeLearningLibrary />}
     </div>
   );
 }
