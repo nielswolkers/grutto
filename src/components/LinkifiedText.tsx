@@ -59,17 +59,38 @@ export function LinkifiedText({ text, className = "" }: LinkifiedTextProps) {
     // It's a URL
     else {
       const href = matchedText.startsWith('http') ? matchedText : `https://${matchedText}`;
+      let internalPath: string | null = null;
+      try {
+        const parsedUrl = new URL(href, window.location.origin);
+        if (parsedUrl.origin === window.location.origin) {
+          internalPath = `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
+        }
+      } catch {
+        internalPath = null;
+      }
+
       elements.push(
-        <a
-          key={`link-${match.index}`}
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary underline hover:opacity-80 transition-opacity break-all"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {matchedText}
-        </a>
+        internalPath ? (
+          <Link
+            key={`link-${match.index}`}
+            to={internalPath}
+            className="text-primary underline hover:opacity-80 transition-opacity break-all"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {matchedText}
+          </Link>
+        ) : (
+          <a
+            key={`link-${match.index}`}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline hover:opacity-80 transition-opacity break-all"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {matchedText}
+          </a>
+        )
       );
     }
 
