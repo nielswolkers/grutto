@@ -112,7 +112,7 @@ export default function Ontdekken() {
   const location = useLocation();
   const { verifiedUserIds } = useVerifiedUsers();
   const { verifiedGroupIds } = useVerifiedGroups();
-  const [activeView, setActiveView] = useState<"mijn" | "ontdekken">("mijn");
+  const [activeView, setActiveView] = useState<"mijn" | "ontdekken">(() => (location.state as any)?.activeView === "ontdekken" ? "ontdekken" : "mijn");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResultType[]>([]);
@@ -802,6 +802,7 @@ export default function Ontdekken() {
                     member_count={group.member_count || 1}
                     isVerified={isGroupVerified(group.id)}
                     isAdmin={isAdmin}
+                    communitiesView="mijn"
                   />
                 );
               })}
