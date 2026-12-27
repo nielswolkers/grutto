@@ -828,27 +828,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     </div>
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <h4 className="text-lg font-semibold">{selectedVideo.title}</h4>
-                  <p className="text-xs text-muted-foreground">{currentMeta?.title || selectedChannel.name} · {formatDate(selectedVideo.publishedAt)}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" className="rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
-
-                  <Button type="button" variant="outline" className="rounded-full" onClick={() => startAssignment(selectedVideo)}><Tag className="mr-2 h-4 w-4" /> Thema toewijzen</Button>
-                </div>
-
-              <div className="flex flex-wrap items-start gap-4 rounded-2xl border bg-card p-4">
-                <div>
-                  <h4 className="font-semibold">Grutto AI-video context</h4>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">De YouTube-modus van Grutto AI gebruikt uitsluitend de ondertiteltekst die je toevoegt. Zonder transcript kan Grutto AI de inhoud van de video niet betrouwbaar uitleggen.</p>
-                </div>
-                <input ref={transcriptInputRef} type="file" accept=".srt,.vtt,.txt,text/plain" className="hidden" onChange={(event) => { void handleTranscriptFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-                <Button type="button" variant="outline" className="w-full rounded-full" onClick={() => transcriptInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Ondertitels toevoegen</Button>
-                {transcriptName && <p className="text-xs text-muted-foreground"><Check className="mr-1 inline h-3.5 w-3.5 text-emerald-600" /> {transcriptName} toegevoegd</p>}
-                <p className="text-xs text-muted-foreground">Ondersteund: .srt, .vtt en .txt (maximaal 2 MB). De tekst wordt alleen aan dit AI-gesprek doorgegeven en niet als videobestand opgeslagen.</p>
-                <Button type="button" variant="ghost" className="w-full rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Open Grutto AI</Button>
-              </div>
             </div>
           )}
         </section>
