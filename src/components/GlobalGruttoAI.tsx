@@ -931,7 +931,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
           className="grutto-ai-launcher-glow pointer-events-none absolute -inset-[2px] rounded-full"
         />
         <span className="relative flex h-[63px] w-[63px] items-center justify-center rounded-full bg-white">
-          <img src={gruttoIcon} alt="" className="h-9 w-9 object-contain" />
+          <span aria-hidden="true" className="h-9 w-9 bg-primary" style={{ maskImage: `url(${gruttoIcon})`, WebkitMaskImage: `url(${gruttoIcon})`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }} />
         </span>
       </motion.button>
 
