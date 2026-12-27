@@ -427,8 +427,8 @@ export function Sidebar() {
       <div className="space-y-1 border-t border-sidebar-border p-3">
         <NavLink
           to="/meldingen"
-          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+          className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-primary/10"
+          activeClassName="bg-primary/15 text-primary font-medium"
         >
           <div className="relative flex-shrink-0">
             <Bell className="h-5 w-5" />
@@ -458,8 +458,8 @@ export function Sidebar() {
 
         <NavLink
           to="/account"
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-          activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-colors hover:bg-primary/10"
+          activeClassName="bg-primary/15 text-primary font-medium"
         >
           <User className="h-5 w-5 flex-shrink-0" />
           <span
@@ -563,8 +563,8 @@ export function Sidebar() {
               <NavLink
                 to="/meldingen"
                 onClick={() => setMobileMoreOpen(false)}
-                className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
-                activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/25"
+                className="relative flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-primary/5 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-primary/10 active:bg-primary/15"
+                activeClassName="bg-primary/15 text-primary ring-1 ring-primary/25"
               >
                 <span className="relative"><Bell className="h-5 w-5" /><NotificationBadge collapsed /></span>
                 <span>Meldingen</span>
@@ -572,8 +572,8 @@ export function Sidebar() {
               <NavLink
                 to="/account"
                 onClick={() => setMobileMoreOpen(false)}
-                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-sidebar-accent/25 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent active:bg-sidebar-accent"
-                activeClassName="bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-primary/20"
+                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl bg-primary/5 px-2 py-3 text-center text-xs font-medium text-sidebar-foreground transition-colors hover:bg-primary/10 active:bg-primary/15"
+                activeClassName="bg-primary/15 text-primary ring-1 ring-primary/20"
               >
                 <User className="h-5 w-5" />
                 <span>Account</span>
