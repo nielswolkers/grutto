@@ -154,13 +154,26 @@ export default function YouTubeLearningLibrary() {
           const rows = (subjectsResult.data || []) as Subject[];
           // Magister course labels can be more specific than the package
           // labels (e.g. "Wiskunde B" vs "Wiskunde"). Match canonical names.
-          const currentKeys = new Set((currentCourses || []).map(subjectKey));
+          const exactCurrentNames = new Set((currentCourses || []).map(normalise));
+          const currentCanonicalNames = new Set((currentCourses || []).map(subjectKey));
+          const activeMagisterCanonicalNames = new Set(
+            rows
+              .filter((subject) => subject.source === "magister" && exactCurrentNames.has(normalise(subject.name)))
+              .map((subject) => subjectKey(subject.name)),
+          );
           const visible = currentCourses === null || currentCourses.length === 0
             ? rows.filter((subject) => subject.source !== "legacy_timer")
-            : rows.filter((subject) =>
-                subject.source === "manual"
-                || currentKeys.has(subjectKey(subject.name)),
-              );
+            : rows.filter((subject) => {
+                if (subject.source === "manual") return true;
+                if (subject.source === "magister") return exactCurrentNames.has(normalise(subject.name));
+                // Keep a legacy package label only when the active Magister
+                // course has no current Magister-labelled subject row. This
+                // supports aliases without showing duplicate "Wiskunde" and
+                // "Wiskunde B" options at the same time.
+                return subject.source === "legacy_timer"
+                  && currentCanonicalNames.has(subjectKey(subject.name))
+                  && !activeMagisterCanonicalNames.has(subjectKey(subject.name));
+              });
           setSubjects(visible);
         }
       } catch (error) {
@@ -519,6 +532,20 @@ export default function YouTubeLearningLibrary() {
             <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer" className="shrink-0 text-sm font-medium underline underline-offset-4">
               YouTube Data API activeren
             </a>
+          </CardContent>
+        </Card>
+      )}
+
+      {Object.values(channelErrors).length > 0 && (
+        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
+          <CardContent className="flex items-start gap-3 p-4 text-sm">
+            <Youtube className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+            <div className="min-w-0">
+              <p className="font-medium">YouTube-kanalen konden niet volledig worden geladen</p>
+              <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
+                {Object.values(channelErrors)[0]}
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
