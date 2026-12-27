@@ -461,6 +461,22 @@ export default function YouTubeLearningLibrary() {
         </div>
       </div>
 
+      {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
+        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
+          <CardContent className="flex flex-col gap-2 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-medium">YouTube-koppeling moet nog worden geactiveerd</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Maak een API-key aan met YouTube Data API v3 ingeschakeld en voeg die als secret <code>YOUTUBE_API_KEY</code> toe aan de Supabase Edge Functions. Daarna kunnen Grutto de kanaalprofielen en videolijsten ophalen.
+              </p>
+            </div>
+            <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer" className="shrink-0 text-sm font-medium underline underline-offset-4">
+              YouTube Data API activeren
+            </a>
+          </CardContent>
+        </Card>
+      )}
+
       {!selectedChannel ? (
         <section className="space-y-4">
           <div className="flex items-end justify-between gap-3">
