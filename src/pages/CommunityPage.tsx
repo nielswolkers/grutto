@@ -643,6 +643,7 @@ export default function CommunityPage() {
                     </Button>
                   </div>
 
+                  {isOwner && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="destructive" className="w-full rounded-full">
@@ -669,6 +670,7 @@ export default function CommunityPage() {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
