@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
 import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
+import YouTubeLearningLibrary from "@/components/YouTubeLearningLibrary";
 
 type DiscoverTab = "apps" | "materials";
 
@@ -191,7 +192,7 @@ export default function Discover() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/lesmateriaal")}
+              onClick={() => setActiveTab("materials")}
               aria-pressed={activeTab === "materials"}
               className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "materials" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
@@ -267,6 +268,9 @@ export default function Discover() {
           })}
         </div>
       )}
+
+      {activeTab === "materials" && <YouTubeLearningLibrary embedded />}
+
 
       
     </div>
