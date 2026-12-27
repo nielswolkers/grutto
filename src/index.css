@@ -587,3 +587,31 @@ main[data-grutto-ai-disabled="true"] .mr-24 {
     padding-bottom: 12px !important;
   }
 }
+
+
+/* Keep the brand mark and legacy green action buttons in sync with the chosen app accent. */
+.grutto-brand-logo {
+  filter: var(--grutto-logo-filter, none);
+}
+:root[data-theme-color="red"] { --grutto-logo-filter: hue-rotate(215deg) saturate(1.12); }
+:root[data-theme-color="pink"] { --grutto-logo-filter: hue-rotate(188deg) saturate(1.08); }
+:root[data-theme-color="blue"] { --grutto-logo-filter: hue-rotate(70deg) saturate(1.08); }
+:root[data-theme-color="purple"] { --grutto-logo-filter: hue-rotate(122deg) saturate(1.08); }
+:root[data-theme-color="yellow"] { --grutto-logo-filter: hue-rotate(258deg) saturate(1.18); }
+:root[data-theme-color="orange"] { --grutto-logo-filter: hue-rotate(239deg) saturate(1.12); }
+
+/* Older screens still use Tailwind's literal green/emerald button classes.
+   Recolor those actions without changing neutral surfaces or status indicators. */
+:root:not([data-theme-color="green"]) :is(
+  button[class*="bg-green-"], a[class*="bg-green-"],
+  button[class*="bg-emerald-"], a[class*="bg-emerald-"]
+) {
+  background-color: hsl(var(--primary)) !important;
+  border-color: hsl(var(--primary)) !important;
+}
+:root:not([data-theme-color="green"]) :is(
+  button[class*="bg-green-"]:hover, a[class*="bg-green-"]:hover,
+  button[class*="bg-emerald-"]:hover, a[class*="bg-emerald-"]:hover
+) {
+  background-color: hsl(var(--primary) / 0.9) !important;
+}
