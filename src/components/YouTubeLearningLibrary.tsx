@@ -11,7 +11,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
-  Share2, Sparkles, Star, Tag, Upload,
+  Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -164,6 +164,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
   const [playerStarted, setPlayerStarted] = useState(false);
+  const [playerFullscreen, setPlayerFullscreen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
@@ -426,6 +427,15 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   }, [selectedVideo, selectedChannel, currentMeta, transcript, transcriptName, clearVideoContext]);
 
   useEffect(() => () => clearVideoContext(), [clearVideoContext]);
+
+  useEffect(() => {
+    if (!playerFullscreen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPlayerFullscreen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [playerFullscreen]);
 
   const assignedSubjectForVideo = useCallback((video: YouTubeVideo, channel: YouTubeChannel | null) => {
     const temporary = temporaryAssignments[video.videoId];
@@ -812,17 +822,29 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                 </div>
               </div>
                 <div className="space-y-0">
-                  <div className="relative mt-8 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm">
-                    <div className="absolute inset-0 overflow-hidden rounded-2xl bg-black">
+                  <div className={playerFullscreen
+                    ? "fixed inset-0 z-[100] flex items-center justify-center bg-black p-0"
+                    : "relative mt-8 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
+                    <div className={playerFullscreen ? "absolute inset-0 bg-black" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
                       <iframe
                         title={selectedVideo.title}
-                        src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&playsinline=1&fs=1&iv_load_policy=3`}
+                        src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&playsinline=1&fs=0&iv_load_policy=3`}
                         className="h-full w-full border-0"
-                        allow="autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                        allowFullScreen
+                        allow="autoplay; encrypted-media; gyroscope; picture-in-picture"
                         referrerPolicy="strict-origin-when-cross-origin"
                       />
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-3 top-3 z-10 h-10 w-10 rounded-full border border-white/20 bg-black/65 text-white shadow-lg backdrop-blur hover:bg-black/85 hover:text-white"
+                      onClick={() => setPlayerFullscreen((current) => !current)}
+                      aria-label={playerFullscreen ? "Verklein speler" : "Speel op volledig scherm"}
+                      title={playerFullscreen ? "Verklein speler" : "Volledig scherm"}
+                    >
+                      {playerFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+                    </Button>
                   </div>
                 </div>
             </div>
