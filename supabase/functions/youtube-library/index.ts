@@ -186,31 +186,72 @@ async function searchChannelVideos(channelId: string, query: string, pageToken?:
   return { videos, nextPageToken: payload.nextPageToken || null, totalResults: payload.pageInfo?.totalResults || null, resultsPerPage: payload.pageInfo?.resultsPerPage || videos.length, status: 200 };
 }
 
-async function listVideos(uploadsPlaylistId: string, pageToken?: string) {
+async function listVideos(uploadsPlaylistId: string, pageToken?: string, afterVideoId?: string) {
   const apiKey = Deno.env.get("YOUTUBE_API_KEY");
   if (!apiKey) return { error: "YOUTUBE_API_KEY ontbreekt. Voeg een YouTube Data API v3-key toe bij Supabase → Project Settings → Edge Functions → Secrets.", status: 503 };
   if (!/^UU[A-Za-z0-9_-]{20,}$/.test(uploadsPlaylistId)) {
     return { error: "Ongeldige uploads-playlist voor dit kanaal.", status: 400 };
   }
-  const url = new URL("https://youtube.googleapis.com/youtube/v3/playlistItems");
-  url.searchParams.set("part", "snippet,contentDetails");
-  url.searchParams.set("playlistId", uploadsPlaylistId);
-  url.searchParams.set("maxResults", "50");
-  url.searchParams.set("key", apiKey);
-  if (pageToken) {
-    if (pageToken.length > 2048 || /[\\u0000-\\u001f\\u007f]/.test(pageToken)) return { error: "Ongeldige YouTube-paginatoken. Start het laden opnieuw.", status: 400 };
-    url.searchParams.set("pageToken", pageToken);
+  const requestPlaylistPage = async (token?: string) => {
+    const url = new URL("https://youtube.googleapis.com/youtube/v3/playlistItems");
+    url.searchParams.set("part", "snippet,contentDetails");
+    url.searchParams.set("playlistId", uploadsPlaylistId);
+    url.searchParams.set("maxResults", "50");
+    url.searchParams.set("key", apiKey);
+    if (token) url.searchParams.set("pageToken", token);
+    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  };
+
+  let { response, payload } = await requestPlaylistPage(pageToken);
+  // YouTube page tokens are opaque and can occasionally expire or become
+  // invalid. Recover by walking the playlist from the beginning until the
+  // last video already shown by Grutto is found, then fetch its next page.
+  if (!response.ok && pageToken && afterVideoId && payload?.error?.errors?.[0]?.reason === "invalidPageToken") {
+    let cursor: string | undefined;
+    let foundAnchor = false;
+    for (let page = 0; page < 20; page += 1) {
+      const current = await requestPlaylistPage(cursor);
+      if (!current.response.ok) {
+        const reason = current.payload?.error?.errors?.[0]?.reason || "";
+        const message = current.payload?.error?.message || "De video's konden niet worden geladen.";
+        return {
+          error: reason === "quotaExceeded"
+            ? "De dagelijkse YouTube API-quota is bereikt. Probeer het morgen opnieuw."
+            : String(message).slice(0, 400),
+          status: current.response.status === 403 ? 429 : current.response.status,
+        };
+      }
+      const items = current.payload?.items || [];
+      if (items.some((item: any) =>
+        (item.contentDetails?.videoId || item.snippet?.resourceId?.videoId) === afterVideoId
+      )) {
+        foundAnchor = true;
+        const nextToken = current.payload?.nextPageToken;
+        if (!nextToken) return { videos: [], nextPageToken: null, recoveredPagination: true, status: 200 };
+        const next = await requestPlaylistPage(nextToken);
+        response = next.response;
+        payload = next.payload;
+        break;
+      }
+      cursor = current.payload?.nextPageToken;
+      if (!cursor) break;
+    }
+    if (!foundAnchor) {
+      return { error: "De laatst geladen video is niet meer terug te vinden in deze playlist. Open het kanaal opnieuw om de lijst te vernieuwen.", status: 409 };
+    }
   }
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-  const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const reason = payload?.error?.errors?.[0]?.reason || "";
     const message = payload?.error?.message || "De video's konden niet worden geladen.";
     return {
       error: reason === "quotaExceeded"
         ? "De dagelijkse YouTube API-quota is bereikt. Probeer het morgen opnieuw."
-        : String(message).slice(0, 400),
+        : reason === "invalidPageToken"
+          ? "YouTube heeft de paginering geweigerd. Open het kanaal opnieuw om de lijst te vernieuwen."
+          : String(message).slice(0, 400),
       status: response.status === 403 ? 429 : response.status,
     };
   }
@@ -310,7 +351,7 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "videos") {
       const playlistId = String(body.uploadsPlaylistId || "");
-      const result = await listVideos(playlistId, typeof body.pageToken === "string" ? body.pageToken : undefined);
+      const result = await listVideos(playlistId, typeof body.pageToken === "string" ? body.pageToken : undefined, typeof body.afterVideoId === "string" ? body.afterVideoId : undefined);
       if ((result as any).error) return json({ error: (result as any).error }, (result as any).status || 502);
       return json(result);
     }

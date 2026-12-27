@@ -408,7 +408,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     }
     try {
       const { data, error } = await supabase.functions.invoke("youtube-library", {
-        body: { action: "videos", uploadsPlaylistId: meta.uploadsPlaylistId, pageToken },
+        body: { action: "videos", uploadsPlaylistId: meta.uploadsPlaylistId, pageToken, afterVideoId: append ? videos[videos.length - 1]?.videoId : undefined },
       });
       if (error || data?.error) throw new Error(await functionError(error, data));
       const incoming = (data?.videos || []) as YouTubeVideo[];
