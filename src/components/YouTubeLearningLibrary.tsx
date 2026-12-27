@@ -745,6 +745,7 @@ export default function YouTubeLearningLibrary() {
                 <p className="text-xs text-muted-foreground">Ondersteund: .srt, .vtt en .txt (maximaal 2 MB). De tekst wordt alleen aan dit AI-gesprek doorgegeven en niet als videobestand opgeslagen.</p>
                 <Button type="button" variant="ghost" className="w-full rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Open Grutto AI</Button>
               </div>
+            </div>
           )}
         </section>
       )}
