@@ -152,22 +152,19 @@ export default function YouTubeLearningLibrary() {
           const rows = (subjectsResult.data || []) as Subject[];
           // Magister course labels can be more specific than the package
           // labels (e.g. "Wiskunde B" vs "Wiskunde"). Match canonical names.
-          const exactCurrentNames = new Set((currentCourses || []).map(normalise));
           const currentCanonicalNames = new Set((currentCourses || []).map(subjectKey));
           const activeMagisterCanonicalNames = new Set(
             rows
-              .filter((subject) => subject.source === "magister" && exactCurrentNames.has(normalise(subject.name)))
+              .filter((subject) => subject.source === "magister" && currentCanonicalNames.has(subjectKey(subject.name)))
               .map((subject) => subjectKey(subject.name)),
           );
           const visible = currentCourses === null || currentCourses.length === 0
             ? rows.filter((subject) => subject.source !== "legacy_timer")
             : rows.filter((subject) => {
                 if (subject.source === "manual") return true;
-                if (subject.source === "magister") return exactCurrentNames.has(normalise(subject.name));
-                // Keep a legacy package label only when the active Magister
-                // course has no current Magister-labelled subject row. This
-                // supports aliases without showing duplicate "Wiskunde" and
-                // "Wiskunde B" options at the same time.
+                if (subject.source === "magister") return currentCanonicalNames.has(subjectKey(subject.name));
+                // Canonical matching handles Magister labels such as
+                // "Nederlandse taal en literatuur" vs "Nederlands".
                 return subject.source === "legacy_timer"
                   && currentCanonicalNames.has(subjectKey(subject.name))
                   && !activeMagisterCanonicalNames.has(subjectKey(subject.name));
