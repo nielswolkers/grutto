@@ -2,7 +2,6 @@ import { Toaster } from "@/components/ui/toaster";
 import Notities from "./pages/Notities";
 import Whiteboard from "./pages/Whiteboard";
 import Discover from "./pages/Discover";
-import YouTubeLearningLibrary from "@/components/YouTubeLearningLibrary";
 import Communities from "./pages/Ontdekken";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -107,7 +106,7 @@ function AppRoutes() {
         <Route path="/notities" element={<PlusRoute><Notities /></PlusRoute>} />
         <Route path="/whiteboard" element={<PlusRoute><Whiteboard /></PlusRoute>} />
         <Route path="/ontdekken" element={<Discover />} />
-        <Route path="/lesmateriaal" element={<YouTubeLearningLibrary />} />
+        <Route path="/lesmateriaal" element={<Navigate to="/ontdekken" replace state={{ activeTab: "materials" }} />} />
         <Route path="/examentraining" element={<Examentraining />} />
         <Route path="/communities" element={<PlusRoute><Communities /></PlusRoute>} />
         <Route path="/zoeken" element={<SearchResults />} />
