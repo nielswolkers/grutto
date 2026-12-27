@@ -8,6 +8,7 @@ import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTitle } from "@/components/PageTitle";
+import { ExpandableSearch } from "@/components/ExpandableSearch";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
   Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2, X,
@@ -146,6 +147,8 @@ function YouTubeMark({ className = "" }: { className?: string }) {
 export default function YouTubeLearningLibrary() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [headerSearchQuery, setHeaderSearchQuery] = useState("");
+  const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [examLevel, setExamLevel] = useState(null as "HAVO" | "VWO" | null);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
@@ -576,26 +579,42 @@ export default function YouTubeLearningLibrary() {
       {!selectedChannel && (
         <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
           <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
-          <div className="relative inline-flex h-[46px] w-[400px] max-w-full items-center overflow-hidden rounded-full border bg-muted p-1 lg:col-start-2">
-            <div
-              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-              style={{ width: "calc(50% - 4px)", left: "calc(50% + 0px)" }}
+
+          {/* Keep the original Discover header layout, animated selector and expandable search. */}
+          <div className="relative flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
+            <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
+              <div
+                className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+                style={{
+                  width: "calc(50% - 4px)",
+                  left: "calc(50% + 0px)",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => navigate("/ontdekken")}
+                aria-pressed={false}
+                className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors text-muted-foreground hover:text-foreground"
+              >
+                Apps
+              </button>
+              <button
+                type="button"
+                aria-pressed={true}
+                className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors text-foreground"
+              >
+                Lesmateriaal
+              </button>
+            </div>
+            <ExpandableSearch
+              value={headerSearchQuery}
+              onChange={setHeaderSearchQuery}
+              expanded={headerSearchExpanded}
+              onExpandedChange={setHeaderSearchExpanded}
+              onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+              placeholder="Zoek gebruikers, communities, posts en apps..."
+              expandedWidth="min(500px, calc(100vw - 48px))"
             />
-            <button
-              type="button"
-              onClick={() => navigate("/ontdekken")}
-              aria-pressed={false}
-              className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Apps
-            </button>
-            <button
-              type="button"
-              aria-pressed={true}
-              className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium text-foreground transition-colors"
-            >
-              Lesmateriaal
-            </button>
           </div>
         </div>
       )}
