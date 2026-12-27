@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight, BarChart3, BookOpen, Calendar, Check, ClipboardCheck,
   CheckSquare, Compass, FileText, GraduationCap, Home, Layers,
@@ -137,8 +137,11 @@ export const APPS = [
 
 export default function Discover() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { orderLoaded, itemOrder, saveSidebarSettings } = useSidebarOrder();
-  const [activeTab, setActiveTab] = useState<DiscoverTab>("apps");
+  const [activeTab, setActiveTab] = useState<DiscoverTab>(() =>
+    location.state?.activeTab === "materials" ? "materials" : "apps"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [pinningAppId, setPinningAppId] = useState<string | null>(null);
