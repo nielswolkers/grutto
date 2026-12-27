@@ -50,7 +50,7 @@ export function inferExamLevelFromMagisterYears<T extends {
   return levels.length === 1 ? levels[0] : null;
 }
 
-const NON_SUBJECT_MAGISTER_LABELS = new Set(["mentor", "coach", "coachuur"]);
+const NON_SUBJECT_MAGISTER_LABELS = new Set(["mentor", "coach", "coachuur", "lichamelijke opvoeding"]);
 
 function isNonSubjectMagisterLabel(value: string): boolean {
   return NON_SUBJECT_MAGISTER_LABELS.has(value.trim().toLocaleLowerCase("nl-NL"));
