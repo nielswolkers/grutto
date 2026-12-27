@@ -418,6 +418,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
   };
 
   const acceptedMembers = fullGroup.members?.filter(m => m.status === "accepted") || [];
+  const isOfficialCommunity = fullGroup.name.trim().toLowerCase() === "grutto informatie";
 
   if (loading) {
     return (
@@ -478,7 +479,7 @@ export function CommunityDetailView({ group, user, onBack, isGroupVerified }: Co
 
         <div className="flex items-center gap-2">
           {/* Leave group button for non-owners */}
-          {!isOwner && (
+          {!isOwner && !isOfficialCommunity && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="rounded-full">
