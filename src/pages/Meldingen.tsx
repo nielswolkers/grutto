@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle } from "lucide-react";
+import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle, Youtube } from "lucide-react";
 import { notificationDestination } from "@/lib/notificationLinks";
 import { toast } from "sonner";
 import { formatRelativeDate } from "@/lib/dateUtils";
@@ -964,7 +964,7 @@ const Meldingen = () => {
           {/* Regular Notifications */}
           {notifications.filter((notification) => !['follow_request', 'group_invite'].includes(notification.type)).map((notification) => {
             const isDeleteNotification = notification.type === 'file_deleted' || notification.type === 'folder_deleted';
-            const isShareNotification = ['file_share', 'file_shared', 'studyset_share', 'grade_share'].includes(notification.type);
+            const isShareNotification = ['file_share', 'file_shared', 'studyset_share', 'grade_share', 'grutto_resource_share'].includes(notification.type);
             const senderFullName =
               notification.profiles?.full_name?.trim() ||
               notification.profiles?.display_name?.trim() ||
@@ -973,6 +973,10 @@ const Meldingen = () => {
             const shareMessage = stripGradeShareMetadata(notification.message?.trim());
             const sharedGrade = notification.type === "grade_share" ? parseGradeShareMessage(notification.message) : null;
             const canOpenFile = notification.file_id && notification.files && !notification.files.deleted_at;
+            const sharedResourceId = notification.type === "grutto_resource_share"
+              ? notification.message.match(/\[grutto_share:([0-9a-f-]{36})\]/i)?.[1] || null
+              : null;
+            const sharedResourceIsVideo = notification.message.includes("YouTube-video");
             const studySetDestination = notification.type === 'studyset_share'
               ? notificationDestination(notification)
               : null;
@@ -999,11 +1003,13 @@ const Meldingen = () => {
                           ? (isStudySetCopy
                               ? 'heeft een kopie van een studieset met je gedeeld.'
                               : 'heeft een Live-studieset met je gedeeld.')
-                          : shareMessage?.match(/^heeft\b/i)
-                            ? shareMessage
-                            : notification.type === 'file_shared'
-                              ? 'heeft een bestand met je gedeeld.'
-                              : shareMessage}
+                          : notification.type === "grutto_resource_share"
+                            ? (sharedResourceIsVideo ? "heeft een YouTube-video met je gedeeld." : "heeft een Grutto AI-gesprek met je gedeeld.")
+                            : shareMessage?.match(/^heeft\b/i)
+                              ? shareMessage
+                              : notification.type === 'file_shared'
+                                ? 'heeft een bestand met je gedeeld.'
+                                : shareMessage}
                       </>
                     ) : notification.type === "group_post" ? (
                       <>
@@ -1028,6 +1034,24 @@ const Meldingen = () => {
                 </div>
 
                 {sharedGrade && <GradeSharePreview grade={sharedGrade} tone="notification" className="mb-3" />}
+
+                {sharedResourceId && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/delen/${sharedResourceId}`)}
+                    className="mb-3 flex w-full items-center gap-3 rounded-xl border bg-secondary/40 p-3 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={sharedResourceIsVideo ? "Open gedeelde YouTube-video" : "Open gedeeld Grutto AI-gesprek"}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      {sharedResourceIsVideo ? <Youtube className="h-5 w-5 text-red-600" /> : <MessageCircle className="h-5 w-5" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{notification.message.replace(/\s*\[grutto_share:[0-9a-f-]{36}\]/i, "").replace(/^heeft\s+/i, "").replace(/\s+met je gedeeld\.?$/i, "")}</span>
+                      <span className="block text-xs text-muted-foreground">Open binnen Grutto</span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  </button>
+                )}
 
                 {notification.groupPost && groupPostDestination && (
                   <button
