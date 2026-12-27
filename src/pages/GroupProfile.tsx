@@ -111,7 +111,7 @@ export default function GroupProfile() {
 
       setIsMember(true);
       toast.success("Je bent nu lid van deze Community!");
-      navigate("/communities");
+      returnToCommunities();
     } catch (error) {
       console.error("Join error:", error);
       toast.error("Kon niet lid worden");
@@ -148,7 +148,7 @@ export default function GroupProfile() {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate(-1)}
+          onClick={returnToCommunities}
           className="rounded-full mb-4"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -221,7 +221,7 @@ export default function GroupProfile() {
       <Button
         variant="ghost"
         size="icon"
-        onClick={() => navigate(-1)}
+        onClick={returnToCommunities}
         className="rounded-full mb-4"
       >
         <ChevronLeft className="w-5 h-5" />
