@@ -28,11 +28,17 @@ export function CommunityCard({
   communitiesView = "mijn",
 }: CommunityCardProps) {
   const navigate = useNavigate();
+  // Joined communities open directly in their posts feed; Discover cards
+  // continue to open the public preview first.
+  const destination = communitiesView === "mijn" ? `/community/${id}` : `/groep/${id}`;
+  const navigationState = communitiesView === "mijn"
+    ? { communitiesView: "mijn", activeTab: "posts" }
+    : { communitiesView };
 
   return (
     <div 
       className="rounded-2xl overflow-hidden bg-card border shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-      onClick={() => navigate(`/groep/${id}`, { state: { communitiesView } })}
+      onClick={() => navigate(destination, { state: navigationState })}
     >
       {/* Banner */}
       <div className="h-[106px] bg-gradient-to-br from-primary/20 to-primary/5 relative overflow-hidden">
@@ -90,7 +96,7 @@ export function CommunityCard({
             className="rounded-full text-xs px-4 bg-foreground text-background hover:bg-foreground/90"
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/groep/${id}`, { state: { communitiesView } });
+              navigate(destination, { state: navigationState });
             }}
           >
             Openen
