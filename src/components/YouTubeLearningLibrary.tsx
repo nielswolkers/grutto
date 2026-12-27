@@ -3,11 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { filterVisibleStudySubjects, getCurrentMagisterCourses } from "@/lib/magister";
 import { SubjectPackageSelector } from "@/components/SubjectPackageSelector";
+import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter,
-  Loader2, Play, Search, Sparkles, Tag, Upload, Youtube,
+  Loader2, Play, Search, Share2, Sparkles, Tag, Upload, Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -102,6 +103,7 @@ export default function YouTubeLearningLibrary() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -429,8 +431,8 @@ export default function YouTubeLearningLibrary() {
   };
 
   const askGruttoAi = () => {
-    window.dispatchEvent(new Event("grutto-ai-open"));
-    toast.success("Grutto AI is geopend met de context van deze video.");
+    window.dispatchEvent(new CustomEvent("grutto-ai-open", { detail: { mode: "youtube" } }));
+    toast.success("YouTube-modus van Grutto AI is geopend.");
   };
 
   if (loadingSubjects || loadingChannels) {
@@ -657,6 +659,15 @@ export default function YouTubeLearningLibrary() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" className="rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
+                  <button
+                    type="button"
+                    onClick={() => setShareOpen(true)}
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-border/80 bg-background/85 px-4 text-sm font-medium shadow-[0_6px_20px_rgba(15,23,42,0.08)] backdrop-blur transition hover:bg-muted/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Deel video binnen Grutto"
+                    title="Deel video binnen Grutto"
+                  >
+                    <Share2 className="h-4 w-4" /> Delen
+                  </button>
                   <Button type="button" variant="outline" className="rounded-full" onClick={() => startAssignment(selectedVideo)}><Tag className="mr-2 h-4 w-4" /> Thema toewijzen</Button>
                 </div>
               </div>
@@ -664,7 +675,7 @@ export default function YouTubeLearningLibrary() {
               <aside className="space-y-4 rounded-2xl border bg-card p-4">
                 <div>
                   <h4 className="font-semibold">Grutto AI-video context</h4>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Grutto AI krijgt automatisch de videotitel, beschrijving en beschikbare ondertiteltekst mee. YouTube geeft Grutto geen algemene toegang tot de volledige gesproken tekst.</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">De YouTube-modus van Grutto AI gebruikt uitsluitend de ondertiteltekst die je toevoegt. Zonder transcript kan Grutto AI de inhoud van de video niet betrouwbaar uitleggen.</p>
                 </div>
                 <input ref={transcriptInputRef} type="file" accept=".srt,.vtt,.txt,text/plain" className="hidden" onChange={(event) => { void handleTranscriptFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                 <Button type="button" variant="outline" className="w-full rounded-full" onClick={() => transcriptInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Ondertitels toevoegen</Button>
@@ -713,6 +724,23 @@ export default function YouTubeLearningLibrary() {
           </div>
         </div>
       )}
+      <GruttoResourceShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        resourceType="youtube_video"
+        resourceId={selectedVideo?.videoId || null}
+        title={selectedVideo?.title || "YouTube-video"}
+        payload={{
+          video: selectedVideo ? {
+            video_id: selectedVideo.videoId,
+            video_url: `https://www.youtube.com/watch?v=${selectedVideo.videoId}`,
+            channel_name: currentMeta?.title || selectedVideo.channelTitle,
+            channel_url: selectedChannel?.youtube_url || "",
+            transcript: transcript.trim().slice(0, 45000),
+            transcript_file_name: transcriptName || null,
+          } : {},
+        }}
+      />
     </div>
   );
 }
