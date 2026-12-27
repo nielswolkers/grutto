@@ -1,0 +1,188 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { UserPicker, type PickedUser, rememberUsers } from "@/components/UserPicker";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Share2, UserRound, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+
+type ResourceType = "youtube_video" | "scholar_thread";
+type GroupOption = { id: string; name: string; owner_id: string; is_public: boolean | null };
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  resourceType: ResourceType;
+  title: string;
+  payload: Record<string, unknown>;
+  resourceId?: string | null;
+}
+
+export default function GruttoResourceShareDialog({
+  open, onClose, resourceType, title, payload, resourceId,
+}: Props) {
+  const { user } = useAuth();
+  const [target, setTarget] = useState<"user" | "group">("user");
+  const [selectedUsers, setSelectedUsers] = useState<PickedUser[]>([]);
+  const [groups, setGroups] = useState<GroupOption[]>([]);
+  const [groupId, setGroupId] = useState("");
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setTarget("user");
+      setSelectedUsers([]);
+      setGroupId("");
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || target !== "group" || !user) return;
+    let active = true;
+    const loadGroups = async () => {
+      setLoadingGroups(true);
+      try {
+        const [owned, memberships, admins] = await Promise.all([
+          supabase.from("study_groups").select("id,name,owner_id,is_public").eq("owner_id", user.id),
+          supabase.from("group_members").select("group_id").eq("user_id", user.id).eq("status", "accepted"),
+          supabase.from("group_admins").select("group_id").eq("user_id", user.id),
+        ]);
+        if (owned.error) throw owned.error;
+        if (memberships.error) throw memberships.error;
+        if (admins.error) throw admins.error;
+        const ids = [...new Set([
+          ...(owned.data || []).map((row) => row.id),
+          ...(memberships.data || []).map((row) => row.group_id),
+          ...(admins.data || []).map((row) => row.group_id),
+        ])];
+        const ownedIds = new Set((owned.data || []).map((row) => row.id));
+        const adminIds = new Set((admins.data || []).map((row) => row.group_id));
+        const result = ids.length
+          ? await supabase.from("study_groups").select("id,name,owner_id,is_public").in("id", ids)
+          : { data: [], error: null };
+        if (result.error) throw result.error;
+        const available = (result.data || [])
+          .filter((group) => !group.is_public || ownedIds.has(group.id) || adminIds.has(group.id))
+          .sort((a, b) => a.name.localeCompare(b.name, "nl"));
+        if (!active) return;
+        setGroups(available);
+        setGroupId((current) => available.some((group) => group.id === current)
+          ? current : available.length === 1 ? available[0].id : "");
+      } catch (error) {
+        console.error("Could not load Grutto share groups:", error);
+        toast.error("Je studiegroepen konden niet worden geladen.");
+      } finally {
+        if (active) setLoadingGroups(false);
+      }
+    };
+    void loadGroups();
+    return () => { active = false; };
+  }, [open, target, user?.id]);
+
+  const share = async () => {
+    if (!user || sharing) return;
+    if (target === "user" && selectedUsers.length === 0) return;
+    if (target === "group" && !groupId) return;
+    setSharing(true);
+    try {
+      const row = {
+        resource_type: resourceType,
+        resource_id: resourceId || null,
+        owner_id: user.id,
+        recipient_id: target === "user" ? selectedUsers[0].id : null,
+        group_id: target === "group" ? groupId : null,
+        title: title.slice(0, 180),
+        payload,
+      };
+      const recipients = target === "user"
+        ? [selectedUsers[0].id]
+        : await (async () => {
+            const [group, members, admins] = await Promise.all([
+              supabase.from("study_groups").select("owner_id").eq("id", groupId).single(),
+              supabase.from("group_members").select("user_id").eq("group_id", groupId).eq("status", "accepted"),
+              supabase.from("group_admins").select("user_id").eq("group_id", groupId),
+            ]);
+            if (group.error) throw group.error;
+            if (members.error) throw members.error;
+            if (admins.error) throw admins.error;
+            return [...new Set([
+              group.data.owner_id,
+              ...(members.data || []).map((member) => member.user_id),
+              ...(admins.data || []).map((admin) => admin.user_id),
+            ])].filter((id) => id !== user.id);
+          })();
+
+      const { data: saved, error } = await (supabase as any)
+        .from("grutto_resource_shares")
+        .insert(row)
+        .select("id")
+        .single();
+      if (error) throw error;
+
+      if (recipients.length) {
+        const kind = resourceType === "youtube_video" ? "een YouTube-video" : "een Grutto AI-gesprek";
+        const notificationRows = recipients.map((recipientId) => ({
+          recipient_id: recipientId,
+          sender_id: user.id,
+          type: "grutto_resource_share",
+          message: `heeft ${kind} "${title}" met je gedeeld. [grutto_share:${saved.id}]`,
+        }));
+        const { error: notificationError } = await supabase.from("notifications").insert(notificationRows);
+        if (notificationError) throw notificationError;
+      }
+
+      if (target === "user") rememberUsers(selectedUsers);
+      toast.success(target === "user" ? "Binnen Grutto gedeeld met je vriend." : "Binnen Grutto gedeeld met de studiegroep.");
+      onClose();
+    } catch (error: any) {
+      console.error("Grutto resource sharing failed:", error);
+      toast.error(error?.message || "Delen binnen Grutto is mislukt.");
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Binnen Grutto delen</DialogTitle>
+          <DialogDescription className="line-clamp-2">{title}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <button type="button" onClick={() => setTarget("user")} className={"inline-flex h-9 items-center justify-center gap-2 rounded-lg text-sm font-medium transition " + (target === "user" ? "bg-background shadow-sm" : "text-muted-foreground")}>
+            <UserRound className="h-4 w-4" /> Vriend
+          </button>
+          <button type="button" onClick={() => setTarget("group")} className={"inline-flex h-9 items-center justify-center gap-2 rounded-lg text-sm font-medium transition " + (target === "group" ? "bg-background shadow-sm" : "text-muted-foreground")}>
+            <UsersRound className="h-4 w-4" /> Studiegroep
+          </button>
+        </div>
+        {target === "user" ? (
+          <UserPicker selected={selectedUsers} onChange={setSelectedUsers} />
+        ) : loadingGroups ? (
+          <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+        ) : groups.length === 0 ? (
+          <p className="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground">Je hebt nog geen studiegroep waarin je kunt delen.</p>
+        ) : (
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Kies een studiegroep</label>
+            <Select value={groupId} onValueChange={setGroupId}>
+              <SelectTrigger><SelectValue placeholder="Selecteer studiegroep" /></SelectTrigger>
+              <SelectContent>{groups.map((group) => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="flex gap-2 pt-2">
+          <Button type="button" variant="outline" className="flex-1 rounded-full" onClick={onClose}>Annuleren</Button>
+          <Button type="button" className="flex-1 rounded-full" disabled={sharing || (target === "user" ? selectedUsers.length === 0 : !groupId)} onClick={() => void share()}>
+            {sharing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}
+            {sharing ? "Delen…" : "Delen"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
