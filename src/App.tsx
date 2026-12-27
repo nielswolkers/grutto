@@ -16,6 +16,7 @@ import Scholar from "./pages/Scholar";
 import Examentraining from "./pages/Examentraining";
 import StudySetView from "./pages/StudySetView";
 import StudySetCopyView from "./pages/StudySetCopyView";
+import SharedResource from "./pages/SharedResource";
 import FolderView from "./pages/FolderView";
 import FilePreview from "./pages/FilePreview";
 import Meldingen from "./pages/Meldingen";
@@ -120,6 +121,7 @@ function AppRoutes() {
         <Route path="/apps/scholar" element={<Navigate to="/grutto-ai" replace />} />
         <Route path="/studieset/:setId" element={<StudySetView />} />
         <Route path="/studieset-kopie/:shareId" element={<StudySetCopyView />} />
+        <Route path="/delen/:shareId" element={<SharedResource />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
