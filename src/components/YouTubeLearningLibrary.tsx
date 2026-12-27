@@ -241,6 +241,12 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     try { return JSON.parse(localStorage.getItem("grutto_favorite_youtube_channels") || "[]"); }
     catch { return []; }
   });
+  const [showFavoriteVideos, setShowFavoriteVideos] = useState(false);
+  const [channelFavoritesOnly, setChannelFavoritesOnly] = useState(false);
+  const [favoriteVideos, setFavoriteVideos] = useState<any[]>(() => {
+    try { return JSON.parse(localStorage.getItem("grutto_saved_youtube_videos") || "[]"); }
+    catch { return []; }
+  });
   const pageRequestInFlight = useRef(false);
   const searchRequestId = useRef(0);
   const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
@@ -622,7 +628,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     const sourceVideos = query ? searchedVideos : videos;
     const course = normalise(selectedSubject?.name || "");
     const mathTrack = detectMathTrack(selectedSubject?.name || "");
+    const favoriteIds = new Set(favoriteVideos.map((item) => item.videoId));
     return sourceVideos.filter((video) => {
+      if (channelFavoritesOnly && !favoriteIds.has(video.videoId)) return false;
       const text = normalise([video.title, video.description, video.channelTitle, ...(video.tags || []), ...(video.playlistContext || [])].join(" "));
       if (query && !text.includes(query)) return false;
       if (selectedSubjectId) {
@@ -640,7 +648,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       if (activeTopic && !text.includes(normalise(activeTopic))) return false;
       return true;
     });
-  }, [videos, searchedVideos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel]);
+  }, [videos, searchedVideos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel, channelFavoritesOnly, favoriteVideos]);
 
   const topicOptions = useMemo(() => {
     const unique = new Set<string>();
@@ -765,18 +773,18 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             testIdPrefix="youtube"
           />
         </div>
-        <div className="w-10 shrink-0">
-          <ExpandableSearch
-            value={headerSearchQuery}
-            onChange={setHeaderSearchQuery}
-            expanded={headerSearchExpanded}
-            onExpandedChange={setHeaderSearchExpanded}
-            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-            placeholder="Zoek lesmateriaal..."
-            expandedWidth="min(300px, calc(100vw - 96px))"
-          />
-        </div>
+        
       </div>}
+
+      {!selectedChannel && (
+        <div className="fixed right-[112px] top-8 z-40 flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+          <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${headerSearchExpanded ? "w-[220px]" : "w-9"}`}>
+            {headerSearchExpanded && <input autoFocus value={headerSearchQuery} onChange={(event) => setHeaderSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); }} placeholder="Zoek lesmateriaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
+            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Zoek lesmateriaal" onClick={() => { if (headerSearchExpanded && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); else setHeaderSearchExpanded((open) => !open); }}><Search className="h-4 w-4" /></Button>
+          </div>
+          <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${showFavoriteVideos ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Favoriete video’s" onClick={() => setShowFavoriteVideos((current) => !current)}><Filter className="h-4 w-4" /></Button>
+        </div>
+      )}
 
       {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
         <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
@@ -810,6 +818,22 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
 
       {!selectedChannel ? (
         <section className="space-y-6">
+          {showFavoriteVideos ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3"><h3 className="text-base font-semibold">Favoriete video’s</h3><span className="text-xs text-muted-foreground">{favoriteVideos.length} video’s</span></div>
+              {(() => {
+                const selected = subjects.find((subject) => subject.id === selectedSubjectId) || null;
+                const saved = favoriteVideos.filter((video) => {
+                  if (!selected) return true;
+                  const savedSubject = normalise(video.subjectName || "");
+                  if (savedSubject) return subjectKey(savedSubject) === subjectKey(selected.name);
+                  const channel = channels.find((item) => item.id === video.channelId || normalise(item.name) === normalise(video.channel || ""));
+                  return Boolean(channel?.subject_names?.some((name) => subjectKey(name) === subjectKey(selected.name)));
+                });
+                return saved.length ? <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">{saved.map((video) => <Card key={video.videoId} className="group overflow-hidden rounded-2xl"><a href={video.url || `https://www.youtube.com/watch?v=${video.videoId}`} target="_blank" rel="noreferrer" className="block text-left"><div className="relative aspect-video overflow-hidden bg-muted">{video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}<span className="absolute inset-0 flex items-center justify-center"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-black shadow"><Play className="ml-0.5 h-5 w-5 fill-current" /></span></span></div><CardContent className="p-4"><h5 className="line-clamp-2 text-sm font-semibold leading-5">{video.title}</h5><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{video.subjectName || "YouTube"}</span><span>·</span><span>{video.channel}</span></div></CardContent></a></Card>)}</div> : <Card className="rounded-2xl"><CardContent className="p-8 text-center text-sm text-muted-foreground">Geen favoriete video’s gevonden voor dit vak. Bewaar video’s met de sterknop.</CardContent></Card>;
+              })()}
+            </div>
+          ) : <>
           <div className="flex items-end justify-between gap-3">
             <h3 className="text-base font-semibold">YouTube-kanalen</h3>
           </div>
@@ -862,6 +886,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               </motion.div>
             </div>
           )}
+          </>}
 
           <div className="space-y-4">
             <h3 className="text-base font-semibold">Onze favoriete oefensites</h3>
@@ -935,6 +960,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     localStorage.setItem("grutto_favorite_youtube_channels", JSON.stringify(next));
                     toast.success(next.includes(selectedChannel.id) ? "Kanaal toegevoegd aan favorieten" : "Kanaal uit favorieten verwijderd");
                   }}><Star className={`h-4 w-4 ${favoriteChannels.includes(selectedChannel.id) ? "fill-current" : ""}`} /></Button>
+                  <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
                   <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
                     {channelSearchOpen && <input autoFocus value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Zoek binnen dit kanaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
                     <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label={channelSearchOpen ? "Zoeken sluiten" : "Zoeken binnen kanaal"} onClick={() => {
@@ -1014,9 +1040,12 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     const key = "grutto_saved_youtube_videos";
                     const current = JSON.parse(localStorage.getItem(key) || "[]");
                     const exists = current.some((item: any) => item.videoId === selectedVideo.videoId);
-                    const next = exists ? current.filter((item: any) => item.videoId !== selectedVideo.videoId) : [...current, { videoId: selectedVideo.videoId, title: selectedVideo.title, channel: currentMeta?.title || selectedChannel.name, url: "https://www.youtube.com/watch?v=" + selectedVideo.videoId }];
+                    const assignedId = assignedSubjectForVideo(selectedVideo, selectedChannel);
+                    const assigned = subjects.find((subject) => subject.id === assignedId) || subjects.find((subject) => (selectedChannel.subject_names || []).some((name) => subjectKey(name) === subjectKey(subject.name)));
+                    const next = exists ? current.filter((item: any) => item.videoId !== selectedVideo.videoId) : [...current, { videoId: selectedVideo.videoId, title: selectedVideo.title, description: selectedVideo.description, publishedAt: selectedVideo.publishedAt, thumbnailUrl: selectedVideo.thumbnailUrl, channelId: selectedChannel.id, channel: currentMeta?.title || selectedChannel.name, subjectName: assigned?.name || selectedChannel.subject_names?.[0] || "", url: "https://www.youtube.com/watch?v=" + selectedVideo.videoId }];
                     localStorage.setItem(key, JSON.stringify(next));
-                    toast.success(exists ? "Video verwijderd uit bewaard" : "Video bewaard");
+                    setFavoriteVideos(next);
+                    toast.success(exists ? "Video verwijderd uit favorieten" : "Video toegevoegd aan favorieten");
                   }}><Star className="mr-1.5 h-4 w-4" /> Bewaar</Button>
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>
