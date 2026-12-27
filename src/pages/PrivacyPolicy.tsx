@@ -92,6 +92,17 @@ export default function PrivacyPolicy() {
             In de desktop-app kun je Magister koppelen om schooljaren, vakken en cijfers te synchroniseren. De daarvoor benodigde koppelinformatie en geïmporteerde schoolgegevens worden aan je Grutto-account gekoppeld. Je kunt de Magister-koppeling vanuit Grutto verbreken. Voor andere agenda’s kun je, waar beschikbaar, een ICS-adres invoeren. Zo’n adres kan toegang geven tot je agenda en wordt daarom als vertrouwelijke koppelingsinformatie behandeld.
           </p>
 
+          <h3>YouTube-lesmateriaal</h3>
+          <p>
+            In de Lesmateriaal-sectie toont Grutto openbare kanaal- en videogegevens via de YouTube Data API, zoals kanaalnamen, profielfoto’s, videotitels, beschrijvingen, publicatiedatums en thumbnails. Video’s worden rechtstreeks door YouTube in de Grutto-app ingebed; Grutto downloadt of bewaart geen videobestanden. Grutto bewaart wel je eigen thematoewijzingen en filters, zodat je gekozen vakken en thema’s op video’s kunt toepassen.
+          </p>
+          <p>
+            Als je bij een video zelf een ondertitelbestand toevoegt om Grutto AI te helpen, wordt de tekst daarvan als context meegestuurd wanneer je Grutto AI over die video bevraagt. Het bestand wordt niet als video of blijvende transcriptbibliotheek opgeslagen. Grutto haalt niet zelfstandig de gesproken tekst van openbare video's op: YouTube geeft de captiontekst via de publieke Data API niet vrij aan algemene derde partijen; de downloadmethode vereist toestemming om de ondertitels van die video te bewerken. Zie <a href="https://developers.google.com/youtube/data/reference/rest/v3/captions/list" target="_blank" rel="noreferrer">YouTube captions.list</a> en <a href="https://developers.google.com/youtube/data/reference/rest/v3/captions/download" target="_blank" rel="noreferrer">captions.download</a>.
+          </p>
+          <p>
+            YouTube-inhoud wordt afgespeeld via de YouTube-embedspeler en valt mede onder de <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube-voorwaarden</a> en <a href="https://www.youtube.com/howyoutubeworks/our-commitments/protecting-user-data/" target="_blank" rel="noreferrer">Google/YouTube-privacyinformatie</a>.
+          </p>
+
           <h2>4. Grutto AI en externe verwerkers</h2>
           <p>
             Grutto AI is een optionele functie. Wanneer je de assistent gebruikt, worden je prompt en relevante gespreksgeschiedenis verwerkt om een antwoord te maken. Afhankelijk van je vraag kan Grutto ook relevante Grutto-informatie meesturen, zoals taken, eigen Grutto-agenda-afspraken, gekoppelde ICS-agenda-informatie, studiesets, flashcards of whiteboard-inhoud. Bestanden of afbeeldingen die je zelf aan een AI-gesprek toevoegt, worden eveneens verwerkt voor dat gesprek.
@@ -122,7 +133,7 @@ export default function PrivacyPolicy() {
           <ul>
             <li><strong>Supabase:</strong> authenticatie, database, bestandsopslag en serverfuncties van Grutto.</li>
             <li><strong>Lovable AI Gateway en de betreffende AI-modelaanbieder:</strong> prompts en geselecteerde Grutto-context voor Grutto AI, wanneer je die functie gebruikt.</li>
-            <li><strong>Google:</strong> OAuth en Google Calendar API voor de Google Agenda-koppeling die jij activeert.</li>
+            <li><strong>Google/YouTube:</strong> OAuth en Google Calendar API voor de agenda-koppeling en de YouTube Data API voor de kanaal- en videogegevens in Lesmateriaal.</li>
             <li><strong>Spotify:</strong> de Spotify API wanneer je Spotify koppelt.</li>
             <li><strong>Magister en agenda-aanbieders:</strong> voor synchronisatie die je zelf start of activeert.</li>
             <li><strong>Onderzoeksdiensten:</strong> Grutto AI kan OpenAlex gebruiken voor wetenschappelijke zoekresultaten en Firecrawl voor webzoekopdrachten. Je vraag en zoektermen kunnen daarvoor worden verwerkt.</li>
