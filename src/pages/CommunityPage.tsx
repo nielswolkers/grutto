@@ -417,6 +417,7 @@ export default function CommunityPage() {
   };
 
   const isGroupVerified = (groupId: string) => verifiedGroupIds.includes(groupId);
+  const isOfficialCommunity = group?.name.trim().toLowerCase() === "grutto informatie";
   const acceptedMembers = members.filter(m => m.status === "accepted");
   const isPrivateGroup = group && !group.is_public;
 
@@ -491,7 +492,7 @@ export default function CommunityPage() {
 
         <div className="flex items-center gap-2">
           {/* Leave group button for non-owners */}
-          {!isOwner && (
+          {!isOwner && !isOfficialCommunity && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="rounded-full">
