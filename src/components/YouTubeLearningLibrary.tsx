@@ -852,7 +852,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
           )}
 
           <div className="space-y-4">
-            <h3 className="text-base font-semibold">Oefenwebsites</h3>
+            <h3 className="text-base font-semibold">Onze favoriete oefensites</h3>
             {loadingExamPracticeSites ? (
               <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Oefenwebsites ophalen…
