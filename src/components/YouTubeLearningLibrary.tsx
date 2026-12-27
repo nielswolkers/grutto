@@ -11,7 +11,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
 import {
   ArrowLeft, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
-  Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2, X,
+  Share2, Sparkles, Star, Tag, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -164,7 +164,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<YouTubeVideo | null>(null);
   const [playerStarted, setPlayerStarted] = useState(false);
-  const [playerExpanded, setPlayerExpanded] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [topicRules, setTopicRules] = useState<TopicRule[]>([]);
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
@@ -181,15 +180,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const [transcript, setTranscript] = useState("");
   const [transcriptName, setTranscriptName] = useState("");
   const transcriptInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!playerExpanded) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPlayerExpanded(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [playerExpanded]);
 
   useEffect(() => {
     if (!user) {
@@ -721,7 +711,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             <>
               <div className="flex min-w-0 items-center gap-3">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => {
-                  setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
+                  setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setChannelSearchOpen(false); clearVideoContext();
                 }} aria-label="Terug naar kanalen"><ArrowLeft className="h-5 w-5" /></Button>
                 <div className="flex min-w-0 items-center gap-3">
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
@@ -771,7 +761,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                     const assignedSubject = subjects.find((subject) => subject.id === assignedSubjectId);
                     return (
                       <Card key={video.videoId} className="group overflow-hidden rounded-2xl">
-                        <button type="button" onClick={() => { setSelectedVideo(video); setPlayerStarted(false); setPlayerExpanded(false); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
+                        <button type="button" onClick={() => { setSelectedVideo(video); setPlayerStarted(false); setTranscript(""); setTranscriptName(""); }} className="block w-full text-left">
                           <div className="relative aspect-video overflow-hidden bg-muted">
                             {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />}
                             <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/15"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-black shadow"><Play className="ml-0.5 h-5 w-5 fill-current" /></span></span>
@@ -803,7 +793,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
           ) : (
             <div className="min-w-0 space-y-5">
               <div className="flex min-w-0 items-center gap-3 pr-[280px]">
-                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
@@ -820,19 +810,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>
               </div>
-                <div className={playerExpanded
-                  ? "fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-background p-3 sm:p-6"
-                  : "space-y-0"}>
-                  {playerExpanded && (
-                    <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-                      <p className="min-w-0 truncate text-sm font-semibold">{selectedVideo.title}</p>
-                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setPlayerExpanded(false)} aria-label="Grote weergave sluiten"><X className="h-5 w-5" /></Button>
-                    </div>
-                  )}
-                  <div className={playerExpanded
-                    ? "relative mx-auto flex w-full max-w-[min(100%,1600px)] flex-1 items-center justify-center"
-                    : "relative mt-8 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
-                    <div className={playerExpanded ? "relative aspect-video w-full max-h-full overflow-hidden rounded-2xl bg-black shadow-sm" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
+                <div className="space-y-0">
+                  <div className="relative mt-8 aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm">
+                    <div className="absolute inset-0 overflow-hidden rounded-2xl bg-black">
                       <iframe
                         title={selectedVideo.title}
                         src={`https://www.youtube-nocookie.com/embed/${selectedVideo.videoId}?autoplay=0&controls=1&rel=0&playsinline=1&fs=1&iv_load_policy=3`}
@@ -843,15 +823,10 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                       />
                     </div>
                   </div>
-                  <div className={playerExpanded ? "mx-auto mt-3 flex w-full max-w-5xl shrink-0 items-center justify-between gap-3" : "mt-2 flex justify-end"}>
-                    {!playerExpanded && <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setPlayerExpanded(true)}><Maximize2 className="mr-2 h-4 w-4" /> Grote weergave</Button>}
-                    {playerExpanded && <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setPlayerExpanded(false)}><Minimize2 className="mr-2 h-4 w-4" /> Verkleinen</Button>}
-                  </div>
                 </div>
                 <div className="space-y-2">
                   <h4 className="text-lg font-semibold">{selectedVideo.title}</h4>
                   <p className="text-xs text-muted-foreground">{currentMeta?.title || selectedChannel.name} · {formatDate(selectedVideo.publishedAt)}</p>
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedVideo.description.slice(0, 1600)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" className="rounded-full" onClick={askGruttoAi}><Sparkles className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
