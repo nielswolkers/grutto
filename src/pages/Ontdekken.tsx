@@ -233,6 +233,14 @@ export default function Ontdekken() {
           member_count: (count || 0) + 1 // +1 for owner
         });
       }
+      // Keep the official Grutto community pinned to the first position.
+      enrichedGroups.sort((a, b) => {
+        const aIsOfficial = a.id === "678ad24b-273f-4f42-802e-2566470148c9" ||
+          a.name.trim().toLocaleLowerCase("nl") === "grutto informatie";
+        const bIsOfficial = b.id === "678ad24b-273f-4f42-802e-2566470148c9" ||
+          b.name.trim().toLocaleLowerCase("nl") === "grutto informatie";
+        return Number(bIsOfficial) - Number(aIsOfficial);
+      });
       setMyGroups(enrichedGroups);
     } else {
       setMyGroups([]);
