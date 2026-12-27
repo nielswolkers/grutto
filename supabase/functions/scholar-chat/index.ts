@@ -1823,12 +1823,36 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ saved: true }), { headers: { ...CORS, "Content-Type": "application/json" } });
     }
 
+    // Enforce YouTube-mode thread isolation on the server before reading any persisted history.
+    const youtubeMode = body.youtube_mode === true;
+    const suppliedAppContext = body.app_context && typeof body.app_context === "object" ? body.app_context : null;
+    const suppliedVideo = youtubeMode && suppliedAppContext?.youtube_video && typeof suppliedAppContext.youtube_video === "object"
+      ? suppliedAppContext.youtube_video as Record<string, unknown>
+      : null;
+    const requestedVideoId = typeof suppliedVideo?.video_id === "string" ? suppliedVideo.video_id : "";
+    if (youtubeMode && !requestedVideoId) {
+      return new Response(JSON.stringify({ error: "De YouTube-videocontext ontbreekt. Open Grutto AI opnieuw vanuit de videospeler." }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+    }
+
     // Retrieve the persisted thread history, not only the last few messages sent by the UI.
     const progressThreadId = typeof body.thread_id === "string" ? body.thread_id : "";
+    if (youtubeMode && !progressThreadId) {
+      return new Response(JSON.stringify({ error: "YouTube-gesprekken moeten aan een afzonderlijke videogeschiedenis gekoppeld zijn. Start een nieuw gesprek vanuit de videospeler." }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+    }
     let canPublishProgress = false;
     if (progressThreadId) {
       const { data: ownedProgressThread } = await db.from("scholar_threads")
-        .select("id").eq("id", progressThreadId).eq("user_id", userId).maybeSingle();
+        .select("id,mode,youtube_video_id").eq("id", progressThreadId).eq("user_id", userId).maybeSingle();
+      if (youtubeMode && (
+        !ownedProgressThread
+        || ownedProgressThread.mode !== "youtube"
+        || ownedProgressThread.youtube_video_id !== requestedVideoId
+      )) {
+        return new Response(JSON.stringify({ error: "Dit gesprek is niet gekoppeld aan deze YouTube-video. Start een nieuw gesprek vanuit de videospeler." }), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+      }
+      if (!youtubeMode && ownedProgressThread?.mode === "youtube") {
+        return new Response(JSON.stringify({ error: "Een YouTube-gesprek kan alleen in de YouTube-modus worden voortgezet." }), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+      }
       canPublishProgress = Boolean(ownedProgressThread);
     }
     let progressSequence = 0;
@@ -1840,11 +1864,12 @@ Deno.serve(async (req) => {
     };
     setProgress("Je vraag analyseren");
 
-    const persistedHistory = body.thread_id ? await getOwnedThreadHistory(db, userId, String(body.thread_id)) : null;
-    const history = (persistedHistory?.length ? persistedHistory : incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-24));
+    const persistedHistory = progressThreadId ? await getOwnedThreadHistory(db, userId, progressThreadId) : null;
+    const history = youtubeMode
+      ? (persistedHistory?.length ? persistedHistory : [{ role: "user", content: prompt }])
+      : (persistedHistory?.length ? persistedHistory : incoming.filter((m) => m.role === "user" || m.role === "assistant").slice(-24));
     const whiteboard = body.whiteboard ?? null;
     const nowNl = new Date().toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", dateStyle: "full", timeStyle: "short" });
-    const youtubeMode = body.youtube_mode === true;
     const examContext = !youtubeMode && body.exam_context && typeof body.exam_context === "object" && body.exam_context.purpose === "examentraining" ? body.exam_context : null;
     const appContext = body.app_context && typeof body.app_context === "object" ? body.app_context : null;
     const forceExamPractice = isExamPracticePrompt(prompt);
