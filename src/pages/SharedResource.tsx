@@ -21,6 +21,10 @@ export default function SharedResource() {
   const [row, setRow] = useState<SharedRow | null>(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
+  }, []);
+
   useEffect(() => {
     if (!user || !shareId) return;
     let active = true;
