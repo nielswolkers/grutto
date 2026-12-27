@@ -727,7 +727,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
                 </div>
-                <div className="fixed right-[92px] top-5 z-40 flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                <div className="fixed right-[112px] top-8 z-40 flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
                   <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${favoriteChannels.includes(selectedChannel.id) ? "text-amber-500" : ""}`} aria-label={favoriteChannels.includes(selectedChannel.id) ? "Kanaal uit favorieten verwijderen" : "Kanaal bewaren als favoriet"} onClick={() => {
                     const next = favoriteChannels.includes(selectedChannel.id)
                       ? favoriteChannels.filter((id) => id !== selectedChannel.id)
@@ -804,7 +804,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             <div className="min-w-0 space-y-5">
               <div className="flex items-center justify-between gap-3">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
-                <div className="fixed right-[92px] top-5 z-40 flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                <div className="fixed right-[112px] top-8 z-40 flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => {
                     const key = "grutto_saved_youtube_videos";
                     const current = JSON.parse(localStorage.getItem(key) || "[]");
