@@ -177,6 +177,15 @@ export default function YouTubeLearningLibrary() {
   const transcriptInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!playerExpanded) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPlayerExpanded(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playerExpanded]);
+
+  useEffect(() => {
     if (!user) {
       setLoadingSubjects(false);
       return;
@@ -777,7 +786,7 @@ export default function YouTubeLearningLibrary() {
                     </div>
                   )}
                   <div className={playerExpanded
-                    ? "relative mx-auto flex w-full max-w-[ min(100%,1600px) ] flex-1 items-center justify-center"
+                    ? "relative mx-auto flex w-full max-w-[min(100%,1600px)] flex-1 items-center justify-center"
                     : "relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm"}>
                     <div className={playerExpanded ? "relative aspect-video w-full max-h-full overflow-hidden rounded-2xl bg-black shadow-sm" : "absolute inset-0 overflow-hidden rounded-2xl bg-black"}>
                       {playerStarted ? (
