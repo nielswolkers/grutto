@@ -46,14 +46,18 @@ export default function SharedResource() {
     return () => { active = false; };
   }, [user?.id, shareId]);
 
+  const sharedVideo = row?.resource_type === "youtube_video"
+    ? row.payload?.video || {}
+    : row?.payload?.youtube_video || {};
+
   const askAboutVideo = () => {
-    if (!row || row.resource_type !== "youtube_video") return;
-    const video = row.payload?.video || {};
+    if (!row || !sharedVideo?.video_id) return;
+    const video = sharedVideo;
     window.dispatchEvent(new CustomEvent("grutto-ai-context", {
       detail: {
         youtube_video: {
           video_id: video.video_id,
-          title: row.title,
+          title: video.title || row.title,
           description: "",
           channel_name: video.channel_name || "",
           channel_url: video.channel_url || "",
@@ -72,6 +76,7 @@ export default function SharedResource() {
 
   const video = row.payload?.video || {};
   const messages = Array.isArray(row.payload?.messages) ? row.payload.messages : [];
+  const conversationVideo = row.resource_type === "scholar_thread" ? row.payload?.youtube_video : null;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
@@ -99,6 +104,14 @@ export default function SharedResource() {
         </div>
       ) : (
         <div className="space-y-4">
+          {conversationVideo?.video_id && (
+            <div className="space-y-3">
+              <div className="aspect-video overflow-hidden rounded-2xl bg-black">
+                <iframe title={conversationVideo.title || row.title} src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(conversationVideo.video_id)}?autoplay=0&controls=1&rel=0`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              </div>
+              <Button className="rounded-full" onClick={askAboutVideo}><Youtube className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
+            </div>
+          )}
           {messages.map((message: any, index: number) => (
             <div key={index} className={"max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 " + (message.role === "user" ? "ml-auto bg-muted" : "border bg-card")}>
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{message.role === "user" ? "Jij" : "Grutto AI"}</p>
