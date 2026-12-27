@@ -363,7 +363,7 @@ export default function CommunityPage() {
         .update({ 
           name: editGroupName.trim(),
           bio: editGroupBio.trim() || null,
-          is_public: false,
+          is_public: isOfficialCommunity ? true : false,
         })
         .eq('id', group.id);
 
