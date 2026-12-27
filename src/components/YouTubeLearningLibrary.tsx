@@ -802,8 +802,12 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
             </>
           ) : (
             <div className="min-w-0 space-y-5">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3 pr-[280px]">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => { setSelectedVideo(null); setPlayerStarted(false); setPlayerExpanded(false); }} aria-label="Terug naar kanaal"><ArrowLeft className="h-5 w-5" /></Button>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
+                  <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
+                </div>
                 <div className="fixed right-[112px] top-8 z-40 flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => {
                     const key = "grutto_saved_youtube_videos";
