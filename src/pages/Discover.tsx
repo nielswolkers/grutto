@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowUpRight, BarChart3, BookOpen, Calendar, Check, ClipboardCheck,
   CheckSquare, Compass, FileText, GraduationCap, Home, Layers,
@@ -11,9 +11,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useSidebarOrder } from "@/contexts/SidebarOrderContext";
 import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
-import YouTubeLearningLibrary from "@/components/YouTubeLearningLibrary";
-
-type DiscoverTab = "apps" | "materials";
 
 export const APPS = [
   {
@@ -80,6 +77,15 @@ export const APPS = [
     pinned: true,
   },
   {
+    id: "lesmateriaal",
+    name: "Lesmateriaal",
+    description: "Bekijk uitlegvideo’s en leskanalen, afgestemd op je vakken en niveau.",
+    path: "/lesmateriaal",
+    icon: BookOpen,
+    color: "from-rose-500/15 to-orange-400/5",
+    pinned: false,
+  },
+  {
     id: "notes",
     name: "Notities",
     description: "Leg uitleg, ideeën en aantekeningen vast.",
@@ -137,15 +143,10 @@ export const APPS = [
 
 export default function Discover() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { orderLoaded, itemOrder, saveSidebarSettings } = useSidebarOrder();
-  const [activeTab, setActiveTab] = useState<DiscoverTab>(() =>
-    location.state?.activeTab === "materials" ? "materials" : "apps"
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [pinningAppId, setPinningAppId] = useState<string | null>(null);
-  const [isInChannel, setIsInChannel] = useState(false);
 
   const togglePinned = async (appId: string) => {
     if (!orderLoaded || pinningAppId) return;
@@ -156,7 +157,7 @@ export default function Discover() {
     try {
       const saveResult = await saveSidebarSettings([...itemOrder, appId], []);
       if (saveResult.cloudSynced) {
-        toast.success(`${APPS.find((app) => app.id === appId)?.name || "App"} is vastgezet aan de menubalk`);
+        toast.success(appId === "lesmateriaal" ? "Lesmateriaal is geïnstalleerd en aan je menubalk toegevoegd." : `${APPS.find((app) => app.id === appId)?.name || "App"} is vastgezet aan de menubalk`);
       } else {
         toast.success("Menubalk lokaal bijgewerkt", {
           description: `Account-synchronisatie mislukt: ${saveResult.syncError || 'onbekende fout'}`,
@@ -173,55 +174,23 @@ export default function Discover() {
 
   return (
     <div className="w-full">
-      {!isInChannel && (
-      <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
-
-        {/* The search stays separate from the Apps / Lesmateriaal selector. */}
-        <div className="relative flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
-          <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
-            <div
-              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-              style={{
-                width: "calc(50% - 4px)",
-                left: activeTab === "apps" ? "4px" : "calc(50% + 0px)",
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setActiveTab("apps")}
-              aria-pressed={activeTab === "apps"}
-              className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "apps" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-            >
-              Apps
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("materials")}
-              aria-pressed={activeTab === "materials"}
-              className={"relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors " + (activeTab === "materials" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-            >
-              Lesmateriaal
-            </button>
-          </div>
-          <ExpandableSearch
-            value={searchQuery}
-            onChange={setSearchQuery}
-            expanded={searchExpanded}
-            onExpandedChange={setSearchExpanded}
-            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-            placeholder="Zoek gebruikers, communities, posts en apps..."
-            expandedWidth="min(500px, calc(100vw - 48px))"
-          />
-        </div>
+        <ExpandableSearch
+          value={searchQuery}
+          onChange={setSearchQuery}
+          expanded={searchExpanded}
+          onExpandedChange={setSearchExpanded}
+          onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+          placeholder="Zoek apps..."
+          expandedWidth="min(500px, calc(100vw - 48px))"
+        />
       </div>
-      )}
-
-      {activeTab === "apps" && (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {APPS.map((app) => {
             const Icon = app.icon;
             const isExamTrainer = app.id === "examentrainer";
+            const isLesmateriaal = app.id === "lesmateriaal";
             const isPinned = itemOrder.includes(app.id);
 
             return (
@@ -241,19 +210,19 @@ export default function Discover() {
                   </p>
 
                   <>
-                    {isExamTrainer && (
+                    {(isExamTrainer || isLesmateriaal) && (
                       <Button
                         type="button"
                         className="mt-4 w-full rounded-full"
                         onClick={() => navigate(app.path)}
                       >
-                        Open Examentrainer <ArrowUpRight className="ml-2 h-4 w-4" />
+                        {isLesmateriaal ? "Open Lesmateriaal" : "Open Examentrainer"} <ArrowUpRight className="ml-2 h-4 w-4" />
                       </Button>
                     )}
                     <Button
                       type="button"
                       variant={isPinned ? "secondary" : "outline"}
-                      className={`${isExamTrainer ? "mt-2" : "mt-4"} w-full rounded-full`}
+                      className={`${isExamTrainer || isLesmateriaal ? "mt-2" : "mt-4"} w-full rounded-full`}
                       onClick={() => void togglePinned(app.id)}
                       disabled={!orderLoaded || pinningAppId !== null || isPinned}
                       aria-pressed={isPinned}
@@ -265,7 +234,7 @@ export default function Discover() {
                       ) : (
                         <Pin className="mr-2 h-4 w-4" />
                       )}
-                      {isPinned ? "AL VASTGEMAAKT" : "Vastzetten aan menubalk"}
+                      {isPinned ? (isLesmateriaal ? "GEÏNSTALLEERD" : "AL VASTGEMAAKT") : (isLesmateriaal ? "Installeren in menubalk" : "Vastzetten aan menubalk")}
                     </Button>
                   </>
                 </CardContent>
@@ -273,12 +242,6 @@ export default function Discover() {
             );
           })}
         </div>
-      )}
-
-      {activeTab === "materials" && <YouTubeLearningLibrary embedded onDetailViewChange={setIsInChannel} />}
-
-
-      
     </div>
   );
 }

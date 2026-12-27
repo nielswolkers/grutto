@@ -37,6 +37,7 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare, plusOnly: true },
   { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
   { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
+  { id: 'lesmateriaal', to: '/lesmateriaal', label: 'Lesmateriaal', Icon: BookOpen, pinnedOnly: true },
   { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen, plusOnly: true },
   { id: 'whiteboard', to: '/whiteboard', label: 'Whiteboard', Icon: Presentation, plusOnly: true },
   { id: 'discover', to: '/ontdekken', label: 'Ontdekken', Icon: Compass },

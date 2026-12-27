@@ -582,45 +582,17 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   return (
     <div className="w-full space-y-8">
       {!embedded && !selectedChannel && (
-        <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
-          <PageTitle className="whitespace-nowrap">Ontdekken</PageTitle>
-
-          {/* Keep the original Discover header layout, animated selector and expandable search. */}
-          <div className="relative flex flex-wrap items-center justify-center gap-3 lg:col-start-2">
-            <div className="relative inline-flex h-[46px] w-[400px] max-w-full flex-1 items-center overflow-hidden rounded-full border bg-muted p-1">
-              <div
-                className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-                style={{
-                  width: "calc(50% - 4px)",
-                  left: "calc(50% + 0px)",
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => navigate("/ontdekken")}
-                aria-pressed={false}
-                className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors text-muted-foreground hover:text-foreground"
-              >
-                Apps
-              </button>
-              <button
-                type="button"
-                aria-pressed={true}
-                className="relative z-10 flex-1 rounded-full px-4 py-2 text-sm font-medium transition-colors text-foreground"
-              >
-                Lesmateriaal
-              </button>
-            </div>
-            <ExpandableSearch
-              value={headerSearchQuery}
-              onChange={setHeaderSearchQuery}
-              expanded={headerSearchExpanded}
-              onExpandedChange={setHeaderSearchExpanded}
-              onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
-              placeholder="Zoek gebruikers, communities, posts en apps..."
-              expandedWidth="min(500px, calc(100vw - 48px))"
-            />
-          </div>
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <PageTitle className="whitespace-nowrap">Lesmateriaal</PageTitle>
+          <ExpandableSearch
+            value={headerSearchQuery}
+            onChange={setHeaderSearchQuery}
+            expanded={headerSearchExpanded}
+            onExpandedChange={setHeaderSearchExpanded}
+            onSubmit={(query) => navigate("/zoeken?q=" + encodeURIComponent(query))}
+            placeholder="Zoek lesmateriaal..."
+            expandedWidth="min(500px, calc(100vw - 48px))"
+          />
         </div>
       )}
       {!selectedChannel && <div className="flex flex-col gap-3">

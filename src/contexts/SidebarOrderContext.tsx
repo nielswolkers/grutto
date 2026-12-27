@@ -18,6 +18,7 @@ export const SIDEBAR_ITEM_IDS = [
   'tasks',
   'flashcards',
   'files',
+  'lesmateriaal',
   'notes',
   'whiteboard',
   'discover',
@@ -26,7 +27,7 @@ export const SIDEBAR_ITEM_IDS = [
   EXAMENTRAINER_ITEM_ID,
 ] as const;
 
-export const DEFAULT_ITEM_ORDER = SIDEBAR_ITEM_IDS.filter((id) => id !== EXAMENTRAINER_ITEM_ID);
+export const DEFAULT_ITEM_ORDER = SIDEBAR_ITEM_IDS.filter((id) => id !== EXAMENTRAINER_ITEM_ID && id !== 'lesmateriaal');
 const VALID_ITEM_IDS = new Set<string>(SIDEBAR_ITEM_IDS);
 
 function normalizeItemOrder(value: unknown): string[] {
