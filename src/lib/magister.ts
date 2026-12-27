@@ -65,16 +65,16 @@ function parseDutchSchoolProfile(value?: string | null): DutchSchoolProfile | nu
   const label = (value ?? "")
     .toLocaleLowerCase("nl-NL")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/&/g, " en ")
     .replace(/[‐-‒–—]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 
-  if (/^(nt)$/.test(label) || /\\bnatuur en techniek\\b/.test(label)) return "NT";
-  if (/^(ng)$/.test(label) || /\\bnatuur en gezondheid\\b/.test(label)) return "NG";
-  if (/^(em)$/.test(label) || /\\beconomie en maatschappij\\b/.test(label)) return "EM";
-  if (/^(cm)$/.test(label) || /\\bcultuur en maatschappij\\b/.test(label)) return "CM";
+  if (/\bnt\b/.test(label) || /\bnatuur en techniek\b/.test(label)) return "NT";
+  if (/\bng\b/.test(label) || /\bnatuur en gezondheid\b/.test(label)) return "NG";
+  if (/\bem\b/.test(label) || /\beconomie en maatschappij\b/.test(label)) return "EM";
+  if (/\bcm\b/.test(label) || /\bcultuur en maatschappij\b/.test(label)) return "CM";
   return null;
 }
 
@@ -96,16 +96,16 @@ export function inferDutchSchoolProfile(
   const normalized = courses.map((course) => course
     .toLocaleLowerCase("nl-NL")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[‐-‒–—]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim());
   const has = (pattern: RegExp) => normalized.some((course) => pattern.test(course));
 
   const hasPhysics = has(/^natuurkunde$/);
   const hasChemistry = has(/^scheikunde$/);
   const hasBiology = has(/^biologie$/);
-  const hasMathB = has(/^wiskunde\\s*b$/) || has(/^wiskunde b$/);
+  const hasMathB = has(/^wiskunde\s*b$/);
   const hasEconomics = has(/^economie$/);
   const hasHistory = has(/^geschiedenis$/);
   const hasGeography = has(/^aardrijkskunde$/);
