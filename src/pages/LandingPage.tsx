@@ -1,7 +1,7 @@
 import {
   ArrowRight, BookOpenCheck, CalendarDays, CheckCircle2, ChevronDown,
   ChevronLeft, ChevronRight, Clock3, GraduationCap, Layers3, ListTodo,
-  ShieldCheck, Sparkles, TrendingUp, Download, Apple, MonitorDown,
+  ShieldCheck, Sparkles, TrendingUp, Download,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
@@ -219,7 +219,6 @@ export default function LandingPage() {
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
           <Link to="/" className="flex items-center gap-2.5" aria-label="Grutto startpagina">
             <img src={gruttoLogo} alt="Grutto" className="h-9 w-auto object-contain" />
-            <span className="text-[17px] font-semibold tracking-[-0.04em] text-[#24372a]">Grutto</span>
           </Link>
           <nav className="hidden items-center gap-8 text-[13px] font-medium text-[#68756b] md:flex">
             <a href="#mogelijkheden" className="transition-colors hover:text-[#286b40]">Mogelijkheden</a>
@@ -346,7 +345,7 @@ export default function LandingPage() {
           </div>
           <div className="mx-auto mt-10 grid max-w-3xl gap-3 sm:grid-cols-2">
             <a href="/downloads/Grutto-macOS.dmg" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><Apple className="h-6 w-6" /></span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]" aria-label="Apple-logo"><svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.42 2.2-1.25 3.17-.99 1.14-2.19 1.8-3.48 1.69a3.7 3.7 0 0 1-.03-.46c0-1.1.48-2.27 1.32-3.22.42-.49.96-.9 1.62-1.23.66-.32 1.28-.5 1.86-.53.02.2.03.39.03.58ZM20.8 17.64c-.36.83-.79 1.6-1.3 2.31-.68.96-1.24 1.63-1.67 2.01-.67.62-1.39.94-2.16.96-.55 0-1.21-.16-1.98-.48-.77-.32-1.48-.48-2.13-.48-.68 0-1.41.16-2.19.48-.78.32-1.41.49-1.89.5-.74.03-1.48-.3-2.22-.99-.47-.42-1.05-1.12-1.74-2.1-.74-1.04-1.35-2.25-1.83-3.62-.51-1.48-.77-2.91-.77-4.3 0-1.59.34-2.96 1.03-4.11.54-.92 1.26-1.65 2.17-2.18.91-.53 1.9-.8 2.96-.82.58 0 1.34.18 2.29.54.95.36 1.56.54 1.83.54.2 0 .88-.21 2.04-.64 1.09-.4 2.01-.57 2.76-.51 2.04.16 3.57.97 4.59 2.44-1.82 1.1-2.72 2.64-2.7 4.62.02 1.54.58 2.82 1.69 3.83.5.47 1.06.83 1.68 1.08-.13.38-.28.75-.46 1.12Z"/></svg></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor macOS</span>
                 <span className="mt-1 block text-[11px] text-[#849087]">DMG · Apple Silicon (M1, M2, M3, M4)</span>
@@ -354,7 +353,7 @@ export default function LandingPage() {
               <Download className="h-4 w-4 shrink-0 text-[#4a9660] transition group-hover:translate-y-0.5" />
             </a>
             <a href="/downloads/Grutto-Windows.exe" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><MonitorDown className="h-6 w-6" /></span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]" aria-label="Windows-logo"><svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden="true"><path d="M2 4.2 10.7 3v8.4H2V4.2Zm10.1-1.4L22 1.3v10.1h-9.9V2.8ZM2 12.8h8.7v8.4L2 20V12.8Zm10.1 0H22v10.1l-9.9-1.4v-8.7Z"/></svg></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor Windows</span>
                 <span className="mt-1 block text-[11px] text-[#849087]">EXE · Windows 10 en 11 (64-bit)</span>
@@ -383,7 +382,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 text-[12px] text-[#849087] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
           <div className="flex items-center gap-2.5">
             <img src={gruttoLogo} alt="" className="h-7 w-auto object-contain" />
-            <span>Grutto · Jouw schoolwerk op één plek</span>
+            <span>Jouw schoolwerk op één plek</span>
           </div>
           <div className="flex items-center gap-6">
             <Link to="/privacy" className="font-medium text-[#536b58] transition hover:text-[#286d43]">Privacybeleid</Link>
