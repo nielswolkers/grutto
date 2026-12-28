@@ -100,6 +100,7 @@ jobs:
   publish-windows-now:
     name: Publish existing Windows installer immediately
     if: github.event_name == 'push' && github.event.head_commit.message == 'Publish existing Windows installer to Grutto Storage'
+    needs: build-windows
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -111,7 +112,7 @@ jobs:
         with:
           name: Grutto-Windows
           path: release-assets
-          run-id: 52322062614
+          run-id: ${{ github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload Windows installer to Grutto Storage
         env:
