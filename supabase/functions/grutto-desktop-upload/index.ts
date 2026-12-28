@@ -7,6 +7,7 @@ const ALLOWED_FILES = new Set(["Grutto-macOS.dmg", "Grutto-Windows.exe"]);
 const REPOSITORY = "nielswolkers/grutto";
 const WORKFLOW_REF =
   "nielswolkers/grutto/.github/workflows/desktop-release.yml@refs/heads/app";
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -15,8 +16,8 @@ Deno.serve(async (request: Request) => {
   if (!ALLOWED_FILES.has(fileName)) return new Response("Unsupported installer", { status: 400 });
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > 100 * 1024 * 1024) {
-    return new Response("Invalid installer size", { status: 413 });
+  if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > MAX_FILE_SIZE) {
+    return new Response("Installer exceeds the 50 MB limit or has invalid size", { status: 413 });
   }
 
   const authorization = request.headers.get("authorization") ?? "";
