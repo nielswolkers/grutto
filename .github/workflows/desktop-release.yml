@@ -42,7 +42,7 @@ jobs:
       - name: Build DMG
         env:
           VITE_SUPABASE_PROJECT_ID: xkdzglssefrlzkbnzerd
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dsdqwEO-KDwwcdjM1a3xJQ_fGSfU5cC
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dsdqwEO_KDwwcdjM1a3xJQ_fGSfU5cC
           VITE_SUPABASE_URL: https://xkdzglssefrlzkbnzerd.supabase.co
         run: bunx tauri build --target aarch64-apple-darwin --bundles dmg
       - name: Prepare DMG
@@ -79,7 +79,7 @@ jobs:
       - name: Build Windows installer
         env:
           VITE_SUPABASE_PROJECT_ID: xkdzglssefrlzkbnzerd
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dsdqwEO-KDwwcdjM1a3xJQ_fGSfU5cC
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dsdqwEO_KDwwcdjM1a3xJQ_fGSfU5cC
           VITE_SUPABASE_URL: https://xkdzglssefrlzkbnzerd.supabase.co
         run: bunx tauri build --bundles nsis
       - name: Prepare installer
