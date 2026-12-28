@@ -345,7 +345,7 @@ export default function LandingPage() {
             <p className="mt-4 text-sm leading-6 text-[#748177] sm:text-base">Gebruik Grutto als desktop-app op macOS of Windows. Download de nieuwste versie hieronder.</p>
           </div>
           <div className="mx-auto mt-10 grid max-w-3xl gap-3 sm:grid-cols-2">
-            <a href="https://github.com/nielswolkers/grutto/releases/download/desktop-latest/Grutto-macOS.dmg" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
+            <a href="/downloads/Grutto-macOS.dmg" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><Apple className="h-6 w-6" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor macOS</span>
@@ -353,7 +353,7 @@ export default function LandingPage() {
               </span>
               <Download className="h-4 w-4 shrink-0 text-[#4a9660] transition group-hover:translate-y-0.5" />
             </a>
-            <a href="https://github.com/nielswolkers/grutto/releases/download/desktop-latest/Grutto-Windows.exe" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
+            <a href="/downloads/Grutto-Windows.exe" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><MonitorDown className="h-6 w-6" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor Windows</span>
