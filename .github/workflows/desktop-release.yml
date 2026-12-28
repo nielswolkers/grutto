@@ -97,6 +97,39 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  publish-windows-now:
+    name: Publish existing Windows installer immediately
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish existing Windows installer to Grutto Storage'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Download already-built Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: Grutto-Windows
+          path: release-assets
+          run-id: 52322062614
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload Windows installer to Grutto Storage
+        env:
+          SUPABASE_FUNCTION_URL: https://xkdzglssefrlzkbnzerd.supabase.co/functions/v1/grutto-desktop-upload
+        run: |
+          set -euo pipefail
+          test -s release-assets/Grutto-Windows.exe
+          OIDC_TOKEN="$(curl -fsS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=grutto-desktop-upload" | jq -r '.value')"
+          test -n "$OIDC_TOKEN"
+          curl --fail --silent --show-error \
+            -X POST "$SUPABASE_FUNCTION_URL" \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -H "x-file-name: Grutto-Windows.exe" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@release-assets/Grutto-Windows.exe"
+
   publish-installers:
     name: Upload desktop installers to Supabase Storage
     needs:
