@@ -97,12 +97,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish-release:
-    name: Publish desktop installers
+  publish-installers:
+    name: Upload desktop installers to Supabase Storage
     needs:
       - build-macos
       - build-windows
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Download macOS installer
         uses: actions/download-artifact@v4
@@ -114,17 +117,21 @@ jobs:
         with:
           name: Grutto-Windows
           path: release-assets
-      - name: Publish GitHub release
+      - name: Upload installers to Grutto Storage
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
+          SUPABASE_FUNCTION_URL: https://xkdzglssefrlzkbnzerd.supabase.co/functions/v1/grutto-desktop-upload
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$REF_NAME" = "app" ]; then
-            TAG="desktop-latest"
-          else
-            TAG="$REF_NAME"
-          fi
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target app --title "Grutto Desktop (latest)" --notes "Automatisch gebouwde Grutto Desktop-installers voor macOS en Windows."
-          gh release upload "$TAG" release-assets/Grutto-macOS.dmg release-assets/Grutto-Windows.exe --clobber
-          gh release edit "$TAG" --title "Grutto Desktop (latest)" --notes "Download de nieuwste Grutto Desktop-versie voor macOS of Windows." --latest
+          set -euo pipefail
+          OIDC_TOKEN="$(curl -fsS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=grutto-desktop-upload" | jq -r '.value')"
+          test -n "$OIDC_TOKEN"
+          for FILE in Grutto-macOS.dmg Grutto-Windows.exe; do
+            echo "Uploading $FILE to Supabase Storage..."
+            curl --fail --silent --show-error \
+              -X POST "$SUPABASE_FUNCTION_URL" \
+              -H "Authorization: Bearer $OIDC_TOKEN" \
+              -H "x-file-name: $FILE" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@release-assets/$FILE"
+          done
