@@ -1,7 +1,7 @@
 import {
   ArrowRight, BookOpenCheck, CalendarDays, CheckCircle2, ChevronDown,
   ChevronLeft, ChevronRight, Clock3, GraduationCap, Layers3, ListTodo,
-  ShieldCheck, Sparkles, TrendingUp,
+  ShieldCheck, Sparkles, TrendingUp, Download, Apple, MonitorDown,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
@@ -334,6 +334,35 @@ export default function LandingPage() {
               <p className="mt-2 text-center text-[9px] text-[#a1aaa3]">Taken · voorbeeldgegevens</p>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="download" className="border-y border-[#e5eee6] bg-[#f7faf7] py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4a9660]">Grutto op je computer</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[#203627] sm:text-4xl">Download Grutto Desktop.</h2>
+            <p className="mt-4 text-sm leading-6 text-[#748177] sm:text-base">Gebruik Grutto als desktop-app op macOS of Windows. Download de nieuwste versie hieronder.</p>
+          </div>
+          <div className="mx-auto mt-10 grid max-w-3xl gap-3 sm:grid-cols-2">
+            <a href="https://github.com/nielswolkers/grutto/releases/download/desktop-latest/Grutto-macOS.dmg" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><Apple className="h-6 w-6" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor macOS</span>
+                <span className="mt-1 block text-[11px] text-[#849087]">DMG · Apple Silicon (M1, M2, M3, M4)</span>
+              </span>
+              <Download className="h-4 w-4 shrink-0 text-[#4a9660] transition group-hover:translate-y-0.5" />
+            </a>
+            <a href="https://github.com/nielswolkers/grutto/releases/download/desktop-latest/Grutto-Windows.exe" className="group flex items-center gap-4 rounded-[22px] border border-[#dce9de] bg-white p-5 shadow-[0_8px_28px_rgba(30,60,37,0.04)] transition hover:-translate-y-0.5 hover:border-[#bcd9c2] hover:shadow-[0_14px_36px_rgba(30,60,37,0.08)]">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] bg-[#edf6ef] text-[#438b58]"><MonitorDown className="h-6 w-6" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-[#2a3d2f]">Download voor Windows</span>
+                <span className="mt-1 block text-[11px] text-[#849087]">EXE · Windows 10 en 11 (64-bit)</span>
+              </span>
+              <Download className="h-4 w-4 shrink-0 text-[#4a9660] transition group-hover:translate-y-0.5" />
+            </a>
+          </div>
+          <p className="mt-5 text-center text-[10px] text-[#98a299]">De desktop-app gebruikt dezelfde Grutto-account als de webversie.</p>
         </div>
       </section>
 
