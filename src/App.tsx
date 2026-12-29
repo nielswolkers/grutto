@@ -41,6 +41,8 @@ import AuthConfirm from "./pages/AuthConfirm";
 import OAuthConsent from "./pages/OAuthConsent";
 import SearchResults from "./pages/SearchResults";
 import LandingPage from "./pages/LandingPage";
+import DownloadPage from "./pages/DownloadPage";
+import { isTauri } from "@tauri-apps/api/core";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { useAuth } from "./hooks/useAuth";
 import { GruttoPlusProvider } from "./contexts/GruttoPlusContext";
@@ -72,9 +74,11 @@ function PlusRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppRoutes() {
+  const desktopRuntime = isTauri();
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={desktopRuntime ? <Navigate to="/auth" replace /> : <LandingPage />} />
+      <Route path="/download" element={desktopRuntime ? <Navigate to="/auth" replace /> : <DownloadPage />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/reset-password" element={<ResetPassword />} />

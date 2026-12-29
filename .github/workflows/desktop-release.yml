@@ -132,13 +132,14 @@ jobs:
             --data-binary "@release-assets/Grutto-Windows.exe"
 
   publish-installers:
-    name: Upload desktop installers to Supabase Storage
+    name: Publish desktop installers to GitHub and Supabase
     needs:
       - build-macos
       - build-windows
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      actions: read
+      contents: write
       id-token: write
     steps:
       - name: Download macOS installer
@@ -151,6 +152,21 @@ jobs:
         with:
           name: Grutto-Windows
           path: release-assets
+      - name: Publish latest installers to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: Grutto Desktop — Latest
+          target_commitish: app
+          body: |
+            Latest Grutto Desktop installers for macOS (Apple Silicon) and Windows (x64).
+            These assets are refreshed by each successful desktop build from the app branch.
+          files: |
+            release-assets/Grutto-macOS.dmg
+            release-assets/Grutto-Windows.exe
+          overwrite_files: true
+          make_latest: true
+
       - name: Upload installers to Grutto Storage
         env:
           SUPABASE_FUNCTION_URL: https://xkdzglssefrlzkbnzerd.supabase.co/functions/v1/grutto-desktop-upload
