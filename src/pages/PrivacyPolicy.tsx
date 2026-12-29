@@ -210,7 +210,6 @@ export default function PrivacyPolicy() {
             We kunnen deze privacyverklaring bijwerken wanneer Grutto verandert of wanneer wet- en regelgeving dat vereist. De datum bovenaan geeft aan wanneer de verklaring voor het laatst is bijgewerkt. Bij wezenlijke wijzigingen in het gebruik van gekoppelde Google-gegevens informeren we je en vragen we waar nodig opnieuw om toestemming voordat we die nieuwe verwerking starten.
           </p>
         </div>
-          </div>
           <Link to="/" className="privacy-back"><ArrowLeft size={15} /> Terug naar Grutto</Link>
         </article>
       </div>
