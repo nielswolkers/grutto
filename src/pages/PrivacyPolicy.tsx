@@ -54,7 +54,7 @@ export default function PrivacyPolicy() {
       <div className="privacy-layout">
         <nav className="privacy-index" aria-label="Inhoudsopgave privacyverklaring">
           <span>IN DEZE VERKLARING</span>
-          {sections.map((section,i)=><a href={\`#privacy-\${i+1}\`} key={section}><span>{String(i+1).padStart(2,"0")}</span>{section}</a>)}
+          {sections.map((section,i)=><a href={"#privacy-" + (i+1)} key={section}><span>{String(i+1).padStart(2,"0")}</span>{section}</a>)}
         </nav>
         <article className="privacy-document">
           <div className="privacy-document-top"><span>GRUTTO APPS U.A. / PRIVACY</span><span><ShieldCheck size={13} /> TRANSPARANT & BEVEILIGD</span></div>
