@@ -6,264 +6,174 @@ import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
 import "./MarketingPages.css";
 
+const photos = {
+  hero: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1800&q=88",
+  together: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1500&q=88",
+  books: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1400&q=88",
+};
+
 const features = [
   {
     number: "01",
     icon: CalendarDays,
-    title: "Plan met overzicht",
-    text: "Agenda, deadlines en taken komen samen. Je ziet wat aandacht vraagt en wat al geregeld is.",
+    title: "Plan je schooldag",
+    text: "Agenda, taken en deadlines staan bij elkaar. Je ziet wat eraan komt en waar je vandaag aan kunt werken.",
   },
   {
     number: "02",
     icon: TrendingUp,
-    title: "Volg je voortgang",
-    text: "Houd cijfers, gemiddelden en aanwezigheid per vak bij. Zo weet je waar je staat.",
+    title: "Houd overzicht",
+    text: "Volg je cijfers, gemiddelden en aanwezigheid. Je voortgang wordt inzichtelijk, zonder te hoeven zoeken.",
   },
   {
     number: "03",
     icon: Layers3,
-    title: "Leer doelgericht",
-    text: "Oefen met je eigen studiesets, flashcards en bestaande examenopgaven.",
+    title: "Leer op jouw manier",
+    text: "Oefen met flashcards, studiesets en bestaande examenopgaven. Alles op één plek bij de hand.",
   },
   {
     number: "04",
     icon: UsersRound,
-    title: "Werk samen",
-    text: "Deel materiaal, leer in studiegroepen en houd elkaar op weg.",
+    title: "Doe het samen",
+    text: "Deel materiaal, leer in studiegroepen en help elkaar verder wanneer dat handig is.",
   },
 ];
 
 function BrandHeader() {
   return (
-    <header className="marketing-header">
-      <div className="marketing-container marketing-header-inner">
-        <Link to="/" className="marketing-brand" aria-label="Grutto startpagina">
+    <header className="brand-header">
+      <div className="brand-header-inner">
+        <Link to="/" className="brand-logo" aria-label="Grutto startpagina">
           <img src={gruttoLogo} alt="Grutto" />
         </Link>
-        <nav className="marketing-nav" aria-label="Hoofdnavigatie">
+        <nav className="brand-nav" aria-label="Hoofdnavigatie">
           <a href="#mogelijkheden">Mogelijkheden</a>
-          <a href="#werkwijze">Zo werkt het</a>
+          <a href="#over-grutto">Over Grutto</a>
           <Link to="/privacy">Privacy</Link>
         </nav>
-        <div className="marketing-header-actions">
-          <Link to="/auth" className="marketing-login">Inloggen</Link>
-          <Link to="/download" className="marketing-button marketing-button-dark">
-            Download nu <ArrowRight size={16} />
-          </Link>
+        <div className="brand-actions">
+          <Link to="/auth" className="brand-login">Inloggen</Link>
+          <Link to="/download" className="brand-download">Download nu <ArrowRight size={16} /></Link>
         </div>
       </div>
     </header>
   );
 }
 
-function AppPreview() {
+function BrandFooter() {
   return (
-    <div className="marketing-visual">
-      <div className="marketing-visual-glow" />
-      <div className="marketing-preview-window">
-        <div className="preview-topbar">
-          <div className="preview-window-dots" aria-hidden="true">
-            <span /><span /><span />
-          </div>
-          <div className="preview-address">grutto · jouw leeromgeving</div>
-          <div className="preview-avatar">G</div>
+    <footer className="brand-footer">
+      <div className="brand-footer-main">
+        <div className="brand-footer-identity">
+          <Link to="/" aria-label="Grutto startpagina"><img src={gruttoLogo} alt="Grutto" /></Link>
+          <p>Meer overzicht.<br />Meer ruimte om te leren.</p>
         </div>
-        <div className="preview-app">
-          <aside className="preview-sidebar">
-            <div className="preview-brand">
-              <img src={gruttoLogo} alt="" />
-            </div>
-            <div className="preview-nav-label">WERKRUIMTE</div>
-            <div className="preview-nav-item preview-nav-active"><BookOpen size={15} /> Overzicht</div>
-            <div className="preview-nav-item"><CalendarDays size={15} /> Agenda</div>
-            <div className="preview-nav-item"><ListTodo size={15} /> Taken</div>
-            <div className="preview-nav-item"><TrendingUp size={15} /> Cijfers</div>
-            <div className="preview-nav-item"><Layers3 size={15} /> Studiesets</div>
-            <div className="preview-sidebar-bottom">
-              <span className="preview-user-dot">J</span>
-              <span>Mijn werkruimte</span>
-            </div>
-          </aside>
-          <div className="preview-main">
-            <div className="preview-overline">JOUW OVERZICHT</div>
-            <div className="preview-heading-row">
-              <div>
-                <h2>Goed bezig.</h2>
-                <p>Alles voor vandaag op één plek.</p>
-              </div>
-              <span className="preview-date">WO 30 DEC</span>
-            </div>
-            <div className="preview-stat-grid">
-              <div className="preview-stat-card">
-                <span>Gemiddelde</span>
-                <strong>7,8</strong>
-                <small><TrendingUp size={11} /> Dit schooljaar</small>
-              </div>
-              <div className="preview-stat-card preview-stat-card-green">
-                <span>Leertijd deze week</span>
-                <strong>6u 20m</strong>
-                <small><CheckCircle2 size={11} /> Goed op weg</small>
-              </div>
-            </div>
-            <div className="preview-lower-grid">
-              <div className="preview-agenda-card">
-                <div className="preview-card-heading">
-                  <strong>Vandaag</strong>
-                  <span>Mijn planning</span>
-                </div>
-                <div className="preview-agenda-item">
-                  <i className="preview-agenda-mark mark-green" />
-                  <div><b>Natuurkunde</b><small>Opgaven · hoofdstuk 4</small></div>
-                  <time>14:30</time>
-                </div>
-                <div className="preview-agenda-item">
-                  <i className="preview-agenda-mark mark-yellow" />
-                  <div><b>Engels</b><small>Woordjes oefenen</small></div>
-                  <time>15:15</time>
-                </div>
-                <div className="preview-agenda-item">
-                  <i className="preview-agenda-mark mark-blue" />
-                  <div><b>Biologie</b><small>Flashcards · cellen</small></div>
-                  <time>16:00</time>
-                </div>
-              </div>
-              <div className="preview-progress-card">
-                <div className="preview-card-heading">
-                  <strong>Deze week</strong>
-                  <span>Doelen</span>
-                </div>
-                <div className="preview-progress-number">4 <small>/ 5 afgerond</small></div>
-                <div className="preview-progress-track"><span /></div>
-                <p>Je ligt op schema. Nog één stap.</p>
-                <div className="preview-check-list">
-                  <span><CheckCircle2 size={12} /> Planning bijgewerkt</span>
-                  <span><CheckCircle2 size={12} /> Studieset herhaald</span>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div className="brand-footer-links">
+          <div><span>ONTDEK</span><Link to="/">Over Grutto</Link><a href="#mogelijkheden">Mogelijkheden</a><Link to="/download">Desktop-app</Link></div>
+          <div><span>ACCOUNT</span><Link to="/auth">Inloggen</Link><Link to="/auth">Registreren</Link></div>
+          <div><span>INFORMATIE</span><Link to="/privacy">Privacyverklaring</Link></div>
         </div>
       </div>
-      <div className="marketing-float-note">
-        <span className="marketing-float-icon"><Sparkles size={16} /></span>
-        <span><b>Alles verbonden</b><small>Van planning tot resultaat</small></span>
-      </div>
-      <div className="marketing-orbit-label">PLAN · LEER · GROEI</div>
-    </div>
+      <div className="brand-footer-bottom"><span>© {new Date().getFullYear()} Grutto Apps U.A.</span><span>Gemaakt om ruimte te maken.</span></div>
+    </footer>
   );
 }
 
 export default function LandingPage() {
   return (
-    <main className="marketing-page">
+    <main className="brand-site">
       <BrandHeader />
 
-      <section className="marketing-hero">
-        <div className="marketing-container marketing-hero-grid">
-          <div className="marketing-hero-copy">
-            <div className="marketing-eyebrow"><span /> JOUW SCHOOL, ÉÉN OVERZICHT</div>
-            <h1>School op orde.<br /><em>Ruimte in je hoofd.</em></h1>
-            <p className="marketing-hero-text">
-              Van agenda en cijfers tot flashcards en examentraining. Grutto brengt je schoolwerk samen, zodat jij weet wat je moet doen en verder kunt.
-            </p>
-            <div className="marketing-hero-actions">
-              <Link to="/download" className="marketing-button marketing-button-dark">
-                Download Grutto <ArrowRight size={17} />
-              </Link>
-              <Link to="/auth" className="marketing-text-link">
-                Open de webapp <ArrowRight size={15} />
-              </Link>
-            </div>
-            <div className="marketing-hero-footnote">
-              <span><CheckCircle2 size={15} /> Eén plek voor je schoolwerk</span>
-              <span><Sparkles size={15} /> AI-hulp wanneer jij dat wilt</span>
-            </div>
+      <section className="editorial-hero">
+        <div className="editorial-hero-copy">
+          <div className="editorial-kicker"><span /> GRUTTO STUDY APP</div>
+          <h1>Meer grip op school.<br /><em>Meer ruimte voor jou.</em></h1>
+          <p>Van je agenda en cijfers tot flashcards en examentraining. Grutto brengt je schoolwerk samen in één overzichtelijke omgeving.</p>
+          <div className="editorial-hero-actions">
+            <Link to="/download" className="editorial-button editorial-button-dark">Ontdek Grutto <ArrowRight size={17} /></Link>
+            <Link to="/auth" className="editorial-inline-link">Open de webapp <ArrowRight size={15} /></Link>
           </div>
-          <AppPreview />
+          <div className="editorial-hero-note"><CheckCircle2 size={16} /> Jouw schoolwerk, op één plek.</div>
         </div>
-        <div className="marketing-hero-bottom" aria-hidden="true">
-          <span>GRIP OP JE DAG</span><i /><span>RUIMTE OM TE LEREN</span><i /><span>ALLES BIJ ELKAAR</span>
+        <div className="editorial-hero-media">
+          <img src={photos.hero} alt="Een rustige studieplek met boeken, aantekeningen en een laptop" fetchPriority="high" />
+          <div className="editorial-photo-caption"><span>01 / 03</span><span>FOCUS OP WAT VOOR JOU BELANGRIJK IS</span></div>
+          <div className="editorial-photo-stamp"><Sparkles size={17} /><span>PLAN<br />LEER<br />GROEI</span></div>
         </div>
+        <div className="editorial-hero-index"><span>01</span><span>ALLES BEGINT MET OVERZICHT</span><i /></div>
       </section>
 
-      <section className="marketing-intro" id="mogelijkheden">
-        <div className="marketing-container">
-          <div className="marketing-section-heading">
-            <div>
-              <div className="marketing-eyebrow"><span /> MINDER SCHAKELEN, MEER DOEN</div>
-              <h2>Alles wat je nodig hebt.<br /><em>Niets wat in de weg zit.</em></h2>
-            </div>
-            <p>Je schoolwerk staat niet op zichzelf. Je planning, voortgang en manier van leren horen bij elkaar. In Grutto komen ze samen.</p>
-          </div>
-          <div className="marketing-feature-grid">
-            {features.map(({ number, icon: Icon, title, text }) => (
-              <article className="marketing-feature-card" key={number}>
-                <div className="marketing-feature-top">
-                  <span>{number}</span>
-                  <div className="marketing-feature-icon"><Icon size={20} strokeWidth={1.8} /></div>
-                </div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <div className="marketing-card-line" />
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <div className="editorial-ribbon" aria-label="Grutto mogelijkheden">
+        <span>AGENDA</span><i /><span>TAKEN</span><i /><span>CIJFERS</span><i /><span>FLASHCARDS</span><i /><span>EXAMENTRAINING</span><i /><span>SAMEN LEREN</span>
+      </div>
 
-      <section className="marketing-spotlight" id="werkwijze">
-        <div className="marketing-container marketing-spotlight-grid">
-          <div className="marketing-spotlight-copy">
-            <div className="marketing-eyebrow marketing-eyebrow-light"><span /> ÉÉN OMGEVING, JOUW MANIER</div>
-            <h2>Niet nóg een lijstje.<br /><em>Een systeem dat samenwerkt.</em></h2>
-            <p>
-              Plan je werk, houd je resultaten bij en oefen met materiaal dat je al hebt. Gebruik alleen de onderdelen die voor jou werken. Grutto groeit mee met jouw manier van leren.
-            </p>
-            <Link to="/auth" className="marketing-button marketing-button-light">
-              Ontdek Grutto <ArrowRight size={16} />
-            </Link>
-          </div>
-          <div className="marketing-spotlight-art" aria-label="Voorbeeld van studiemateriaal in Grutto">
-            <div className="spotlight-card spotlight-card-back">
-              <span className="spotlight-card-tag">STUDIESET</span>
-              <strong>Biologie</strong>
-              <span>Cellen & weefsels</span>
-              <div className="spotlight-flashcards"><i /><i /><i /><i /></div>
-            </div>
-            <div className="spotlight-card spotlight-card-front">
-              <div className="spotlight-card-row"><span className="spotlight-card-tag">VANDAAG</span><span className="spotlight-card-status"><CheckCircle2 size={12} /> Op schema</span></div>
-              <strong>Je volgende stap</strong>
-              <p>Herhaal je flashcards en werk daarna je planning bij.</p>
-              <div className="spotlight-task"><span><CheckCircle2 size={15} /> Flashcards herhalen</span><b>10 min</b></div>
-              <div className="spotlight-task"><span><CalendarDays size={15} /> Planning bijwerken</span><b>5 min</b></div>
-            </div>
-            <div className="spotlight-stamp"><Sparkles size={18} /><span>STAP VOOR STAP<br />VOORUIT</span></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="marketing-final-cta">
-        <div className="marketing-container marketing-final-inner">
+      <section className="editorial-intro" id="over-grutto">
+        <div className="editorial-intro-label"><span>02</span><span>ÉÉN OMGEVING, VEEL MOGELIJKHEDEN</span></div>
+        <div className="editorial-intro-content">
+          <h2>Je schoolwerk hoort bij elkaar.<br /><em>Dus waarom zou jij steeds schakelen?</em></h2>
           <div>
-            <div className="marketing-eyebrow"><span /> KLAAR VOOR MEER OVERZICHT?</div>
-            <h2>Maak ruimte voor<br /><em>wat echt telt.</em></h2>
-          </div>
-          <div className="marketing-final-action">
-            <p>Begin op je computer of open Grutto direct in je browser. Je gebruikt gewoon hetzelfde account.</p>
-            <Link to="/download" className="marketing-button marketing-button-dark">
-              Download nu <ArrowRight size={17} />
-            </Link>
+            <p>Je planning, resultaten en leermateriaal beïnvloeden elkaar. Grutto brengt ze samen, zodat je minder tijd kwijt bent aan organiseren en meer tijd overhoudt om echt te leren.</p>
+            <Link to="/download" className="editorial-inline-link">Ontdek de desktop-app <ArrowRight size={15} /></Link>
           </div>
         </div>
       </section>
 
-      <footer className="marketing-footer">
-        <div className="marketing-container marketing-footer-inner">
-          <Link to="/" className="marketing-footer-brand" aria-label="Grutto startpagina"><img src={gruttoLogo} alt="Grutto" /></Link>
-          <span>Meer overzicht. Meer ruimte om te leren.</span>
-          <div><Link to="/download">Download</Link><Link to="/privacy">Privacy</Link><Link to="/auth">Inloggen</Link></div>
+      <section className="editorial-features" id="mogelijkheden">
+        <div className="editorial-section-heading">
+          <div><div className="editorial-kicker"><span /> WAT JE NODIG HEBT</div><h2>Van de eerste planning<br /><em>tot het laatste examen.</em></h2></div>
+          <p>Gebruik de onderdelen die bij jouw manier van werken passen. Alles blijft overzichtelijk verbonden.</p>
         </div>
-      </footer>
+        <div className="editorial-feature-grid">
+          {features.map(({ number, icon: Icon, title, text }) => (
+            <article key={number} className="editorial-feature">
+              <div className="editorial-feature-top"><span>{number}</span><Icon size={22} strokeWidth={1.7} /></div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <div className="editorial-feature-rule" />
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="editorial-image-story">
+        <div className="editorial-story-image">
+          <img src={photos.together} alt="Studenten die samen aan schoolwerk en een opdracht werken" loading="lazy" />
+          <span className="editorial-image-number">03 / SAMEN VERDER</span>
+        </div>
+        <div className="editorial-story-copy">
+          <div className="editorial-kicker"><span /> SAMEN LEREN, SAMEN DELEN</div>
+          <h2>Niet alles<br />hoef je <em>alleen</em><br />te doen.</h2>
+          <p>Deel studiesets en lesmateriaal, werk samen in studiegroepen en houd elkaar op weg. Je kiest zelf wat je deelt en met wie.</p>
+          <Link to="/auth" className="editorial-inline-link">Ontdek de mogelijkheden <ArrowRight size={15} /></Link>
+          <div className="editorial-story-aside"><UsersRound size={19} /><span>JOUW WERKRUIMTE.<br />JOUW SAMENWERKING.</span></div>
+        </div>
+      </section>
+
+      <section className="editorial-learning">
+        <div className="editorial-learning-copy">
+          <div className="editorial-kicker"><span /> MAKEN, OEFENEN, HERHALEN</div>
+          <h2>Van losse aantekeningen<br /><em>naar een helder plan.</em></h2>
+          <p>Maak studiesets, herhaal met flashcards en oefen met bestaande examenopgaven. Je houdt je materiaal bij elkaar en werkt stap voor stap naar je doelen.</p>
+          <ul>
+            <li><BookOpen size={17} /> Studiesets en flashcards</li>
+            <li><ListTodo size={17} /> Taken en voortgang</li>
+            <li><GraduationCap size={17} /> Examentraining</li>
+          </ul>
+          <Link to="/auth" className="editorial-button editorial-button-light">Start met Grutto <ArrowRight size={16} /></Link>
+        </div>
+        <div className="editorial-learning-image">
+          <img src={photos.books} alt="Open boeken, notitieboeken en studiemateriaal op een bureau" loading="lazy" />
+          <div className="editorial-learning-tag"><span>GRUTTO</span><b>Alles bij de hand.<br />Ruimte om vooruit te gaan.</b></div>
+        </div>
+      </section>
+
+      <section className="editorial-final">
+        <div className="editorial-final-number">04 / BEGIN VANDAAG</div>
+        <div className="editorial-final-copy"><h2>Maak ruimte voor<br /><em>wat echt telt.</em></h2><p>Open Grutto in je browser of download de desktop-app. Je gebruikt gewoon hetzelfde account.</p></div>
+        <Link to="/download" className="editorial-button editorial-button-dark">Download nu <ArrowRight size={17} /></Link>
+      </section>
+
+      <BrandFooter />
     </main>
   );
 }
