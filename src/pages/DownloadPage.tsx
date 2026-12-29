@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Download, LaptopMinimal, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, Laptop, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
 import "./MarketingPages.css";
@@ -105,7 +105,7 @@ export default function DownloadPage() {
         </div>
         <div className="platform-grid">
           <PlatformCard number="01" platform="macOS" description="Grutto op je Mac. Een vertrouwde werkplek voor alles wat met school te maken heeft." details={["Apple Silicon: M1, M2, M3 en M4", "DMG-installatiebestand", "Voor recente macOS-versies"]} href={macDownloadUrl}>
-            <LaptopMinimal className="platform-macos-glyph" strokeWidth={1.45} />
+            <Laptop className="platform-macos-glyph" strokeWidth={1.45} />
           </PlatformCard>
           <PlatformCard number="02" platform="Windows" description="Al je planning, cijfers en leermateriaal overzichtelijk op je Windows-pc." details={["Windows 10 en Windows 11", "64-bit EXE-installatiebestand", "Eenvoudig te installeren"]} href={windowsDownloadUrl}>
             <WindowsLogo />
