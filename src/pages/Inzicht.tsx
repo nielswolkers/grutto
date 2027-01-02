@@ -933,39 +933,38 @@ export default function Inzicht() {
     <div className="mx-auto w-full max-w-[1440px] space-y-7 pb-10">
       <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
         <PageTitle>Inzicht</PageTitle>
-        <div className="flex flex-col items-end sm:mr-24">
+        <div className="relative sm:mr-24">
           <div className="relative inline-flex min-w-[220px] sm:min-w-[240px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
-          <div
-            className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
-            style={{
-              width: "calc((100% - 8px) / 3)",
-              left: "4px",
-              transform: "translateX(" + (["week", "month", "school"] as PeriodKey[]).indexOf(period) * 100 + "%)",
-            }}
-          />
-          {([
-            ["week", "Week"],
-            ["month", "Maand"],
-            ["school", "Schooljaar"],
-          ] as Array<[PeriodKey, string]>).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={period === key}
-              onClick={() => setPeriod(key)}
-              className={"relative z-10 flex-1 rounded-full px-3 py-2 text-sm font-medium transition-colors " + (
-                period === key ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {label}
-            </button>
-          ))}
+            <div
+              className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+              style={{
+                width: "calc((100% - 8px) / 3)",
+                left: "4px",
+                transform: "translateX(" + (["week", "month", "school"] as PeriodKey[]).indexOf(period) * 100 + "%",
+              }}
+            />
+            {([
+              ["week", "Week"],
+              ["month", "Maand"],
+              ["school", "Schooljaar"],
+            ] as Array<[PeriodKey, string]>).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={period === key}
+                onClick={() => setPeriod(key)}
+                className={"relative z-10 flex-1 rounded-full px-3 py-2 text-sm font-medium transition-colors " + (
+                  period === key ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
+          <p className="pointer-events-none absolute right-0 top-[calc(100%+0.3rem)] whitespace-nowrap text-xs text-muted-foreground">
             {currentPeriod.label} · {formatDate(currentPeriod.start)} – {formatDate(currentPeriod.end)}
           </p>
-        </div>
-      </div>
+        </div></div>
 
       {errorMessage && (
         <Card className="rounded-2xl border-destructive/30">
