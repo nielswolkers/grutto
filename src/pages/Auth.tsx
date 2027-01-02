@@ -1,13 +1,31 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-import type { User } from '@supabase/supabase-js';
+import { Loader2, Search, School, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
 import gruttoLogo from '@/assets/grutto-logo.png';
+
+type SchoolAuthMethod = {
+  provider: string;
+  display_name: string;
+  status: "active" | "pending_setup" | "unavailable";
+  tenant_id: string | null;
+  scopes: string[];
+  notes: string | null;
+};
+type SchoolSearchResult = {
+  id: string;
+  sector: "VO" | "MBO";
+  institution_code: string;
+  institution_name: string;
+  city: string | null;
+  province: string | null;
+  school_auth_methods: SchoolAuthMethod[] | null;
+};
 
 function safeNext(raw: string | null): string | null {
   if (!raw) return null;
@@ -95,13 +113,22 @@ export default function Auth() {
   const [usernameError, setUsernameError] = useState('');
   const [forgotPassword, setForgotPassword] = useState(searchParams.get('reset') === '1');
   const [resetSent, setResetSent] = useState(false);
+  const [schoolLoginOpen, setSchoolLoginOpen] = useState(false);
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [schools, setSchools] = useState<SchoolSearchResult[]>([]);
+  const [selectedSchool, setSelectedSchool] = useState<SchoolSearchResult | null>(null);
+  const [schoolsLoading, setSchoolsLoading] = useState(false);
+  const [schoolLoginLoading, setSchoolLoginLoading] = useState(false);
+  const [schoolError, setSchoolError] = useState("");
+  const directorySyncStarted = useRef(false);
 
   const handledUserId = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    const continueWithUser = (user: User | null) => {
+    const continueWithSession = (session: Session | null) => {
+      const user = session?.user ?? null;
       if (!user || forgotPassword || handledUserId.current === user.id) return;
       handledUserId.current = user.id;
 
@@ -109,6 +136,37 @@ export default function Auth() {
         try {
           await ensureProfileForUser(user);
           if (!active) return;
+
+          const pending = localStorage.getItem("grutto_pending_school_login");
+          if (pending) {
+            try {
+              const selection = JSON.parse(pending) as { schoolId?: string; schoolName?: string };
+              const providerToken = (session as Session & { provider_token?: string | null }).provider_token;
+              if (!selection.schoolId || !providerToken) {
+                throw new Error("Microsoft heeft geen toegangstoken voor Outlook teruggegeven. Controleer de Microsoft-aanvraag en probeer opnieuw.");
+              }
+              const { data, error } = await supabase.functions.invoke("microsoft-school-calendar-import", {
+                body: { school_id: selection.schoolId, access_token: providerToken },
+              });
+              if (error || data?.error) throw new Error(data?.error || error?.message || "Schoolaccount koppelen is mislukt.");
+              localStorage.removeItem("grutto_pending_school_login");
+              toast({
+                title: "Schoolaccount gekoppeld",
+                description: `${data.imported_events || 0} Outlook-afspraken geïmporteerd van ${data.school || selection.schoolName || "je schoolaccount"}.`,
+              });
+              if (!data.school_verified) {
+                toast({
+                  title: "Schoolkoppeling geregistreerd",
+                  description: "Je Microsoft-account is aan Grutto gekoppeld. De schooltenant is nog niet afzonderlijk door de school bevestigd.",
+                });
+              }
+            } catch (schoolLinkError) {
+              localStorage.removeItem("grutto_pending_school_login");
+              const message = schoolLinkError instanceof Error ? schoolLinkError.message : "Schoolaccount koppelen is mislukt.";
+              toast({ title: "Schoolaccount niet volledig gekoppeld", description: message, variant: "destructive" });
+            }
+          }
+
           if (nextPath) window.location.href = nextPath;
           else navigate('/dashboard');
         } catch (error) {
@@ -123,8 +181,8 @@ export default function Auth() {
       })();
     };
 
-    void supabase.auth.getUser().then(({ data: { user } }) => {
-      if (active) continueWithUser(user);
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) continueWithSession(session);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -134,7 +192,7 @@ export default function Auth() {
       }
       if (session && event !== 'PASSWORD_RECOVERY') {
         queueMicrotask(() => {
-          if (active) continueWithUser(session.user);
+          if (active) continueWithSession(session);
         });
       }
     });
@@ -144,6 +202,87 @@ export default function Auth() {
       subscription.unsubscribe();
     };
   }, [navigate, nextPath, forgotPassword]);
+
+  useEffect(() => {
+    if (!schoolLoginOpen) return;
+    let active = true;
+    const run = async () => {
+      setSchoolsLoading(true);
+      setSchoolError("");
+      if (!directorySyncStarted.current) {
+        directorySyncStarted.current = true;
+        const { error: syncError } = await supabase.functions.invoke("school-directory", { body: { action: "sync" } });
+        if (syncError) console.warn("Schooldirectory kon niet worden bijgewerkt:", syncError.message);
+      }
+
+      const db = supabase as any;
+      let query = db.from("school_directory")
+        .select("id,sector,institution_code,institution_name,city,province,school_auth_methods(provider,display_name,status,tenant_id,scopes,notes)")
+        .eq("is_active", true);
+      const clean = schoolSearch.trim().replace(/[%_,()]/g, " ").replace(/\s+/g, " ").trim();
+      if (clean.length >= 2) {
+        const pattern = clean.replace(/\s+/g, "%");
+        query = query.or(`institution_name.ilike.%${pattern}%,city.ilike.%${pattern}%,institution_code.ilike.%${pattern}%`);
+      }
+      const { data, error } = await query.order("institution_name").limit(15);
+      if (!active) return;
+      if (error) {
+        setSchoolError("Scholen konden niet worden opgehaald. Probeer de zoekterm opnieuw.");
+        setSchools([]);
+      } else {
+        setSchools((data || []) as SchoolSearchResult[]);
+      }
+      setSchoolsLoading(false);
+    };
+    const timer = window.setTimeout(() => { void run(); }, schoolSearch.trim().length >= 2 ? 220 : 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [schoolLoginOpen, schoolSearch]);
+
+  const handleSchoolSignIn = async (school: SchoolSearchResult) => {
+    const azure = (school.school_auth_methods || []).find((method) => method.provider === "azure");
+    if (!azure || azure.status !== "active") {
+      setSelectedSchool(school);
+      setSchoolError(azure?.notes || "Voor deze school is de officiële schoollogin nog niet geactiveerd in Grutto. Grutto moet eerst de schoolprovider aansluiten en verifiëren.");
+      return;
+    }
+
+    setSchoolLoginLoading(true);
+    setSchoolError("");
+    try {
+      localStorage.setItem("grutto_pending_school_login", JSON.stringify({
+        schoolId: school.id,
+        schoolName: school.institution_name,
+        sector: school.sector,
+      }));
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "azure",
+        options: {
+          redirectTo: new URL("/auth?schoolLogin=1", window.location.origin).toString(),
+          scopes: [...new Set([
+            "email",
+            "openid",
+            "profile",
+            "offline_access",
+            "https://graph.microsoft.com/User.Read",
+            "https://graph.microsoft.com/Calendars.Read",
+            ...(azure.scopes || []),
+          ])].join(" "),
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      localStorage.removeItem("grutto_pending_school_login");
+      const message = error instanceof Error ? error.message : "Microsoft-schoollogin is niet gelukt.";
+      setSchoolError(message.includes("provider") || message.includes("Azure")
+        ? "Microsoft-schoollogin is nog niet geconfigureerd in Grutto. De Azure/Entra-app moet eerst in Supabase worden geactiveerd."
+        : message);
+      setSchoolLoginLoading(false);
+    }
+  };
 
   const checkUsernameAvailability = async (usernameToCheck: string): Promise<boolean> => {
     const normalizedUsername = usernameToCheck.trim().toLowerCase();
@@ -377,6 +516,128 @@ export default function Auth() {
               </Button>
             </div>
           )}
+          {isLogin && !forgotPassword && (
+            <div className="mt-4 space-y-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full justify-center gap-2"
+                onClick={() => {
+                  setSchoolLoginOpen((open) => !open);
+                  setSelectedSchool(null);
+                  setSchoolError("");
+                }}
+                disabled={loading || schoolLoginLoading}
+              >
+                <School className="h-4 w-4" />
+                Log in met je schoolaccount
+              </Button>
+
+              {schoolLoginOpen && (
+                <div className="space-y-3 rounded-2xl border bg-muted/30 p-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Terug naar scholen zoeken"
+                      onClick={() => { setSelectedSchool(null); setSchoolError(""); }}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-background"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">Zoek je school</p>
+                      <p className="text-xs text-muted-foreground">Zoek op schoolnaam, plaats of BRIN-code.</p>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={schoolSearch}
+                      onChange={(event) => { setSchoolSearch(event.target.value); setSelectedSchool(null); setSchoolError(""); }}
+                      placeholder="Bijv. St. Nicolaaslyceum"
+                      className="h-10 rounded-xl pl-9"
+                      autoComplete="off"
+                    />
+                  </div>
+
+                  {!selectedSchool ? (
+                    <div className="max-h-64 space-y-1 overflow-y-auto">
+                      {schoolsLoading ? (
+                        <div className="flex items-center justify-center gap-2 py-5 text-sm text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" /> Scholen ophalen…
+                        </div>
+                      ) : schools.length ? schools.map((school) => (
+                        <button
+                          key={school.id}
+                          type="button"
+                          onClick={() => { setSelectedSchool(school); setSchoolError(""); }}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-background"
+                        >
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <School className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{school.institution_name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {[school.city, school.sector, school.institution_code].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                          <span className="text-xs text-primary">Kies</span>
+                        </button>
+                      )) : (
+                        <p className="py-4 text-center text-sm text-muted-foreground">
+                          {schoolSearch.trim().length >= 2 ? "Geen school gevonden." : "Typ de naam van je school om te zoeken."}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3 rounded-xl bg-background p-3">
+                      <div className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">{selectedSchool.institution_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {[selectedSchool.city, selectedSchool.sector, selectedSchool.institution_code].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                      </div>
+                      {(() => {
+                        const method = (selectedSchool.school_auth_methods || []).find((item) => item.provider === "azure");
+                        return method?.status === "active" ? (
+                          <>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            Na het aanmelden vraagt Microsoft toestemming om je profiel te herkennen en Outlook-agenda’s alleen te lezen. Grutto importeert je afspraken; het Microsoft-toegangstoken wordt niet blijvend opgeslagen.
+                          </p>
+                          <Button type="button" className="h-10 w-full" onClick={() => void handleSchoolSignIn(selectedSchool)} disabled={schoolLoginLoading}>
+                            {schoolLoginLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <School className="mr-2 h-4 w-4" />}
+                            {schoolLoginLoading ? "Verbinden met Microsoft…" : "Doorgaan met Microsoft 365"}
+                          </Button>
+                          </>
+                        ) : (
+                          <div className="rounded-xl border border-dashed p-3">
+                            <p className="text-sm font-semibold">
+                              {method?.display_name || "Schoollogin via Kennisnet Entree"}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              {method?.notes || "De school staat in de DUO-schooldirectory, maar Grutto heeft de officiële loginprovider voor deze instelling nog niet aangesloten."}
+                            </p>
+                            <p className="mt-2 text-xs font-medium text-muted-foreground">Schoollogin nog niet actief</p>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {schoolError && <p className="text-xs text-destructive">{schoolError}</p>}
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    De schooldirectory komt van DUO Open Onderwijsdata. Grutto vraagt nooit om je schoolwachtwoord; de aanmelding verloopt rechtstreeks via de schoolprovider.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {isLogin && !forgotPassword && <Button variant="link" className="w-full mt-2" onClick={() => { setForgotPassword(true); setEmail(''); }}>Wachtwoord vergeten?</Button>}
           <div className="mt-4 text-center">
             <Button variant="link"

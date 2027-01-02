@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import gruttoLogo from "@/assets/grutto-logo.png";
 import "./MarketingPages.css";
 
-const updated = "27 december 2026";
+const updated = "2 januari 2027";
 const sections = [
   "Wie is verantwoordelijk?","Welke gegevens verwerken we?","Gegevens uit gekoppelde diensten",
   "Grutto AI en externe verwerkers","Waarom en op welke grondslag?","Met wie delen we gegevens?",
@@ -76,10 +76,10 @@ export default function PrivacyPolicy() {
           <p>Afhankelijk van de functies die je gebruikt, kunnen we de volgende categorieën gegevens verwerken:</p>
           <ul>
             <li><strong>Account- en profielgegevens:</strong> e-mailadres, account-ID, gebruikersnaam, naam, weergavenaam, eventueel schoolnaam, profielfoto en je keuze voor een openbaar of privéprofiel.</li>
-            <li><strong>School- en studiegegevens:</strong> vakken, cijfers en resultaten, schooljaren, examendoelen en voortgang, taken, deadlines, studie-uren, notities, studiesets, flashcards en whiteboards die je zelf toevoegt of importeert.</li>
+            <li><strong>School- en studiegegevens:</strong> je gekozen onderwijsinstelling en, wanneer je een schoolaccount koppelt, de BRIN-/instellingscode, schoolnaam, Microsoft-accountidentificatie en tenantgegevens; daarnaast vakken, cijfers en resultaten, schooljaren, examendoelen en voortgang, taken, deadlines, studie-uren, notities, studiesets, flashcards en whiteboards.</li>
             <li><strong>Bestanden:</strong> bestanden en afbeeldingen die je uploadt, plus de bestandsnaam en gegevens die nodig zijn om het bestand op te slaan en weer te geven.</li>
             <li><strong>Sociale gegevens:</strong> gevolgde accounts, volgers, lidmaatschap van studiegroepen, groepsberichten, gedeelde studiesets, posts en meldingen.</li>
-            <li><strong>Agenda-informatie:</strong> afspraken die je in Grutto maakt, deadlines en gegevens uit agenda’s die je zelf koppelt via een ICS-feed of een andere beschikbare integratie.</li>
+            <li><strong>Agenda-informatie:</strong> afspraken die je in Grutto maakt, deadlines en gegevens uit agenda’s die je zelf koppelt via een ICS-feed, Google Agenda of Microsoft Outlook.</li>
             <li><strong>Technische gegevens:</strong> sessie- en authenticatiegegevens, instellingen die in je browser worden bewaard en technische informatie die nodig is om de dienst, beveiliging en foutopsporing te laten werken.</li>
           </ul>
           <p>Je bepaalt zelf welke inhoud je toevoegt en, waar de functie dat ondersteunt, met wie je die deelt. Plaats geen wachtwoorden, bijzondere persoonsgegevens of andere zeer gevoelige informatie in notities, bestanden, groepsberichten of AI-prompts.</p>
@@ -91,6 +91,19 @@ export default function PrivacyPolicy() {
           </p>
           <p>
             Google-inloggen geeft Grutto op zichzelf geen toegang tot je Google Agenda, contacten, bestanden of andere Google-diensten. Toegang tot Google Agenda is een afzonderlijke, optionele koppeling waarvoor je apart toestemming geeft via de Google Agenda-knop in je account. Je kunt Google-toegang beheren of intrekken via de beveiligingsinstellingen van je Google-account.
+          </p>
+          <h3>Schoolaccount en Microsoft 365</h3>
+          <p>
+            Als je bij het inloggen je school selecteert en via Microsoft 365 aanmeldt, gebruikt Grutto Microsoft Entra ID via Supabase Auth om je identiteit te verifiëren. Grutto slaat de gekozen instelling, BRIN-/instellingscode, Microsoft-accountidentificatie, het account-e-mailadres en, indien beschikbaar, de tenant-ID op om de schoolidentiteit aan je Grutto-account te koppelen. De schoolkeuze wordt niet als officieel geverifieerd aangemerkt zolang Grutto de tenant-ID niet met de instelling heeft kunnen vergelijken.
+          </p>
+          <p>
+            Voor de directe Outlook-import vraagt Grutto via Microsoft Graph om de gedelegeerde rechten <code>User.Read</code> en <code>Calendars.Read</code>. Daarmee kan Grutto je Microsoft-profiel identificeren en je agenda’s en afspraken lezen. Grutto vraagt geen recht om Outlook-afspraken aan te maken, te wijzigen of te verwijderen. De import omvat standaard de afgelopen 30 dagen en de komende 180 dagen. Afspraakgegevens zoals titel, begin- en eindtijd, duur van de hele dag, locatie, korte beschrijving en agendanaam worden in je Grutto-agenda opgeslagen.
+          </p>
+          <p>
+            Het Microsoft-toegangstoken wordt tijdens de import tijdelijk gebruikt om Microsoft Graph aan te roepen en wordt niet in de Grutto-database bewaard. Grutto bewaart wel de school/accountkoppeling en de geïmporteerde afspraakgegevens zodat ze in Grutto beschikbaar blijven. Je kunt de Microsoft-toestemming intrekken via de beveiligings- of appmachtigingsinstellingen van je Microsoft-account. Verwijdering van de Grutto-schoolkoppeling en geïmporteerde Outlook-afspraken kun je aanvragen via het privacycontact.
+          </p>
+          <p>
+            Niet iedere school heeft al een actieve Grutto-loginprovider. Voor scholen die via Kennisnet Entree Federatie of Microsoft 365 aanmelden, moet de betreffende school- en dienstverlenerskoppeling eerst officieel worden geconfigureerd. Grutto vraagt je nooit om je schoolwachtwoord.
           </p>
 
           <h3>Google Agenda</h3>
@@ -152,7 +165,7 @@ export default function PrivacyPolicy() {
           <h2 id="privacy-5">5. Waarom en op welke grondslag gebruiken we gegevens?</h2>
           <ul>
             <li><strong>De dienst leveren:</strong> om je account te beheren en functies zoals agenda, cijfers, taken, bestanden, studiesets, groepen en meldingen te laten werken.</li>
-            <li><strong>Door jou gevraagde koppelingen uitvoeren:</strong> om Google Agenda, Spotify, Magister of andere agenda’s te verbinden en de functies te leveren die je activeert.</li>
+            <li><strong>Door jou gevraagde koppelingen uitvoeren:</strong> om Google Agenda, Microsoft Outlook, Spotify, Magister of andere agenda’s te verbinden en de functies te leveren die je activeert.</li>
             <li><strong>AI-antwoorden leveren:</strong> om een antwoord te maken wanneer je Grutto AI zelf gebruikt.</li>
             <li><strong>Beveiliging en betrouwbaarheid:</strong> om misbruik te voorkomen, storingen te onderzoeken en de dienst te beveiligen.</li>
             <li><strong>Wettelijke verplichtingen:</strong> wanneer we gegevens moeten bewaren of verstrekken om aan de wet te voldoen.</li>
@@ -168,7 +181,8 @@ export default function PrivacyPolicy() {
           <ul>
             <li><strong>Supabase:</strong> authenticatie, database, bestandsopslag en serverfuncties van Grutto.</li>
             <li><strong>Cloudflare Workers AI:</strong> prompts en geselecteerde Grutto-context voor Grutto AI, wanneer je die functie gebruikt.</li>
-            <li><strong>Google/YouTube:</strong> OAuth en Google Calendar API voor de agenda-koppeling en de YouTube Data API voor de kanaal- en videogegevens in Lesmateriaal.</li>
+            <li><strong>Google/YouTube:</strong> OAuth en Google Calendar API voor Google Agenda en de YouTube Data API voor kanaal- en videogegevens in Lesmateriaal.</li>
+            <li><strong>Microsoft:</strong> Microsoft Entra ID voor schoolaccountaanmelding en Microsoft Graph voor de Outlook-agenda wanneer je die koppeling activeert.</li>
             <li><strong>Spotify:</strong> de Spotify API wanneer je Spotify koppelt.</li>
             <li><strong>Magister en agenda-aanbieders:</strong> voor synchronisatie die je zelf start of activeert.</li>
             <li><strong>Onderzoeksdiensten:</strong> Grutto AI kan OpenAlex gebruiken voor wetenschappelijke zoekresultaten en Firecrawl voor webzoekopdrachten. Je vraag en zoektermen kunnen daarvoor worden verwerkt.</li>
@@ -184,7 +198,7 @@ export default function PrivacyPolicy() {
 
           <h2 id="privacy-8">8. Bewaartermijnen en verwijderen</h2>
           <p>
-            We bewaren account- en studiegegevens zolang dat nodig is om je account en de bijbehorende functies te leveren. Berichten, bestanden, resultaten en andere inhoud blijven beschikbaar zolang ze onderdeel zijn van je account of gedeelde activiteiten, tenzij je ze verwijdert of om verwijdering vraagt. Koppelingsgegevens worden verwijderd wanneer je de betreffende koppeling succesvol verbreekt. Sommige gegevens kunnen langer worden bewaard wanneer dat noodzakelijk is voor beveiliging, geschilafhandeling of een wettelijke verplichting. Technische back-ups kunnen nog tijdelijk gegevens bevatten voordat ze volgens de normale back-upcyclus worden overschreven.
+            We bewaren account- en studiegegevens zolang dat nodig is om je account en de bijbehorende functies te leveren. Berichten, bestanden, resultaten en andere inhoud blijven beschikbaar zolang ze onderdeel zijn van je account of gedeelde activiteiten, tenzij je ze verwijdert of om verwijdering vraagt. Koppelingsgegevens worden verwijderd wanneer je de betreffende koppeling succesvol verbreekt of wanneer we een geldig verwijderverzoek verwerken. Geïmporteerde Outlook-afspraken blijven in Grutto staan totdat je ze verwijdert of om verwijdering vraagt. Sommige gegevens kunnen langer worden bewaard wanneer dat noodzakelijk is voor beveiliging, geschilafhandeling of een wettelijke verplichting. Technische back-ups kunnen nog tijdelijk gegevens bevatten voordat ze volgens de normale back-upcyclus worden overschreven.
           </p>
           <p>
             Voor inzage, correctie of verwijdering kun je mailen naar <a href="mailto:appert318@gmail.com">appert318@gmail.com</a>. Vermeld daarbij het e-mailadres van je Grutto-account en beschrijf je verzoek. We kunnen je vragen je identiteit te bevestigen voordat we gegevens verstrekken of verwijderen.
@@ -192,7 +206,7 @@ export default function PrivacyPolicy() {
 
           <h2 id="privacy-9">9. Beveiliging</h2>
           <p>
-            Grutto gebruikt HTTPS voor netwerkverbindingen en toegangsbeperkingen om gegevens per account te scheiden. OAuth-tokens worden in de backend opgeslagen en gebruikt voor de betreffende integratie. Geen enkele online dienst kan absolute veiligheid garanderen; houd je wachtwoord geheim en meld vermoedelijke beveiligingsproblemen via <a href="mailto:appert318@gmail.com">appert318@gmail.com</a>.
+            Grutto gebruikt HTTPS voor netwerkverbindingen en toegangsbeperkingen om gegevens per account te scheiden. OAuth-tokens worden alleen opgeslagen wanneer de betreffende integratie dat noodzakelijk maakt; het Microsoft Graph-toegangstoken voor de Outlook-import wordt bijvoorbeeld niet blijvend opgeslagen. Geen enkele online dienst kan absolute veiligheid garanderen; houd je wachtwoord geheim en meld vermoedelijke beveiligingsproblemen via <a href="mailto:appert318@gmail.com">appert318@gmail.com</a>.
           </p>
 
           <h2 id="privacy-10">10. Jouw privacyrechten</h2>
