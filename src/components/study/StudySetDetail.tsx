@@ -28,12 +28,12 @@ import { Label } from "@/components/ui/label";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
-interface Props { setId: string; onBack: () => void; onOpenSet?: (id: string) => void; }
+interface Props { setId: string; onBack: () => void; onOpenSet?: (id: string) => void; defaultSubjectId?: string | null; }
 
 const EMOJIS = ["📚", "🧬", "🌍", "🇪🇸", "🔢", "⚛️", "🎨", "💡", "🏛️", "🌱", "🎵", "💻"];
 const genId = () => Math.random().toString(36).slice(2, 9);
 
-export default function StudySetDetail({ setId, onBack, onOpenSet }: Props) {
+export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjectId }: Props) {
   const { user } = useAuth();
   const [set, setSet] = useState<StudySet | null>(null);
   const [loading, setLoading] = useState(true);
@@ -192,7 +192,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet }: Props) {
     if (!set || savingCopy) return;
     setSavingCopy(true);
     try {
-      const copyId = set.savedCopyId || await savePublicStudySetCopy(set.id);
+      const copyId = set.savedCopyId || await savePublicStudySetCopy(set.id, defaultSubjectId);
       toast.success(set.savedCopyId ? "Je bewaarde kopie wordt geopend." : "Opgeslagen als eigen kopie.");
       if (onOpenSet) onOpenSet(copyId);
       else await reload();
