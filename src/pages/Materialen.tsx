@@ -386,7 +386,10 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                 onChange={setSearchQuery}
                 expanded={searchExpanded}
                 onExpandedChange={setSearchExpanded}
-                onSubmit={() => {}}
+                onSubmit={(query) => {
+                  setSearchExpanded(false);
+                  navigate("/flashcards/zoeken?q=" + encodeURIComponent(query));
+                }}
                 closeOnSubmit={false}
                 placeholder="Zoek op titel, kaart, vak, lesmethode of lesboek..."
                 ariaLabel="Zoek flashcards en lesstof"

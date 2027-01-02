@@ -16,6 +16,7 @@ import Inzicht from "./pages/Inzicht";
 import Settings from "./pages/Settings";
 import Materialen from "./pages/Materialen";
 import StudyMaterialPage from "./pages/StudyMaterialPage";
+import FlashcardSearchResults from "./pages/FlashcardSearchResults";
 import Scholar from "./pages/Scholar";
 import Examentraining from "./pages/Examentraining";
 import StudySetCopyView from "./pages/StudySetCopyView";
@@ -106,6 +107,7 @@ function AppRoutes() {
         <Route path="/cijfers/vak/:course" element={<PlusRoute><CijfersVak /></PlusRoute>} />
         <Route path="/taken" element={<PlusRoute><Taken /></PlusRoute>} />
         <Route path="/flashcards" element={<Materialen section="recent" />} />
+        <Route path="/flashcards/zoeken" element={<FlashcardSearchResults />} />
         <Route path="/flashcards/boeken/:bookId" element={<StudyMaterialPage type="book" />} />
         <Route path="/flashcards/lesmethoden/:methodId" element={<StudyMaterialPage type="method" />} />
         <Route path="/flashcards/:setId" element={<Materialen section="recent" />} />

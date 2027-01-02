@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageTitle } from "@/components/PageTitle";
 import { ArrowLeft, BookOpen, ExternalLink, Loader2, Play, Search } from "lucide-react";
 
@@ -85,11 +86,42 @@ function relativeDate(value: string | null) {
     : date.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 }
 
+
+function getGradeOptions(book: Textbook | null): string[] {
+  if (!book) return ["6 vwo"];
+  const education = normalizeSearch(book.education_level || "");
+  const scopeRaw = String(book.grade_scope || "").toLowerCase();
+  const scope = normalizeSearch(scopeRaw);
+  const levels: Array<{ key: string; label: string; max: number }> = [
+    { key: "vmbo", label: "vmbo-t", max: 4 },
+    { key: "havo", label: "havo", max: 5 },
+    { key: "vwo", label: "vwo", max: 6 },
+  ];
+  const options: string[] = [];
+  for (const level of levels) {
+    if (education && !education.includes(level.key) && !(level.key === "vmbo" && education.includes("vmbo t"))) continue;
+    for (let grade = 1; grade <= level.max; grade += 1) {
+      const explicitRange = scopeRaw.match(new RegExp(level.key + "\\s+(\\d)\\s*[–-]\\s*(\\d)", "i"));
+      if (explicitRange && (grade < Number(explicitRange[1]) || grade > Number(explicitRange[2]))) continue;
+      if (!explicitRange && scope.includes("onderbouw") && grade > 3) continue;
+      if (!explicitRange && scope.includes("bovenbouw") && grade < (level.key === "vmbo" ? 3 : 4)) continue;
+      options.push(grade + " " + level.label);
+    }
+  }
+  return options.length ? options : ["6 vwo"];
+}
+
 export default function StudyMaterialPage({ type }: { type: PageType }) {
   const { bookId, methodId } = useParams<{ bookId: string; methodId: string }>();
   const resourceId = type === "book" ? bookId : methodId;
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedBookId = searchParams.get("book");
+  const requestedGrade = searchParams.get("grade");
+  const [chapterQuery, setChapterQuery] = useState("");
+  const [chapters, setChapters] = useState<Array<{ id: string; grade_level: string; chapter_number: number; title: string; sort_order: number }>>([]);
+  const [chaptersLoading, setChaptersLoading] = useState(false);
   const [resource, setResource] = useState<Resource | null>(null);
   const [sets, setSets] = useState<ResourceSet[]>([]);
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
@@ -127,6 +159,13 @@ export default function StudyMaterialPage({ type }: { type: PageType }) {
           if (!data) throw new Error("Dit lesboek staat niet (meer) in de catalogus.");
           const method = relationOne(data.study_textbook_methods);
           if (!method) throw new Error("De boekenreeks van dit lesboek kon niet worden gevonden.");
+          const { data: siblingBooks, error: siblingBooksError } = await db.from("study_textbooks")
+            .select("id,title,edition,education_level,grade_scope,cover_url")
+            .eq("method_id", method.id)
+            .eq("is_active", true)
+            .order("sort_order")
+            .order("edition");
+          if (siblingBooksError) throw siblingBooksError;
           nextResource = {
             id: data.id,
             title: data.title,
@@ -138,7 +177,7 @@ export default function StudyMaterialPage({ type }: { type: PageType }) {
             educationLevel: data.education_level,
             gradeScope: data.grade_scope,
             coverUrl: data.cover_url,
-            books: [],
+            books: (siblingBooks || []) as Textbook[],
           };
         } else {
           const { data, error } = await db.from("study_textbook_methods")
@@ -147,7 +186,8 @@ export default function StudyMaterialPage({ type }: { type: PageType }) {
           if (error) throw error;
           if (!data) throw new Error("Deze lesmethode staat niet (meer) in de catalogus.");
           const books = ((data.study_textbooks || []) as (Textbook & { is_active?: boolean })[])
-            .filter((book) => book.is_active !== false);
+            .filter((book) => book.is_active !== false)
+            .sort((a, b) => String(a.edition || "").localeCompare(String(b.edition || ""), "nl", { numeric: true }));
           nextResource = {
             id: data.id,
             title: data.method_name,
@@ -307,6 +347,84 @@ export default function StudyMaterialPage({ type }: { type: PageType }) {
     return () => { active = false; };
   }, [type, resourceId, user?.id]);
 
+  const selectedBook = useMemo<Textbook | null>(() => {
+    if (!resource) return null;
+    if (type === "book") {
+      return resource.books.find((book) => book.id === (requestedBookId || resource.bookId))
+        || {
+          id: resource.bookId || resource.id,
+          title: resource.title,
+          edition: resource.edition || null,
+          education_level: resource.educationLevel || null,
+          grade_scope: resource.gradeScope || null,
+          cover_url: resource.coverUrl || null,
+        };
+    }
+    return resource.books.find((book) => book.id === requestedBookId) || resource.books[0] || null;
+  }, [resource, type, requestedBookId]);
+
+  const gradeOptions = useMemo(() => getGradeOptions(selectedBook), [selectedBook]);
+  const selectedGrade = requestedGrade && gradeOptions.includes(requestedGrade)
+    ? requestedGrade
+    : gradeOptions.includes("6 vwo") ? "6 vwo" : gradeOptions[0] || "6 vwo";
+
+  useEffect(() => {
+    if (!user || !selectedBook?.id || !selectedGrade) {
+      setChapters([]);
+      setChaptersLoading(false);
+      return;
+    }
+    let active = true;
+    setChaptersLoading(true);
+    const db = supabase as any;
+    db.from("study_textbook_chapters")
+      .select("id,grade_level,chapter_number,title,sort_order")
+      .eq("textbook_id", selectedBook.id)
+      .eq("grade_level", selectedGrade)
+      .order("sort_order", { ascending: true })
+      .then(({ data, error }: any) => {
+        if (!active) return;
+        if (error) {
+          console.warn("Hoofdstukken konden niet worden geladen:", error.message);
+          setChapters([]);
+        } else {
+          setChapters((data || []) as typeof chapters);
+        }
+        setChaptersLoading(false);
+      });
+    return () => { active = false; };
+  }, [user?.id, selectedBook?.id, selectedGrade]);
+
+  const visibleChapters = useMemo(() => {
+    const query = normalizeSearch(chapterQuery);
+    return chapters.filter((chapter) =>
+      !query || normalizeSearch(chapter.chapter_number + " " + chapter.title).includes(query)
+    );
+  }, [chapters, chapterQuery]);
+
+  const changeBook = (bookId: string) => {
+    if (!resource) return;
+    const book = resource.books.find((candidate) => candidate.id === bookId);
+    const options = getGradeOptions(book || null);
+    const grade = options.includes(selectedGrade) ? selectedGrade : options.includes("6 vwo") ? "6 vwo" : options[0];
+    const params = new URLSearchParams(searchParams);
+    params.set("book", bookId);
+    if (grade) params.set("grade", grade);
+    navigate("/flashcards/lesmethoden/" + encodeURIComponent(resource.methodId) + "?" + params.toString());
+    setChapterQuery("");
+  };
+
+  const changeGrade = (grade: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (selectedBook?.id) params.set("book", selectedBook.id);
+    params.set("grade", grade);
+    if (type === "book" && resource) {
+      navigate("/flashcards/lesmethoden/" + encodeURIComponent(resource.methodId) + "?" + params.toString(), { replace: true });
+    } else {
+      setSearchParams(params, { replace: true });
+    }
+  };
+
   const loadMoreVideos = async () => {
     if (loadingMoreVideos) return;
     const currentPaging = videoPaging;
@@ -411,59 +529,87 @@ export default function StudyMaterialPage({ type }: { type: PageType }) {
 
   return (
     <div className="w-full space-y-8">
-      <div className="flex items-center gap-3">
-        <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => navigate("/flashcards")} aria-label="Terug naar Flashcards">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {type === "book" ? "Lesboek" : "Lesmethode / boekenreeks"} · {resource.subjectName}
-          </p>
-          <PageTitle>{resource.title}</PageTitle>
-          {type === "book" && resource.edition && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {[resource.edition, resource.educationLevel, resource.gradeScope].filter(Boolean).join(" · ")}
-            </p>
-          )}
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => navigate("/flashcards")} aria-label="Terug naar Flashcards">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
+            <BookOpen className="h-4 w-4" /> {resource.subjectName}
+          </span>
         </div>
-        {type === "book" && resource.coverUrl && (
-          <img src={resource.coverUrl} alt={resource.title} className="h-24 w-16 shrink-0 rounded-lg border object-cover shadow-sm" />
-        )}
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Boekenreeks:</span>
-        <button type="button" className="font-semibold text-primary hover:underline" onClick={() => navigate("/flashcards/lesmethoden/" + encodeURIComponent(resource.methodId))}>
-          {resource.methodName}
-        </button>
-        {type === "method" && <span>· {resource.books.length} beschikbare boek-/editievermeldingen</span>}
-      </div>
-
-      {type === "method" && resource.books.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold">Boeken en edities</h2>
-            <p className="text-sm text-muted-foreground">Open een specifieke editie om de bijbehorende studiesets en video’s te bekijken.</p>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          {selectedBook?.cover_url && (
+            <img src={selectedBook.cover_url} alt={selectedBook.title} className="h-28 w-20 shrink-0 rounded-xl border bg-card object-cover shadow-sm" />
+          )}
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="min-w-0">
+              <PageTitle>{[resource.methodName, selectedGrade, selectedBook?.edition].filter(Boolean).join(" · ") || resource.title}</PageTitle>
+              {selectedBook?.grade_scope && <p className="mt-1 text-sm text-muted-foreground">{selectedBook.grade_scope}</p>}
+            </div>
+            <div className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">Leerjaar</p>
+                <Select value={selectedGrade} onValueChange={changeGrade} disabled={!selectedBook || gradeOptions.length === 0}>
+                  <SelectTrigger className="h-10 rounded-xl bg-card"><SelectValue placeholder="Kies leerjaar" /></SelectTrigger>
+                  <SelectContent>
+                    {gradeOptions.map((grade) => <SelectItem key={grade} value={grade}>{grade}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">Editie</p>
+                <Select value={selectedBook?.id || ""} onValueChange={changeBook} disabled={!resource.books.length}>
+                  <SelectTrigger className="h-10 rounded-xl bg-card"><SelectValue placeholder="Kies editie" /></SelectTrigger>
+                  <SelectContent>
+                    {resource.books.map((book) => (
+                      <SelectItem key={book.id} value={book.id}>
+                        {[book.title, book.edition].filter(Boolean).join(" · ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {resource.books.map((book) => (
-              <button key={book.id} type="button" onClick={() => navigate("/flashcards/boeken/" + encodeURIComponent(book.id))} className="flex min-w-0 items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md">
-                {book.cover_url ? (
-                  <img src={book.cover_url} alt="" className="h-20 w-14 shrink-0 rounded object-cover" loading="lazy" />
-                ) : (
-                  <span className="flex h-20 w-14 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
-                    <BookOpen className="h-6 w-6" />
-                  </span>
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{book.title}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{[book.edition, book.education_level, book.grade_scope].filter(Boolean).join(" · ")}</span>
-                </span>
-              </button>
+        </div>
+      </div>
+
+      <div className="border-t border-border/70" />
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight">Hoofdstukken</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {chapters.length ? `${chapters.length} hoofdstukken voor ${selectedGrade}` : `Inhoud van ${resource.methodName} · ${selectedGrade}`}
+            </p>
+          </div>
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={chapterQuery} onChange={(event) => setChapterQuery(event.target.value)} placeholder="Onderwerp zoeken..." className="h-10 rounded-full pl-9" />
+          </div>
+        </div>
+        {chaptersLoading ? (
+          <div className="flex items-center gap-2 rounded-2xl border bg-card p-5 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Hoofdstukken laden...</div>
+        ) : visibleChapters.length === 0 ? (
+          <Card className="rounded-2xl">
+            <CardContent className="p-6 text-sm text-muted-foreground">
+              {chapters.length ? "Geen hoofdstukken gevonden voor deze zoekterm." : "De hoofdstukken voor deze editie en dit leerjaar zijn nog niet aan Grutto toegevoegd."}
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {visibleChapters.map((chapter) => (
+              <div key={chapter.id} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-card px-4 py-3 transition-colors hover:border-primary/40">
+                <span className="w-9 shrink-0 text-center text-base font-bold tabular-nums text-primary">{chapter.chapter_number}</span>
+                <span className="font-medium">{chapter.title}</span>
+              </div>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
