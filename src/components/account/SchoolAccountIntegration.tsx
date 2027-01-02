@@ -3,6 +3,7 @@ import { CheckCircle2, GraduationCap, Link2, Loader2, Search, School, ArrowLeft 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Input } from "@/components/ui/input";
 
@@ -184,6 +185,22 @@ export default function SchoolAccountIntegration() {
         if (!code) throw new Error("Microsoft heeft geen geldige koppelingscode teruggegeven.");
         const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
         if (sessionError) throw sessionError;
+
+        const { data: sessionData, error: readSessionError } = await supabase.auth.getSession();
+        if (readSessionError) throw readSessionError;
+        const providerToken = (sessionData.session as (typeof sessionData.session & { provider_token?: string | null }))?.provider_token;
+        if (!providerToken) throw new Error("Microsoft heeft geen profieltoegang teruggegeven.");
+        const { data: linkData, error: linkError } = await supabase.functions.invoke("microsoft-school-account-link", {
+          body: { school_id: school.id, access_token: providerToken },
+        });
+        if (linkError || linkData?.error) {
+          throw new Error(linkData?.error || linkError?.message || "Schoolaccount koppelen is mislukt.");
+        }
+        localStorage.removeItem("grutto_pending_school_link");
+        setPickerOpen(false);
+        setSelectedSchool(null);
+        await loadLink();
+        toast.success("Microsoft-schoolaccount gekoppeld");
       }
     } catch (error) {
       localStorage.removeItem("grutto_pending_school_link");
