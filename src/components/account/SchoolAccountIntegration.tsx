@@ -143,7 +143,8 @@ export default function SchoolAccountIntegration() {
     setLinking(true);
     setErrorMessage("");
     try {
-      localStorage.setItem("grutto_pending_school_login", JSON.stringify({
+      localStorage.setItem("grutto_pending_school_link", JSON.stringify({
+        userId: user.id,
         schoolId: school.id,
         schoolName: school.institution_name,
         sector: school.sector,
@@ -152,20 +153,19 @@ export default function SchoolAccountIntegration() {
       const scopes = [...new Set([
         "email", "openid", "profile", "offline_access",
         "https://graph.microsoft.com/User.Read",
-        "https://graph.microsoft.com/Calendars.Read",
         ...(azure.scopes || []),
       ])].join(" ");
       const { error } = await supabase.auth.linkIdentity({
         provider: "azure",
         options: {
-          redirectTo: new URL("/auth?schoolLink=1", window.location.origin).toString(),
+          redirectTo: new URL("/auth?schoolLink=1&next=%2Faccount", window.location.origin).toString(),
           scopes,
           queryParams: { prompt: "select_account" },
         },
       });
       if (error) throw error;
     } catch (error) {
-      localStorage.removeItem("grutto_pending_school_login");
+      localStorage.removeItem("grutto_pending_school_link");
       const message = error instanceof Error ? error.message : "Schoolaccount koppelen is mislukt.";
       setErrorMessage(message.includes("manual") || message.includes("link")
         ? "Het koppelen van extra loginmethoden moet eerst worden ingeschakeld in Supabase Auth (Manual Identity Linking)."
@@ -200,7 +200,7 @@ export default function SchoolAccountIntegration() {
               <p className="mt-2 text-xs text-muted-foreground">
                 {link.last_calendar_sync_at
                   ? "Outlook laatst geïmporteerd: " + formatDate(link.last_calendar_sync_at)
-                  : "Schoolaccount gekoppeld; Outlook-agenda nog niet gesynchroniseerd."}
+                  : "Schoolaccount gekoppeld. Outlook-agenda is een aparte, optionele koppeling."}
               </p>
               {!link.school_verified && (
                 <p className="mt-1 text-[11px] text-muted-foreground">De schoolkeuze is opgeslagen. De bijbehorende Microsoft-tenant is nog niet door de school bevestigd.</p>
@@ -256,7 +256,7 @@ export default function SchoolAccountIntegration() {
                 return method?.status === "active" ? (
                   <>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Microsoft vraagt toestemming voor profielherkenning en alleen-lezen toegang tot je Outlook-agenda. Grutto slaat afspraken op in je Grutto-agenda, niet het Microsoft-toegangstoken.
+                    Microsoft vraagt alleen toegang tot je basisprofiel om je schoolidentiteit te koppelen. Outlook-agenda-toegang vraag je later apart aan via Agenda-integraties.
                   </p>
                   <Button type="button" size="sm" className="w-full rounded-full" onClick={() => void handleLink(selectedSchool)} disabled={linking}>
                     {linking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Link2 className="mr-2 h-4 w-4" />}
