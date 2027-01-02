@@ -952,7 +952,7 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className="pointer-events-none fixed right-[calc(2rem+63px+12px)] top-[calc(1.5rem+31.5px)] z-40 -translate-y-1/2 max-sm:right-[calc(env(safe-area-inset-right)+12px+63px+8px)] max-sm:top-[calc(env(safe-area-inset-top)+12px+31.5px)]"
+            className="pointer-events-none fixed right-8 top-[calc(1.5rem+63px+12px+16px)] z-50 -translate-y-1/2 max-sm:right-[calc(env(safe-area-inset-right)+12px)] max-sm:top-[calc(env(safe-area-inset-top)+12px+63px+12px+16px)]"
           >
             <span className="block whitespace-nowrap rounded-full border border-border/70 bg-background/95 px-3.5 py-2 text-xs font-medium text-foreground shadow-lg backdrop-blur-md">
               Vraag Grutto AI over deze video
