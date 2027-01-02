@@ -27,10 +27,20 @@ interface GoogleConnection {
   connected_at: string;
 }
 
+interface MicrosoftCalendarConnection {
+  user_id: string;
+  external_email: string | null;
+  display_name: string | null;
+  connected_at: string;
+  last_synced_at: string | null;
+}
+
 const CalendarIntegrations = () => {
   const { user } = useAuth();
   const [connections, setConnections] = useState<CalendarConnection[]>([]);
   const [googleConnection, setGoogleConnection] = useState<GoogleConnection | null>(null);
+  const [microsoftCalendarConnection, setMicrosoftCalendarConnection] = useState<MicrosoftCalendarConnection | null>(null);
+  const [microsoftCalendarLoading, setMicrosoftCalendarLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<'zermelo' | 'outlook' | null>(null);
@@ -42,6 +52,7 @@ const CalendarIntegrations = () => {
     if (user) {
       loadConnections();
       loadGoogleConnection();
+      loadMicrosoftCalendarConnection();
     }
   }, [user]);
 
@@ -76,6 +87,84 @@ const CalendarIntegrations = () => {
       setGoogleConnection(data);
     } catch (error) {
       console.error('Failed to load Google connection:', error);
+    }
+  };
+
+  const loadMicrosoftCalendarConnection = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from("microsoft_calendar_connections")
+        .select("user_id, external_email, display_name, connected_at, last_synced_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (error) throw error;
+      setMicrosoftCalendarConnection(data as MicrosoftCalendarConnection | null);
+    } catch (error) {
+      console.error("Failed to load Microsoft calendar connection:", error);
+    }
+  };
+
+  const handleMicrosoftCalendarConnect = async () => {
+    if (!user) return;
+    setMicrosoftCalendarLoading(true);
+    localStorage.setItem("grutto_pending_microsoft_calendar_sync", JSON.stringify({
+      userId: user.id,
+      returnTo: window.location.pathname,
+    }));
+    try {
+      const options = {
+        redirectTo: new URL("/auth?outlookSync=1&next=%2Faccount", window.location.origin).toString(),
+        scopes: [
+          "email",
+          "openid",
+          "profile",
+          "offline_access",
+          "https://graph.microsoft.com/User.Read",
+          "https://graph.microsoft.com/Calendars.Read",
+        ].join(" "),
+        queryParams: { prompt: "select_account" },
+      };
+      const hasAzureIdentity = Boolean(
+        user.app_metadata?.provider === "azure" ||
+        user.identities?.some((identity) => identity.provider === "azure")
+      );
+      // Link Microsoft to the current Grutto account when it is not already a login
+      // method; otherwise re-authorize the existing Microsoft identity for calendar access.
+      const { error } = hasAzureIdentity
+        ? await supabase.auth.signInWithOAuth({ provider: "azure", options })
+        : await supabase.auth.linkIdentity({ provider: "azure", options });
+      if (error) throw error;
+    } catch (error) {
+      localStorage.removeItem("grutto_pending_microsoft_calendar_sync");
+      const message = error instanceof Error ? error.message : "Microsoft Agenda koppelen is mislukt.";
+      toast.error(message);
+      setMicrosoftCalendarLoading(false);
+    }
+  };
+
+  const handleMicrosoftCalendarDisconnect = async () => {
+    if (!user) return;
+    setMicrosoftCalendarLoading(true);
+    try {
+      const { error: connectionError } = await supabase
+        .from("microsoft_calendar_connections")
+        .delete()
+        .eq("user_id", user.id);
+      if (connectionError) throw connectionError;
+      const { error: eventsError } = await supabase
+        .from("calendar_events")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("external_provider", "microsoft");
+      if (eventsError) throw eventsError;
+      setMicrosoftCalendarConnection(null);
+      toast.success("Microsoft Agenda ontkoppeld");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Microsoft Agenda ontkoppelen is mislukt.";
+      toast.error(message);
+    } finally {
+      setMicrosoftCalendarLoading(false);
     }
   };
 
@@ -238,18 +327,57 @@ const CalendarIntegrations = () => {
         )}
       </div>
 
-      {/* Outlook */}
+      {/* Microsoft 365 calendar — separate from Microsoft sign-in */}
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1">
+            <img src={outlookLogo} alt="Microsoft Outlook" className="h-full w-full object-contain" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-medium">Microsoft 365 Agenda</p>
+            <p className="text-sm text-muted-foreground">
+              {microsoftCalendarConnection?.external_email || "Optioneel: Outlook-agenda synchroniseren"}
+            </p>
+            {microsoftCalendarConnection?.last_synced_at && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Laatst gesynchroniseerd: {new Date(microsoftCalendarConnection.last_synced_at).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" })}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {microsoftCalendarConnection ? (
+            <>
+              <span className="flex items-center gap-2 text-sm text-primary">
+                <span className="h-2 w-2 rounded-full bg-primary" /> Verbonden
+              </span>
+              <Button variant="outline" size="sm" onClick={handleMicrosoftCalendarConnect} disabled={microsoftCalendarLoading} className="rounded-full">
+                {microsoftCalendarLoading ? "Bezig…" : "Synchroniseren"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={handleMicrosoftCalendarDisconnect} disabled={microsoftCalendarLoading} className="rounded-full">
+                Ontkoppelen
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={handleMicrosoftCalendarConnect} disabled={microsoftCalendarLoading} className="rounded-full">
+              {microsoftCalendarLoading ? "Verbinden…" : "Agenda koppelen"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Outlook via ICS — kept as a manual alternative */}
       <div className="flex items-center justify-between p-4 bg-secondary/30 rounded-xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center p-1">
             <img src={outlookLogo} alt="Outlook" className="w-full h-full object-contain" />
           </div>
           <div>
-            <p className="font-medium">Outlook</p>
+            <p className="font-medium">Outlook via ICS-link</p>
             <p className="text-sm text-muted-foreground">
-              {outlookConnection 
-                ? outlookConnection.display_name || 'Verbonden' 
-                : 'Microsoft 365 kalender'}
+              {outlookConnection
+                ? outlookConnection.display_name || 'ICS-link verbonden'
+                : 'Handmatige kalenderlink (alternatief)'}
             </p>
           </div>
         </div>
@@ -327,7 +455,7 @@ const CalendarIntegrations = () => {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {selectedProvider === 'zermelo' ? 'Zermelo' : 'Outlook'} koppelen
+              {selectedProvider === 'zermelo' ? 'Zermelo' : 'Outlook via ICS'} koppelen
             </DialogTitle>
             <DialogDescription>
               Voer de ICS kalender link in om je {selectedProvider === 'zermelo' ? 'schoolrooster' : 'Outlook kalender'} te synchroniseren.
@@ -350,7 +478,7 @@ const CalendarIntegrations = () => {
               <p className="text-xs text-muted-foreground">
                 {selectedProvider === 'zermelo' 
                   ? "Je vindt deze link in Zermelo onder Instellingen → Koppeling → ICS"
-                  : "Ga naar Outlook → Kalender → Instellingen → Gedeelde kalenders → Publiceren"}
+                  : "Dit is een handmatige ICS-koppeling. Gebruik Microsoft 365 Agenda hierboven voor beveiligd inloggen en synchroniseren."}
               </p>
             </div>
 
