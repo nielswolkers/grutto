@@ -33,8 +33,8 @@ export const APPS = [
   },
   {
     id: "study",
-    name: "Studie",
-    description: "Start studiesessies, gebruik timers en werk samen in studiegroepen.",
+    name: "Leren",
+    description: "Start leersessies, gebruik timers en werk samen in studiegroepen.",
     path: "/studie",
     icon: GraduationCap,
     color: "from-emerald-500/15 to-teal-400/5",
