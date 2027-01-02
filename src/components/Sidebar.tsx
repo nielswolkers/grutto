@@ -205,6 +205,14 @@ export function Sidebar() {
 
   const activeOrder = isEditingMenu ? draftOrder : itemOrder;
 
+  const visibleItems = useMemo(
+    () => activeOrder
+      .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
+      .filter((item): item is SidebarMenuItem => !!item
+        && (!item.pinnedOnly || activeOrder.includes(item.id))),
+    [activeOrder],
+  );
+
   // Show the fade only while the menu has more items below the visible viewport.
   useEffect(() => {
     const nav = menuNavRef.current;
@@ -229,14 +237,6 @@ export function Sidebar() {
       window.removeEventListener('resize', updateScrollAffordance);
     };
   }, [orderLoaded, visibleItems.length, currentWidth, isCollapsed, isEditingMenu]);
-
-  const visibleItems = useMemo(
-    () => activeOrder
-      .map((id) => SIDEBAR_ITEMS.find((item) => item.id === id))
-      .filter((item): item is SidebarMenuItem => !!item
-        && (!item.pinnedOnly || activeOrder.includes(item.id))),
-    [activeOrder],
-  );
 
   const mobileItems = visibleItems.length > 0
     ? visibleItems
