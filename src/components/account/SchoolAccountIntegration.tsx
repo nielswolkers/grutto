@@ -200,6 +200,7 @@ export default function SchoolAccountIntegration() {
         setPickerOpen(false);
         setSelectedSchool(null);
         await loadLink();
+        setLinking(false);
         toast.success("Microsoft-schoolaccount gekoppeld");
       }
     } catch (error) {
