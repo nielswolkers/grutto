@@ -39,6 +39,10 @@ import { Label } from "@/components/ui/label";
 import { format, formatDistanceToNow } from "date-fns";
 import { nl } from "date-fns/locale";
 import { PageTitle } from "@/components/PageTitle";
+import { ExpandableSearch } from "@/components/ExpandableSearch";
+import { searchStudySetsForUser } from "@/lib/studySets";
+import type { StudySetSearchMatch } from "@/lib/studySets";
+import { Loader2 } from "lucide-react";
 
 const MAIN_TABS = [
   { key: "recent" as const, label: "Studiesets" },
@@ -83,7 +87,10 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const activeTab = section as "recent" | "bestanden" | "studiegroep";
-  const searchQuery = "";
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const [liveSearchResults, setLiveSearchResults] = useState<{ owned: StudySetSearchMatch[]; publicSets: StudySetSearchMatch[] }>({ owned: [], publicSets: [] });
+  const [liveSearchLoading, setLiveSearchLoading] = useState(false);
   const activeTabIndex = MAIN_TABS.findIndex(t => t.key === activeTab);
 
   // Recent tab state
@@ -109,6 +116,28 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
     try { setStudySets(await getLibrarySets(user.id)); }
     catch (e) { console.error(e); }
   };
+
+  useEffect(() => {
+    if (!user || !searchExpanded || searchQuery.trim().length < 2) {
+      setLiveSearchResults({ owned: [], publicSets: [] });
+      setLiveSearchLoading(false);
+      return;
+    }
+    let active = true;
+    const debounce = setTimeout(async () => {
+      setLiveSearchLoading(true);
+      try {
+        const results = await searchStudySetsForUser(user.id, searchQuery);
+        if (active) setLiveSearchResults(results);
+      } catch (error) {
+        console.error("Flashcard search failed:", error);
+        if (active) setLiveSearchResults({ owned: [], publicSets: [] });
+      } finally {
+        if (active) setLiveSearchLoading(false);
+      }
+    }, 250);
+    return () => { active = false; clearTimeout(debounce); };
+  }, [user?.id, searchQuery, searchExpanded]);
 
   useEffect(() => {
     if (!user) return;
@@ -343,7 +372,19 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {section === "recent" && !selectedStudySetId && !showCreateStudySet ? (
         <div className="mb-6 flex flex-shrink-0 items-start justify-between">
           <PageTitle>Flashcards</PageTitle>
-          <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+          <div className="mr-24 flex flex-shrink-0 items-center gap-2">
+            <ExpandableSearch
+              value={searchQuery}
+              onChange={setSearchQuery}
+              expanded={searchExpanded}
+              onExpandedChange={setSearchExpanded}
+              onSubmit={() => {}}
+              closeOnSubmit={false}
+              placeholder="Zoek je eigen en openbare flashcards..."
+              ariaLabel="Zoek studiesets"
+              expandedWidth="min(460px, calc(100vw - 120px))"
+            />
+            <div className="inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
             <Button
               variant="ghost"
               size="icon"
@@ -375,8 +416,65 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
               <Plus className="w-4 h-4" />
               Nieuw
             </Button>
+            </div>
           </div>
         </div>
+        {searchExpanded && searchQuery.trim().length >= 2 && (
+          <div className="mb-5 rounded-2xl border bg-card p-4 shadow-sm">
+            {liveSearchLoading ? (
+              <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in je eigen en openbare studiesets...
+              </div>
+            ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 ? (
+              <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende studiesets gevonden.</div>
+            ) : (
+              <div className="space-y-5">
+                {liveSearchResults.owned.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Jouw studiesets ({liveSearchResults.owned.length})</h3>
+                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {liveSearchResults.owned.map((item) => (
+                        <button type="button" key={item.id} onClick={() => {
+                          setSelectedStudySetId(item.id);
+                          setSearchQuery("");
+                          setSearchExpanded(false);
+                        }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="text-xl">{item.emoji}</span>
+                            <span className="truncate text-sm font-semibold">{item.title}</span>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                          {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {liveSearchResults.publicSets.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Openbare studiesets ({liveSearchResults.publicSets.length})</h3>
+                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {liveSearchResults.publicSets.map((item) => (
+                        <button type="button" key={item.id} onClick={() => {
+                          setSelectedStudySetId(item.id);
+                          setSearchQuery("");
+                          setSearchExpanded(false);
+                        }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="text-xl">{item.emoji}</span>
+                            <span className="truncate text-sm font-semibold">{item.title}</span>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                          {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       ) : section === "bestanden" ? (
         <PageTitle className="mb-6">Bestanden</PageTitle>
       ) : null}
@@ -443,7 +541,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           {(() => {
             const filtered = studySets
               .filter((s: any) => !selectedSubjectId || s.subjectId === selectedSubjectId)
-              .filter((s: any) => !searchQuery || s.title.toLowerCase().includes(String(searchQuery).toLowerCase()))
               .sort((a, b) =>
                 sortBy === "name"
                   ? a.title.localeCompare(b.title)

@@ -26,6 +26,12 @@ export interface StudySet {
   ownerId?: string;
   isOwner?: boolean;
   canEdit?: boolean;
+  isPublic?: boolean;
+  isInLibrary?: boolean;
+  methodId?: string | null;
+  textbookId?: string | null;
+  methodName?: string | null;
+  textbookLabel?: string | null;
   liveParticipants?: StudySetLiveParticipant[];
 }
 

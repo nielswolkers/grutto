@@ -6,7 +6,8 @@ interface ExpandableSearchProps {
   onChange: (value: string) => void;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
-  onSubmit: (query: string) => void;
+  onSubmit?: (query: string) => void;
+  closeOnSubmit?: boolean;
   placeholder?: string;
   ariaLabel?: string;
   expandedWidth?: string;
@@ -18,6 +19,7 @@ export function ExpandableSearch({
   expanded,
   onExpandedChange,
   onSubmit,
+  closeOnSubmit = true,
   placeholder = "Zoek in Grutto...",
   ariaLabel = "Zoeken in Grutto",
   expandedWidth = "500px",
@@ -34,8 +36,8 @@ export function ExpandableSearch({
     if (event.key === "Enter") {
       const trimmedQuery = value.trim();
       if (trimmedQuery.length >= 2) {
-        onSubmit(trimmedQuery);
-        onExpandedChange(false);
+        onSubmit?.(trimmedQuery);
+        if (closeOnSubmit) onExpandedChange(false);
       }
     }
 

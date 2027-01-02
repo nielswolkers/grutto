@@ -109,6 +109,13 @@ function rowToSet(row: any, cards: any[], currentUserId?: string): StudySet {
     ownerId: row.owner_id,
     isOwner: currentUserId ? row.owner_id === currentUserId : false,
     canEdit: currentUserId ? row.owner_id === currentUserId : false,
+    isPublic: row.is_public === true,
+    methodId: row.method_id || null,
+    textbookId: row.textbook_id || null,
+    methodName: row.study_textbook_methods?.method_name || row.method_name || null,
+    textbookLabel: row.study_textbooks
+      ? [row.study_textbooks.title, row.study_textbooks.edition, row.study_textbooks.education_level, row.study_textbooks.grade_scope].filter(Boolean).join(" · ")
+      : row.textbook_label || null,
   };
 }
 
@@ -138,6 +145,7 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
         ? (l.subject_id || l.study_sets.subject_id || null)
         : (l.subject_id ?? null);
       const s = rowToSet({ ...l.study_sets, subject_id: subjectId }, setCards, userId);
+      s.isInLibrary = true;
       s.lastStudied = l.last_studied ? new Date(l.last_studied).getTime() : undefined;
       return s;
     });
@@ -172,10 +180,15 @@ export async function getLibrarySets(userId: string): Promise<StudySet[]> {
 }
 
 export async function getStudySet(id: string, currentUserId?: string): Promise<StudySet | null> {
-  const { data: set, error } = await supabase.from("study_sets").select("*").eq("id", id).maybeSingle();
+  const { data: set, error } = await supabase
+    .from("study_sets")
+    .select("*, study_textbook_methods(method_name, subject_name), study_textbooks(title, education_level, grade_scope, edition)")
+    .eq("id", id)
+    .maybeSingle();
   if (error || !set) return null;
 
   let visibleSet = set;
+  let isInLibrary = set.owner_id === currentUserId;
   if (currentUserId && set.owner_id !== currentUserId) {
     const { data: libraryEntry } = await supabase
       .from("study_set_library")
@@ -183,6 +196,7 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
       .eq("user_id", currentUserId)
       .eq("set_id", id)
       .maybeSingle();
+    isInLibrary = !!libraryEntry;
     visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
   }
 
@@ -216,6 +230,7 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
       ? (set.owner_id === currentUserId || !!editResult.data || directShareResult.data?.can_edit === true)
       : true,
     liveParticipants,
+    isInLibrary,
   };
 }
 
@@ -225,6 +240,9 @@ export async function createStudySet(input: {
   emoji?: string;
   subjectId: string;
   cards: { term: string; definition: string }[];
+  isPublic?: boolean;
+  methodId?: string | null;
+  textbookId?: string | null;
 }): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
@@ -237,6 +255,9 @@ export async function createStudySet(input: {
       description: input.description || "",
       emoji: input.emoji || "📚",
       subject_id: input.subjectId,
+      is_public: input.isPublic ?? false,
+      method_id: input.methodId || null,
+      textbook_id: input.textbookId || null,
     })
     .select()
     .single();
@@ -252,12 +273,24 @@ export async function createStudySet(input: {
 
 export async function updateStudySet(
   id: string,
-  patch: { title?: string; description?: string; emoji?: string; subjectId?: string; cards?: { term: string; definition: string }[] },
+  patch: {
+    title?: string;
+    description?: string;
+    emoji?: string;
+    subjectId?: string;
+    cards?: { term: string; definition: string }[];
+    isPublic?: boolean;
+    methodId?: string | null;
+    textbookId?: string | null;
+  },
 ) {
   const upd: any = {};
   if (patch.title !== undefined) upd.title = patch.title;
   if (patch.description !== undefined) upd.description = patch.description;
   if (patch.emoji !== undefined) upd.emoji = patch.emoji;
+  if (patch.isPublic !== undefined) upd.is_public = patch.isPublic;
+  if (patch.methodId !== undefined) upd.method_id = patch.methodId || null;
+  if (patch.textbookId !== undefined) upd.textbook_id = patch.textbookId || null;
 
   let currentUserId: string | null = null;
   if (patch.subjectId !== undefined) {
@@ -356,4 +389,102 @@ export async function touchLastStudied(setId: string) {
 
 export function studySetShareUrl(id: string): string {
   return `${window.location.origin}/studieset/${id}`;
+}
+
+
+export interface StudySetSearchMatch {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  ownerId: string;
+  isPublic: boolean;
+  cardsCount: number;
+  methodName: string | null;
+  textbookLabel: string | null;
+  updatedAt: number;
+}
+
+/** Find all matching own sets, then all matching public sets, including card terms and definitions. */
+export async function searchStudySetsForUser(
+  userId: string,
+  rawQuery: string,
+): Promise<{ owned: StudySetSearchMatch[]; publicSets: StudySetSearchMatch[] }> {
+  const query = rawQuery.trim();
+  if (query.length < 2) return { owned: [], publicSets: [] };
+  const safeQuery = query.replace(/[%_]/g, "\\$&");
+  const pattern = "%" + safeQuery + "%";
+  const selection = "id, owner_id, title, description, emoji, is_public, method_id, textbook_id, updated_at, study_textbook_methods(method_name), study_textbooks(title, education_level, grade_scope, edition)";
+
+  const [ownedTitle, ownedDescription, publicTitle, publicDescription, matchingTerms, matchingDefinitions] = await Promise.all([
+    supabase.from("study_sets").select(selection).eq("owner_id", userId).ilike("title", pattern),
+    supabase.from("study_sets").select(selection).eq("owner_id", userId).ilike("description", pattern),
+    supabase.from("study_sets").select(selection).eq("is_public", true).neq("owner_id", userId).ilike("title", pattern),
+    supabase.from("study_sets").select(selection).eq("is_public", true).neq("owner_id", userId).ilike("description", pattern),
+    supabase.from("study_cards").select("set_id").ilike("term", pattern),
+    supabase.from("study_cards").select("set_id").ilike("definition", pattern),
+  ]);
+  for (const result of [ownedTitle, ownedDescription, publicTitle, publicDescription, matchingTerms, matchingDefinitions]) {
+    if (result.error) throw result.error;
+  }
+
+  const cardSetIds = [...new Set([
+    ...(matchingTerms.data || []).map((card) => card.set_id),
+    ...(matchingDefinitions.data || []).map((card) => card.set_id),
+  ])];
+  let cardMatchedSets: any[] = [];
+  if (cardSetIds.length) {
+    const result = await supabase.from("study_sets").select(selection).in("id", cardSetIds);
+    if (result.error) throw result.error;
+    cardMatchedSets = result.data || [];
+  }
+
+  const ownedMap = new Map<string, any>();
+  const publicMap = new Map<string, any>();
+  const addSet = (row: any) => {
+    if (!row) return;
+    if (row.owner_id === userId) ownedMap.set(row.id, row);
+    else if (row.is_public === true) publicMap.set(row.id, row);
+  };
+  [...(ownedTitle.data || []), ...(ownedDescription.data || []), ...cardMatchedSets].forEach(addSet);
+  [...(publicTitle.data || []), ...(publicDescription.data || []), ...cardMatchedSets].forEach(addSet);
+
+  const allRows = [...ownedMap.values(), ...publicMap.values()];
+  if (!allRows.length) return { owned: [], publicSets: [] };
+  const { data: cards, error: cardsError } = await supabase
+    .from("study_cards")
+    .select("set_id")
+    .in("set_id", allRows.map((row) => row.id));
+  if (cardsError) throw cardsError;
+
+  const counts = new Map<string, number>();
+  for (const card of cards || []) counts.set(card.set_id, (counts.get(card.set_id) || 0) + 1);
+  const toMatch = (row: any): StudySetSearchMatch => {
+    const method = Array.isArray(row.study_textbook_methods) ? row.study_textbook_methods[0] : row.study_textbook_methods;
+    const book = Array.isArray(row.study_textbooks) ? row.study_textbooks[0] : row.study_textbooks;
+    return {
+      id: row.id,
+      title: row.title || "Naamloze studieset",
+      description: row.description || "",
+      emoji: row.emoji || "📚",
+      ownerId: row.owner_id,
+      isPublic: row.is_public === true,
+      cardsCount: counts.get(row.id) || 0,
+      methodName: method?.method_name || null,
+      textbookLabel: book ? [book.title, book.edition, book.education_level, book.grade_scope].filter(Boolean).join(" · ") : null,
+      updatedAt: new Date(row.updated_at).getTime(),
+    };
+  };
+  const score = (item: StudySetSearchMatch) => {
+    const title = item.title.toLocaleLowerCase();
+    const needle = query.toLocaleLowerCase();
+    return title === needle ? 0 : title.startsWith(needle) ? 1 : title.includes(needle) ? 2 : 3;
+  };
+  const sortMatches = (a: StudySetSearchMatch, b: StudySetSearchMatch) =>
+    score(a) - score(b) || b.updatedAt - a.updatedAt || a.title.localeCompare(b.title, "nl");
+
+  return {
+    owned: [...ownedMap.values()].map(toMatch).sort(sortMatches),
+    publicSets: [...publicMap.values()].map(toMatch).sort(sortMatches),
+  };
 }

@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StudySetCardsEditor from "./StudySetCardsEditor";
+import StudyTextbookFields from "./StudyTextbookFields";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 const EMOJIS = ["📚", "🧬", "🌍", "🇪🇸", "🔢", "⚛️", "🎨", "💡", "🏛️", "🌱", "🎵", "💻"];
 const genId = () => Math.random().toString(36).slice(2, 9);
@@ -25,6 +28,9 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
   const [description, setDescription] = useState("");
   const [emoji, setEmoji] = useState("📚");
   const [subjectId, setSubjectId] = useState<string>(defaultSubjectId || "");
+  const [isPublic, setIsPublic] = useState(false);
+  const [methodId, setMethodId] = useState<string | null>(null);
+  const [textbookId, setTextbookId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [cards, setCards] = useState<Flashcard[]>([
     { id: genId(), term: "", definition: "" },
@@ -42,7 +48,7 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
     setSaving(true);
     try {
       const id = await createStudySet({
-        title: title.trim(), description: description.trim(), emoji, subjectId,
+        title: title.trim(), description: description.trim(), emoji, subjectId, isPublic, methodId, textbookId,
         cards: validCards.map(({ term, definition }) => ({ term, definition })),
       });
       toast.success("Studieset aangemaakt!");
@@ -104,6 +110,19 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
           rows={2}
           className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
         />
+      </div>
+
+      <StudyTextbookFields methodId={methodId} textbookId={textbookId} onChange={(nextMethodId, nextTextbookId) => {
+        setMethodId(nextMethodId);
+        setTextbookId(nextTextbookId);
+      }} />
+
+      <div className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4">
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="study-set-public" className="cursor-pointer font-semibold">Openbare studieset</Label>
+          <p className="text-xs text-muted-foreground">Andere Grutto-gebruikers kunnen deze set vinden en gebruiken. Standaard privé.</p>
+        </div>
+        <Switch id="study-set-public" checked={isPublic} onCheckedChange={setIsPublic} />
       </div>
 
       <StudySetCardsEditor cards={cards} onChange={setCards} />

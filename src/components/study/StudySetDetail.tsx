@@ -21,6 +21,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StudySetCardsEditor from "./StudySetCardsEditor";
 import StudySetLiveParticipants from "./StudySetLiveParticipants";
+import StudyTextbookFields from "./StudyTextbookFields";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
@@ -49,6 +52,9 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   const [editDescription, setEditDescription] = useState("");
   const [editEmoji, setEditEmoji] = useState("📚");
   const [editSubjectId, setEditSubjectId] = useState("");
+  const [editIsPublic, setEditIsPublic] = useState(false);
+  const [editMethodId, setEditMethodId] = useState<string | null>(null);
+  const [editTextbookId, setEditTextbookId] = useState<string | null>(null);
   const [availableSubjects, setAvailableSubjects] = useState<Array<{ id: string; name: string; emoji: string }>>([]);
   const [editCards, setEditCards] = useState<Flashcard[]>([]);
   const [saving, setSaving] = useState(false);
@@ -190,7 +196,10 @@ export default function StudySetDetail({ setId, onBack }: Props) {
         title: editTitle.trim(),
         description: editDescription.trim(),
         emoji: editEmoji,
-        ...(editSubjectId && editSubjectId !== (set.subjectId || "") ? { subjectId: editSubjectId } : {}),
+        ...(editSubjectId !== (set.subjectId || "") ? { subjectId: editSubjectId } : {}),
+        isPublic: editIsPublic,
+        methodId: editMethodId,
+        textbookId: editTextbookId,
         cards: validCards.map(({ term, definition }) => ({ term, definition })),
       });
       toast.success("Opgeslagen");
@@ -210,7 +219,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   );
 
   function startMode(mode: "quiz" | "learn" | "match") {
-    if (!set.isOwner && !set.subjectId) {
+    if (!set.isOwner && !set.isPublic && !set.subjectId) {
       toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
@@ -219,7 +228,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
     setViewMode(mode);
   }
   function startFlashcards() {
-    if (!set.isOwner && !set.subjectId) {
+    if (!set.isOwner && !set.isPublic && !set.subjectId) {
       toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
@@ -245,6 +254,9 @@ export default function StudySetDetail({ setId, onBack }: Props) {
     const openEditor = () => {
       setEditTitle(set.title); setEditDescription(set.description); setEditEmoji(set.emoji);
       setEditSubjectId(set.subjectId || "");
+      setEditIsPublic(!!set.isPublic);
+      setEditMethodId(set.methodId || null);
+      setEditTextbookId(set.textbookId || null);
       setEditCards(set.cards); setViewMode("edit");
     };
 
@@ -267,7 +279,16 @@ export default function StudySetDetail({ setId, onBack }: Props) {
 
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <span className="shrink-0 text-2xl">{set.emoji}</span>
-            <h1 className="min-w-0 flex-1 truncate whitespace-nowrap text-xl font-semibold" title={set.title}>{set.title}</h1>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate whitespace-nowrap text-xl font-semibold" title={set.title}>{set.title}</h1>
+              {(set.isPublic || set.methodName || set.textbookLabel) && (
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  {set.isPublic && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">Openbaar</span>}
+                  {set.methodName && <span>{set.methodName}</span>}
+                  {set.textbookLabel && <span>· {set.textbookLabel}</span>}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
@@ -311,17 +332,19 @@ export default function StudySetDetail({ setId, onBack }: Props) {
                 <Pencil className="h-4 w-4" />
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setShowDeleteDialog(true)}
-              title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
-              aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            {(set.isOwner || set.isInLibrary) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setShowDeleteDialog(true)}
+                title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+                aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -430,6 +453,21 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             className="w-full rounded-md border-2 bg-card px-4 py-3 text-sm outline-none focus:border-primary"
           />
         </div>
+
+        <StudyTextbookFields methodId={editMethodId} textbookId={editTextbookId} onChange={(nextMethodId, nextTextbookId) => {
+          setEditMethodId(nextMethodId);
+          setEditTextbookId(nextTextbookId);
+        }} />
+
+        {set.isOwner && (
+          <div className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4">
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="edit-study-set-public" className="cursor-pointer font-semibold">Openbare studieset</Label>
+              <p className="text-xs text-muted-foreground">Andere Grutto-gebruikers kunnen deze set vinden en gebruiken.</p>
+            </div>
+            <Switch id="edit-study-set-public" checked={editIsPublic} onCheckedChange={setEditIsPublic} />
+          </div>
+        )}
 
         <StudySetCardsEditor cards={editCards} onChange={setEditCards} />
 

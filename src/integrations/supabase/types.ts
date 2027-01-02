@@ -14,6 +14,190 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_behavior_rules: {
+        Row: {
+          instruction: string
+          is_active: boolean
+          priority: number
+          rule_key: string
+          rule_scope: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          instruction: string
+          is_active?: boolean
+          priority?: number
+          rule_key: string
+          rule_scope?: string
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          instruction?: string
+          is_active?: boolean
+          priority?: number
+          rule_key?: string
+          rule_scope?: string
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      ai_eval_cases: {
+        Row: {
+          case_key: string
+          category: string
+          created_at: string
+          expected_behavior: string
+          forbidden_behavior: string[]
+          id: string
+          is_active: boolean
+          language: string
+          must_use_tools: string[]
+          prompt: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_key: string
+          category: string
+          created_at?: string
+          expected_behavior: string
+          forbidden_behavior?: string[]
+          id?: string
+          is_active?: boolean
+          language?: string
+          must_use_tools?: string[]
+          prompt: string
+        }
+        Update: {
+          case_key?: string
+          category?: string
+          created_at?: string
+          expected_behavior?: string
+          forbidden_behavior?: string[]
+          id?: string
+          is_active?: boolean
+          language?: string
+          must_use_tools?: string[]
+          prompt?: string
+        }
+        Relationships: []
+      }
+      ai_feedback: {
+        Row: {
+          assistant_response: string | null
+          category: string
+          created_at: string
+          expected_behavior: string | null
+          id: string
+          message_id: string | null
+          metadata: NonNullable<Json>
+          rating: number | null
+          thread_id: string | null
+          user_correction: string | null
+          user_id: string
+          user_prompt: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assistant_response?: string | null
+          category: string
+          created_at?: string
+          expected_behavior?: string | null
+          id?: string
+          message_id?: string | null
+          metadata?: NonNullable<Json>
+          rating?: number | null
+          thread_id?: string | null
+          user_correction?: string | null
+          user_id: string
+          user_prompt?: string | null
+        }
+        Update: {
+          assistant_response?: string | null
+          category?: string
+          created_at?: string
+          expected_behavior?: string | null
+          id?: string
+          message_id?: string | null
+          metadata?: NonNullable<Json>
+          rating?: number | null
+          thread_id?: string | null
+          user_correction?: string | null
+          user_id?: string
+          user_prompt?: string | null
+        }
+        Relationships: []
+      }
+      ai_knowledge_documents: {
+        Row: {
+          category: string
+          content: string
+          content_hash: string | null
+          created_at: string
+          embedding: string | null
+          embedding_model: string | null
+          id: string
+          is_active: boolean
+          language: string
+          metadata: NonNullable<Json>
+          search_vector: unknown
+          slug: string
+          source_path: string | null
+          source_type: string
+          source_url: string | null
+          tags: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          content: string
+          content_hash?: string | null
+          created_at?: string
+          embedding?: string | null
+          embedding_model?: string | null
+          id?: string
+          is_active?: boolean
+          language?: string
+          metadata?: NonNullable<Json>
+          search_vector?: unknown
+          slug: string
+          source_path?: string | null
+          source_type?: string
+          source_url?: string | null
+          tags?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          content?: string
+          content_hash?: string | null
+          created_at?: string
+          embedding?: string | null
+          embedding_model?: string | null
+          id?: string
+          is_active?: boolean
+          language?: string
+          metadata?: NonNullable<Json>
+          search_vector?: unknown
+          slug?: string
+          source_path?: string | null
+          source_type?: string
+          source_url?: string | null
+          tags?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       calendar_connections: {
         Row: {
           connected_at: string
@@ -136,6 +320,117 @@ export type Database = {
           },
         ]
       }
+      exam_ai_difficulties: {
+        Row: {
+          confidence: string
+          created_at: string
+          difficulty_tags: string[]
+          domain: string | null
+          exam_item_id: string
+          exam_session_id: string | null
+          id: string
+          learning_gap_summary: string
+          level: string
+          question_number: string
+          subject: string
+          user_id: string
+          user_question: string
+        }
+        ComputedFields: never
+        Insert: {
+          confidence?: string
+          created_at?: string
+          difficulty_tags?: string[]
+          domain?: string | null
+          exam_item_id: string
+          exam_session_id?: string | null
+          id?: string
+          learning_gap_summary: string
+          level: string
+          question_number: string
+          subject: string
+          user_id: string
+          user_question: string
+        }
+        Update: {
+          confidence?: string
+          created_at?: string
+          difficulty_tags?: string[]
+          domain?: string | null
+          exam_item_id?: string
+          exam_session_id?: string | null
+          id?: string
+          learning_gap_summary?: string
+          level?: string
+          question_number?: string
+          subject?: string
+          user_id?: string
+          user_question?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_ai_difficulties_exam_session_id_fkey"
+            columns: ["exam_session_id"]
+            isOneToOne: false
+            referencedRelation: "exam_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_ai_saved_conversations: {
+        Row: {
+          created_at: string
+          exam_item_id: string
+          exam_session_id: string
+          id: string
+          level: string
+          messages: NonNullable<Json>
+          question_number: string
+          saved_at: string
+          subject: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exam_item_id: string
+          exam_session_id: string
+          id?: string
+          level: string
+          messages?: NonNullable<Json>
+          question_number: string
+          saved_at?: string
+          subject: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          exam_item_id?: string
+          exam_session_id?: string
+          id?: string
+          level?: string
+          messages?: NonNullable<Json>
+          question_number?: string
+          saved_at?: string
+          subject?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_ai_saved_conversations_exam_session_id_fkey"
+            columns: ["exam_session_id"]
+            isOneToOne: false
+            referencedRelation: "exam_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_domains: {
         Row: {
           ce: boolean
@@ -222,6 +517,28 @@ export type Database = {
           topic?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      exam_practice_sites: {
+        Row: {
+          id: number
+          name: string
+          subject: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          name: string
+          subject: string
+          url: string
+        }
+        Update: {
+          id?: number
+          name?: string
+          subject?: string
+          url?: string
         }
         Relationships: []
       }
@@ -757,50 +1074,6 @@ export type Database = {
           },
         ]
       }
-      grutto_resource_shares: {
-        Row: {
-          group_id: string | null
-          id: string
-          owner_id: string
-          payload: Json
-          recipient_id: string | null
-          resource_id: string | null
-          resource_type: string
-          shared_at: string
-          title: string
-        }
-        Insert: {
-          group_id?: string | null
-          id?: string
-          owner_id: string
-          payload?: Json
-          recipient_id?: string | null
-          resource_id?: string | null
-          resource_type: string
-          shared_at?: string
-          title: string
-        }
-        Update: {
-          group_id?: string | null
-          id?: string
-          owner_id?: string
-          payload?: Json
-          recipient_id?: string | null
-          resource_id?: string | null
-          resource_type?: string
-          shared_at?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "grutto_resource_shares_group_id_fkey"
-            columns: ["group_id"]
-            isOneToOne: false
-            referencedRelation: "study_groups"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       group_members: {
         Row: {
           created_at: string
@@ -983,6 +1256,97 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "group_stories_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "study_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grutto_dev_feedback: {
+        Row: {
+          browser_online: boolean | null
+          browser_user_agent: string | null
+          component_stack: string | null
+          created_at: string
+          error_code: string | null
+          error_message: string
+          error_name: string | null
+          error_source: string
+          id: string
+          route: string | null
+          stack_trace: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          browser_online?: boolean | null
+          browser_user_agent?: string | null
+          component_stack?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message: string
+          error_name?: string | null
+          error_source: string
+          id?: string
+          route?: string | null
+          stack_trace?: string | null
+          user_id: string
+        }
+        Update: {
+          browser_online?: boolean | null
+          browser_user_agent?: string | null
+          component_stack?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string
+          error_name?: string | null
+          error_source?: string
+          id?: string
+          route?: string | null
+          stack_trace?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grutto_resource_shares: {
+        Row: {
+          group_id: string | null
+          id: string
+          owner_id: string
+          payload: NonNullable<Json>
+          recipient_id: string | null
+          resource_id: string | null
+          resource_type: string
+          shared_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id?: string | null
+          id?: string
+          owner_id: string
+          payload?: NonNullable<Json>
+          recipient_id?: string | null
+          resource_id?: string | null
+          resource_type: string
+          shared_at?: string
+          title: string
+        }
+        Update: {
+          group_id?: string | null
+          id?: string
+          owner_id?: string
+          payload?: NonNullable<Json>
+          recipient_id?: string | null
+          resource_id?: string | null
+          resource_type?: string
+          shared_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grutto_resource_shares_group_id_fkey"
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "study_groups"
@@ -1220,7 +1584,6 @@ export type Database = {
       notifications: {
         Row: {
           created_at: string
-          resource_share_id: string | null
           file_id: string | null
           group_id: string | null
           group_message_id: string | null
@@ -1228,13 +1591,13 @@ export type Database = {
           message: string
           read_status: boolean | null
           recipient_id: string
+          resource_share_id: string | null
           sender_id: string
           type: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          resource_share_id?: string | null
           file_id?: string | null
           group_id?: string | null
           group_message_id?: string | null
@@ -1242,12 +1605,12 @@ export type Database = {
           message: string
           read_status?: boolean | null
           recipient_id: string
+          resource_share_id?: string | null
           sender_id: string
           type: string
         }
         Update: {
           created_at?: string
-          resource_share_id?: string | null
           file_id?: string | null
           group_id?: string | null
           group_message_id?: string | null
@@ -1255,6 +1618,7 @@ export type Database = {
           message?: string
           read_status?: boolean | null
           recipient_id?: string
+          resource_share_id?: string | null
           sender_id?: string
           type?: string
         }
@@ -2026,8 +2390,11 @@ export type Database = {
           description: string | null
           emoji: string | null
           id: string
+          is_public: boolean
+          method_id: string | null
           owner_id: string
           subject_id: string | null
+          textbook_id: string | null
           title: string
           updated_at: string
         }
@@ -2038,8 +2405,11 @@ export type Database = {
           description?: string | null
           emoji?: string | null
           id?: string
+          is_public?: boolean
+          method_id?: string | null
           owner_id: string
           subject_id?: string | null
+          textbook_id?: string | null
           title: string
           updated_at?: string
         }
@@ -2049,12 +2419,118 @@ export type Database = {
           description?: string | null
           emoji?: string | null
           id?: string
+          is_public?: boolean
+          method_id?: string | null
           owner_id?: string
           subject_id?: string | null
+          textbook_id?: string | null
           title?: string
           updated_at?: string
         }
+        Relationships: [
+          {
+            foreignKeyName: "study_sets_method_id_fkey"
+            columns: ["method_id"]
+            isOneToOne: false
+            referencedRelation: "study_textbook_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_sets_textbook_id_fkey"
+            columns: ["textbook_id"]
+            isOneToOne: false
+            referencedRelation: "study_textbooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_textbook_methods: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          method_name: string
+          sort_order: number
+          source_name: string
+          source_url: string
+          subject_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          is_active?: boolean
+          method_name: string
+          sort_order?: number
+          source_name?: string
+          source_url: string
+          subject_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          method_name?: string
+          sort_order?: number
+          source_name?: string
+          source_url?: string
+          subject_name?: string
+          updated_at?: string
+        }
         Relationships: []
+      }
+      study_textbooks: {
+        Row: {
+          created_at: string
+          edition: string
+          education_level: string
+          grade_scope: string
+          id: string
+          is_active: boolean
+          method_id: string
+          sort_order: number
+          source_url: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          edition: string
+          education_level: string
+          grade_scope: string
+          id?: string
+          is_active?: boolean
+          method_id: string
+          sort_order?: number
+          source_url: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          edition?: string
+          education_level?: string
+          grade_scope?: string
+          id?: string
+          is_active?: boolean
+          method_id?: string
+          sort_order?: number
+          source_url?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_textbooks_method_id_fkey"
+            columns: ["method_id"]
+            isOneToOne: false
+            referencedRelation: "study_textbook_methods"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subjects: {
         Row: {
@@ -2148,6 +2624,95 @@ export type Database = {
         }
         Relationships: []
       }
+      youtube_channels: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          subject_names: string[]
+          updated_at: string
+          youtube_channel_id: string | null
+          youtube_url: string
+          youtube_username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          subject_names?: string[]
+          updated_at?: string
+          youtube_channel_id?: string | null
+          youtube_url: string
+          youtube_username?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          subject_names?: string[]
+          updated_at?: string
+          youtube_channel_id?: string | null
+          youtube_url?: string
+          youtube_username?: string | null
+        }
+        Relationships: []
+      }
+      youtube_topic_rules: {
+        Row: {
+          channel_id: string | null
+          created_at: string
+          id: string
+          keyword: string | null
+          scope: string
+          subject_id: string | null
+          updated_at: string
+          user_id: string
+          video_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          keyword?: string | null
+          scope?: string
+          subject_id?: string | null
+          updated_at?: string
+          user_id: string
+          video_id?: string | null
+        }
+        Update: {
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          keyword?: string | null
+          scope?: string
+          subject_id?: string | null
+          updated_at?: string
+          user_id?: string
+          video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "youtube_topic_rules_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_channels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "youtube_topic_rules_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2159,6 +2724,10 @@ export type Database = {
         Returns: boolean
       }
       consume_login_attempt: { Args: { bucket_key: string }; Returns: boolean }
+      ensure_grutto_information_membership: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
       get_follow_counts: {
         Args: { p_user_id: string }
         Returns: {
@@ -2204,15 +2773,33 @@ export type Database = {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
       }
-      is_username_available: {
-        Args: { p_username: string }
-        Returns: boolean
-      }
       is_study_set_group_share_owner: {
         Args: { p_group_share_id: string }
         Returns: boolean
       }
       is_study_set_owner: { Args: { p_set_id: string }; Returns: boolean }
+      is_username_available: { Args: { p_username: string }; Returns: boolean }
+      match_ai_knowledge: {
+        Args: {
+          filter_category?: string
+          match_count?: number
+          query_embedding: string
+          query_text: string
+        }
+        Returns: {
+          category: string
+          content: string
+          id: string
+          metadata: Json
+          similarity: number
+          slug: string
+          source_path: string
+          source_type: string
+          source_url: string
+          text_rank: number
+          title: string
+        }[]
+      }
       match_or_create_shared_subject: {
         Args: {
           p_subject_emoji?: string
