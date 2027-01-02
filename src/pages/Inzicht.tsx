@@ -936,20 +936,20 @@ export default function Inzicht() {
           <PageTitle>Inzicht</PageTitle>
           <p className="mt-1 text-sm text-muted-foreground">Jouw studieprestaties, gewoontes en vooruitblik op één plek.</p>
         </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={loading} className="w-fit rounded-xl">
+        <Button variant="ghost" size="sm" onClick={refresh} disabled={loading} className="h-9 w-fit rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           Vernieuwen
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+        <div className="inline-flex min-h-[46px] flex-wrap items-center gap-1 rounded-full border bg-muted p-1">
           {([
             ["week", "Week"],
             ["month", "Maand"],
             ["school", "Schooljaar"],
           ] as Array<[PeriodKey, string]>).map(([key, label]) => (
-            <Button key={key} size="sm" variant={period === key ? "default" : "ghost"} onClick={() => setPeriod(key)} className="rounded-lg px-4">
+            <Button key={key} size="sm" variant="ghost" onClick={() => setPeriod(key)} className={"h-9 rounded-full px-4 " + (period === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}>
               {label}
             </Button>
           ))}
@@ -961,7 +961,7 @@ export default function Inzicht() {
         <Card className="rounded-2xl border-destructive/30">
           <CardContent className="flex items-center justify-between gap-3 p-4">
             <p className="text-sm text-destructive">{errorMessage}</p>
-            <Button variant="outline" size="sm" onClick={refresh}>Opnieuw proberen</Button>
+            <Button variant="ghost" size="sm" onClick={refresh} className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">Opnieuw proberen</Button>
           </CardContent>
         </Card>
       )}
@@ -1083,13 +1083,13 @@ export default function Inzicht() {
                   <CardTitle className="text-base">Verwachte studietijd</CardTitle>
                   <CardDescription>Gebaseerd op je laatste vier vergelijkbare weekdagen, met meer gewicht voor recent gedrag.</CardDescription>
                 </div>
-                <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+                <div className="inline-flex min-h-[46px] flex-wrap items-center gap-1 rounded-full border bg-muted p-1">
                   {([
                     ["7", "7 dagen"],
                     ["30", "30 dagen"],
                     ["month", "Maandeinde"],
                   ] as Array<[ForecastRange, string]>).map(([key, label]) => (
-                    <Button key={key} size="sm" variant={forecastRange === key ? "default" : "ghost"} className="rounded-lg px-3" onClick={() => setForecastRange(key)}>
+                    <Button key={key} size="sm" variant="ghost" className={"h-9 rounded-full px-3 " + (forecastRange === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground")} onClick={() => setForecastRange(key)}>
                       {label}
                     </Button>
                   ))}
@@ -1170,7 +1170,7 @@ export default function Inzicht() {
                   <CardTitle className="text-base">Gemiddelden per vak</CardTitle>
                   <CardDescription>{currentYear?.label || "Actuele Magister-periode"}</CardDescription>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => navigate("/cijfers")} className="rounded-lg">
+                <Button variant="ghost" size="sm" onClick={() => navigate("/cijfers")} className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
                   Cijfers openen <ChevronRight className="h-4 w-4" />
                 </Button>
               </CardHeader>
@@ -1193,7 +1193,7 @@ export default function Inzicht() {
                   <div className="rounded-xl bg-muted/40 p-5 text-center">
                     <p className="text-sm font-medium">Geen actuele Magister-gemiddelden beschikbaar</p>
                     <p className="mt-1 text-xs text-muted-foreground">Koppel Magister of synchroniseer je huidige schooljaar om cijfers in Inzicht te zien.</p>
-                    <Button variant="outline" size="sm" onClick={() => navigate("/cijfers")} className="mt-3">Naar Cijfers</Button>
+                    <Button variant="ghost" size="sm" onClick={() => navigate("/cijfers")} className="mt-3 h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">Naar Cijfers</Button>
                   </div>
                 )}
                 {latestGrades.length > 0 && (
@@ -1231,7 +1231,7 @@ export default function Inzicht() {
                 <CardContent>
                   <p className="text-3xl font-semibold tabular-nums">{examPercentage === null ? "—" : formatPercent(examPercentage)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{examSessions.length} gescoorde examensessies · {examEarned.toLocaleString("nl-NL")} / {examAvailable.toLocaleString("nl-NL")} punten</p>
-                  <Button variant="outline" size="sm" onClick={() => navigate("/examentraining")} className="mt-4 rounded-lg">
+                  <Button variant="ghost" size="sm" onClick={() => navigate("/examentraining")} className="mt-4 h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
                     Examentrainer openen <ArrowRight className="h-4 w-4" />
                   </Button>
                 </CardContent>
@@ -1312,7 +1312,7 @@ export default function Inzicht() {
                   ) : (
                     <div className="py-7 text-center text-sm text-muted-foreground">Geen aankomende toetsmomenten herkend in je agenda.</div>
                   )}
-                  <Button variant="ghost" size="sm" onClick={() => navigate("/agenda")} className="mt-2 rounded-lg">
+                  <Button variant="ghost" size="sm" onClick={() => navigate("/agenda")} className="mt-2 h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
                     Agenda openen <ChevronRight className="h-4 w-4" />
                   </Button>
                 </CardContent>
@@ -1346,7 +1346,7 @@ export default function Inzicht() {
                   ) : (
                     <p className="text-sm text-muted-foreground">Geen openstaande taken met een deadline in de komende zeven dagen.</p>
                   )}
-                  <Button variant="ghost" size="sm" onClick={() => navigate("/taken")} className="rounded-lg">
+                  <Button variant="ghost" size="sm" onClick={() => navigate("/taken")} className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
                     Taken openen <ChevronRight className="h-4 w-4" />
                   </Button>
                 </CardContent>
@@ -1370,7 +1370,7 @@ export default function Inzicht() {
                         <h3 className="font-semibold">{insight.title}</h3>
                       </div>
                       <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{insight.description}</p>
-                      <Button variant="ghost" size="sm" className="mt-3 w-fit rounded-lg px-2" onClick={() => navigate(insight.destination)}>
+                      <Button variant="ghost" size="sm" className="mt-3 h-9 w-fit rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => navigate(insight.destination)}>
                         {insight.action} <ArrowRight className="h-4 w-4" />
                       </Button>
                     </CardContent>
