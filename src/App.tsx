@@ -12,6 +12,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { SidebarProvider } from "./contexts/SidebarContext";
 import DashboardLayout from "./pages/DashboardLayout";
 import Dashboard from "./pages/Dashboard";
+import Inzicht from "./pages/Inzicht";
 import Settings from "./pages/Settings";
 import Materialen from "./pages/Materialen";
 import Scholar from "./pages/Scholar";
@@ -93,6 +94,7 @@ function AppRoutes() {
         </ProtectedRoute>
       }>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/inzicht" element={<Inzicht />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/studie" element={<Studie />} />
         <Route path="/cijfers" element={<PlusRoute><Cijfers /></PlusRoute>} />

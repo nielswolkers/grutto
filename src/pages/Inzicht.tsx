@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Award,
+  Activity, AlertTriangle, ArrowRight, ArrowUpRight, Award,
   BookOpen, CalendarDays, CheckCircle2, ChevronRight, Clock3, Flame,
   GraduationCap, Loader2, RefreshCw, Target, TrendingDown, TrendingUp,
 } from "lucide-react";
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart,
+  Bar, BarChart, CartesianGrid, ComposedChart, Line,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { PageTitle } from "@/components/PageTitle";
@@ -595,7 +595,7 @@ function MetricCard({
   title: string;
   value: string;
   detail: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   trend?: "up" | "down" | "neutral";
 }) {
   const Icon = icon;
@@ -623,7 +623,7 @@ function MetricCard({
   );
 }
 
-function SectionHeading({ title, description, icon }: { title: string; description: string; icon: React.ComponentType<{ className?: string }> }) {
+function SectionHeading({ title, description, icon }: { title: string; description: string; icon: ComponentType<{ className?: string }> }) {
   const Icon = icon;
   return (
     <div className="mb-4 flex items-start gap-3">
@@ -994,7 +994,7 @@ export default function Inzicht() {
               icon={Target}
             />
             <MetricCard
-              title="Huidige studi­reeks"
+              title="Huidige studiereeks"
               value={streak + " dagen"}
               detail="Op basis van minimaal 15 minuten per dag"
               icon={Flame}

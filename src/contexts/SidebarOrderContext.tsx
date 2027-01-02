@@ -8,10 +8,12 @@ const HIDDEN_ITEM_PREFIX = '__grutto_hidden__:';
 const HIDDEN_ITEMS_MARKER = '__grutto_hidden_items_v1__';
 const LOCAL_SETTINGS_META_SUFFIX = ':meta';
 const AUTH_SIDEBAR_SETTINGS_KEY = 'grutto_sidebar_settings';
+const SIDEBAR_SETTINGS_VERSION = 2;
 export const EXAMENTRAINER_ITEM_ID = 'examentrainer';
 
 export const SIDEBAR_ITEM_IDS = [
   'home',
+  'insights',
   'agenda',
   'study',
   'grades',
@@ -154,7 +156,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       data: {
         ...existingMetadata,
         [AUTH_SIDEBAR_SETTINGS_KEY]: {
-          version: 1,
+          version: SIDEBAR_SETTINGS_VERSION,
           order: encodeStoredSidebarOrder(order, hiddenIds),
           hidden: [],
         },
@@ -177,7 +179,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       // sync is best-effort so a missing column/RLS issue cannot discard edits.
       localStorage.setItem(storageKey, JSON.stringify(encodeStoredSidebarOrder(order, hiddenIds)));
       localStorage.setItem(hiddenStorageKey, JSON.stringify(hiddenIds));
-      localStorage.setItem(localMetaKey, JSON.stringify({ cloudSynced, savedAt: Date.now() }));
+      localStorage.setItem(localMetaKey, JSON.stringify({ cloudSynced, savedAt: Date.now(), settingsVersion: SIDEBAR_SETTINGS_VERSION }));
     } catch (error) {
       console.warn('Kon de Grutto-menu-instellingen niet lokaal bewaren:', error);
       throw new Error('De menu-instellingen konden niet lokaal worden opgeslagen: ' + (formatSyncError(error)));
@@ -235,6 +237,7 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       let savedHidden: unknown = readLocalValue(hiddenStorageKey);
       let hasLocalOrder = Array.isArray(savedOrder);
       let localCloudSynced = false;
+      let localSettingsVersion = 0;
       try {
         const decodedLocal = splitStoredSidebarOrder(savedOrder);
         if (Array.isArray(savedOrder)) {
@@ -244,20 +247,27 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
         }
         const localMeta = JSON.parse(localStorage.getItem(localMetaKey) || 'null');
         localCloudSynced = localMeta?.cloudSynced === true;
+        localSettingsVersion = Number(localMeta?.settingsVersion) || 0;
       } catch {
         // Invalid local metadata is ignored; the profile remains the fallback.
       }
 
       const accountSettings = user?.user_metadata?.[AUTH_SIDEBAR_SETTINGS_KEY];
       let hasAccountSettings = false;
+      let accountSettingsVersion = 0;
+      let selectedSettingsVersion = hasLocalOrder ? localSettingsVersion : 0;
       if (accountSettings && typeof accountSettings === 'object') {
         const remote = accountSettings as { version?: unknown; order?: unknown; hidden?: unknown };
-        if (remote.version === 1 && Array.isArray(remote.order) && Array.isArray(remote.hidden)) {
+        const remoteVersion = Number(remote.version) || 0;
+        if ((remoteVersion === 1 || remoteVersion === SIDEBAR_SETTINGS_VERSION) && Array.isArray(remote.order) && Array.isArray(remote.hidden)) {
           hasAccountSettings = true;
-          // Pending local edits win; otherwise use the account copy across devices.
-          if (!hasLocalOrder || localCloudSynced) {
+          accountSettingsVersion = remoteVersion;
+          // Pending local edits win. A newer local settings version also wins
+          // over an older remote copy, preserving a locally unpinned Insights item.
+          if (!hasLocalOrder || (localCloudSynced && localSettingsVersion <= remoteVersion)) {
             savedOrder = remote.order;
             savedHidden = remote.hidden;
+            selectedSettingsVersion = remoteVersion;
           }
         }
       }
@@ -265,15 +275,23 @@ export function SidebarOrderProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       const legacyHiddenIds = new Set(normalizeHiddenItems(savedHidden));
       const nextOrder = normalizeItemOrder(savedOrder).filter((id) => !legacyHiddenIds.has(id));
+      const needsInsightsMigration = Array.isArray(savedOrder)
+        && selectedSettingsVersion < SIDEBAR_SETTINGS_VERSION
+        && !nextOrder.includes('insights');
+      if (needsInsightsMigration) {
+        const defaultIndex = DEFAULT_ITEM_ORDER.indexOf('insights');
+        nextOrder.splice(defaultIndex >= 0 ? Math.min(defaultIndex, nextOrder.length) : nextOrder.length, 0, 'insights');
+      }
       itemOrderRef.current = nextOrder;
       hiddenItemIdsRef.current = [];
       setItemOrder(nextOrder);
       setHiddenItemIds([]);
       setOrderLoaded(true);
 
-      // Migrate settings saved by older Grutto builds from local storage to
-      // account metadata once, without requiring the removed profiles column.
-      if (user?.id && hasLocalOrder && (!localCloudSynced || !hasAccountSettings || legacyHiddenIds.size > 0)) {
+      // Upgrade existing saved menu layouts once. After version 2 is stored,
+      // users can unpin Insights without it being reinserted on later loads.
+      if (user?.id && ((hasLocalOrder && (!localCloudSynced || !hasAccountSettings || legacyHiddenIds.size > 0))
+        || needsInsightsMigration || (hasAccountSettings && accountSettingsVersion < SIDEBAR_SETTINGS_VERSION))) {
         try {
           await persistSettings(nextOrder, []);
           if (!cancelled) writeLocalSettings(nextOrder, [], true);

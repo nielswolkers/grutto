@@ -1,6 +1,6 @@
 import {
   Home, Calendar, BarChart3, CheckSquare, FileText, Bell, User, BookOpen,
-  Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation,
+  Compass, GraduationCap, Sparkles, Layers, GripVertical, Users, Presentation, Activity,
   ClipboardCheck, Minus, Pencil, Check, MoreHorizontal, Search, Settings, X, type LucideIcon,
 } from 'lucide-react';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion';
@@ -29,6 +29,7 @@ interface SidebarMenuItem {
 
 const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'home', to: '/dashboard', label: 'Home', Icon: Home },
+  { id: 'insights', to: '/inzicht', label: 'Inzicht', Icon: Activity },
   { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: Calendar },
   { id: 'study', to: '/studie', label: 'Studie', Icon: GraduationCap },
   { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3 },
