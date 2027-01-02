@@ -395,12 +395,22 @@ export async function addToLibrary(setId: string, subjectId: string) {
 }
 
 /** Saves a public source as a separate editable set in the current user's library. */
-export async function savePublicStudySetCopy(sourceSetId: string): Promise<string> {
+export async function savePublicStudySetCopy(sourceSetId: string, subjectId?: string | null): Promise<string> {
   const { data, error } = await supabase.rpc("save_public_study_set_copy", {
     p_source_set_id: sourceSetId,
   });
   if (error) throw error;
   if (!data) throw new Error("De kopie kon niet worden opgeslagen.");
+
+  // Keep the new copy visible under the currently selected subject filter.
+  if (subjectId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Je moet ingelogd zijn om deze kopie op te slaan.");
+    const { error: libraryError } = await supabase
+      .from("study_set_library")
+      .upsert({ user_id: user.id, set_id: data, subject_id: subjectId }, { onConflict: "user_id,set_id" });
+    if (libraryError) throw libraryError;
+  }
   return data;
 }
 
