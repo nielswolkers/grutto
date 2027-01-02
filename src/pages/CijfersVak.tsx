@@ -3,7 +3,8 @@ import { useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUpRight,
-  LineChart as LineChartIcon,
+  ChevronDown,
+  RefreshCw,
 } from "lucide-react";
 import {
   CartesianGrid,
@@ -16,11 +17,13 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageTitle } from "@/components/PageTitle";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
 import {
   loadYears,
+  autoSync,
   numericGrade,
   formatGradeIncrease,
   classOf,
@@ -101,7 +104,7 @@ function getSchoolYearChart(
 
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (start > todayStart || end < todayStart) return [];
+  if (start > todayStart) return [];
 
   const chartEnd = end < todayStart ? end : todayStart;
   const firstMonth = new Date(start.getFullYear(), start.getMonth(), 1);
@@ -135,7 +138,6 @@ function getSchoolYearChart(
 
 function GradeCalculator({
   title,
-  description,
   inputLabel,
   inputValue,
   onInputChange,
@@ -148,7 +150,6 @@ function GradeCalculator({
   shortcutLabel,
 }: {
   title: string;
-  description: string;
   inputLabel: string;
   inputValue: string;
   onInputChange: (value: string) => void;
@@ -164,7 +165,6 @@ function GradeCalculator({
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <div className="border-b border-border px-5 py-4">
         <h2 className="text-xl font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="space-y-4 p-5">
         <div className="space-y-1.5">
@@ -221,8 +221,9 @@ function GradeCalculator({
 
 export default function CijfersVak() {
   const { course = "" } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [years, setYears] = useState<SchoolYear[]>([]);
+  const [syncing, setSyncing] = useState(false);
   const [open, setOpen] = useState<GradeRow | null>(null);
   const [targetAverage, setTargetAverage] = useState("5.5");
   const [targetWeight, setTargetWeight] = useState("1");
@@ -231,8 +232,23 @@ export default function CijfersVak() {
   const back = useBackNavigation("/cijfers?jaar=" + (params.get("jaar") ?? ""));
 
   useEffect(() => {
-    loadYears().then(setYears);
+    const refreshYears = () => {
+      void loadYears().then(setYears);
+    };
+    refreshYears();
+    window.addEventListener("magister-updated", refreshYears);
+    return () => window.removeEventListener("magister-updated", refreshYears);
   }, []);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      await autoSync();
+      setYears(await loadYears());
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const year = years.find((y) => y.id === Number(params.get("jaar"))) ?? years[0];
   const name = decodeURIComponent(course);
@@ -313,30 +329,64 @@ export default function CijfersVak() {
 
   return (
     <div className="w-full max-w-full space-y-6">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={back}
-          aria-label="Terug"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-secondary"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <PageTitle>{name}</PageTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {year ? classOf(year.label) : "Cijfers laden"} · Gemiddelde {currentAverage === null ? "—" : formatNumber(currentAverage)}
-          </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={back}
+            aria-label="Terug"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-secondary"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
+            <PageTitle>{name}</PageTitle>
+          </div>
+        </div>
+        <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 min-w-[76px] justify-between gap-2 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                aria-label="Schooljaar selecteren"
+              >
+                <span>{year ? classOf(year.label) : "Klas"}</span>
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[128px] rounded-xl">
+              <DropdownMenuRadioGroup
+                value={year ? String(year.id) : ""}
+                onValueChange={(value) => setParams({ jaar: value })}
+              >
+                {years.map((schoolYear) => (
+                  <DropdownMenuRadioItem key={schoolYear.id} value={String(schoolYear.id)} className="rounded-lg">
+                    {classOf(schoolYear.label)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+            aria-label="Synchroniseren"
+            onClick={sync}
+            disabled={syncing}
+          >
+            <RefreshCw className={syncing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+          </Button>
         </div>
       </div>
 
       <div className="grid w-full max-w-full min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <main className="min-w-0 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="mb-3 flex items-center gap-2">
-              <LineChartIcon className="h-5 w-5 text-muted-foreground" />
-              <h2 className="text-xl font-semibold">Historisch gemiddelde</h2>
-              <span className="ml-auto text-xs text-muted-foreground">Per maand</span>
+            <div className="mb-3">
+              <h2 className="text-xl font-semibold">Maandelijks gemiddelde</h2>
             </div>
             {chartData.length ? (
               <div className="h-[260px] w-full">
@@ -380,7 +430,7 @@ export default function CijfersVak() {
               <div className="flex h-[220px] flex-col items-center justify-center rounded-xl bg-muted/30 px-5 text-center">
                 <p className="font-medium">Nog geen maandhistorie</p>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  De grafiek toont alleen de ontwikkeling binnen het huidige schooljaar en verschijnt zodra er gedateerde cijfers beschikbaar zijn.
+                  De grafiek toont de ontwikkeling binnen het geselecteerde schooljaar en verschijnt zodra er gedateerde cijfers beschikbaar zijn.
                 </p>
               </div>
             )}
@@ -450,7 +500,6 @@ export default function CijfersVak() {
         <aside className="min-w-0 space-y-4 xl:sticky xl:top-6">
           <GradeCalculator
             title="Wat moet ik halen?"
-            description="Bereken welk cijfer je nodig hebt voor je gewenste vakgemiddelde."
             inputLabel="Gewenst gemiddelde"
             inputValue={targetAverage}
             onInputChange={setTargetAverage}
@@ -464,7 +513,6 @@ export default function CijfersVak() {
           />
           <GradeCalculator
             title="Wat ga ik staan?"
-            description="Bekijk je nieuwe gemiddelde als je het volgende cijfer haalt."
             inputLabel="Cijfer dat je verwacht"
             inputValue={expectedGrade}
             onInputChange={setExpectedGrade}
