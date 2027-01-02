@@ -200,8 +200,35 @@ export function Sidebar() {
   const [isEditingMenu, setIsEditingMenu] = useState(false);
   const [draftOrder, setDraftOrder] = useState<string[]>([]);
   const [savingMenu, setSavingMenu] = useState(false);
+  const menuNavRef = useRef<HTMLElement | null>(null);
+  const [menuCanScrollFurther, setMenuCanScrollFurther] = useState(false);
 
   const activeOrder = isEditingMenu ? draftOrder : itemOrder;
+
+  // Show the fade only while the menu has more items below the visible viewport.
+  useEffect(() => {
+    const nav = menuNavRef.current;
+    if (!nav) return;
+
+    const updateScrollAffordance = () => {
+      const hasMoreBelow = nav.scrollHeight > nav.clientHeight + 1
+        && nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1;
+      setMenuCanScrollFurther((current) => current === hasMoreBelow ? current : hasMoreBelow);
+    };
+
+    updateScrollAffordance();
+    const observer = new ResizeObserver(updateScrollAffordance);
+    observer.observe(nav);
+    Array.from(nav.children).forEach((child) => observer.observe(child));
+    nav.addEventListener('scroll', updateScrollAffordance, { passive: true });
+    window.addEventListener('resize', updateScrollAffordance);
+
+    return () => {
+      observer.disconnect();
+      nav.removeEventListener('scroll', updateScrollAffordance);
+      window.removeEventListener('resize', updateScrollAffordance);
+    };
+  }, [orderLoaded, visibleItems.length, currentWidth, isCollapsed, isEditingMenu]);
 
   const visibleItems = useMemo(
     () => activeOrder
@@ -387,7 +414,7 @@ export function Sidebar() {
       </div>
 
       {/* Main menu; unpinned apps are installed again from Discover. */}
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3" aria-busy={!orderLoaded}>
+      <nav ref={menuNavRef} className="min-h-0 flex-1 overflow-y-auto px-3" aria-busy={!orderLoaded}>
         <div className="mb-2 h-6" />
         {orderLoaded ? (
           <>
@@ -423,14 +450,20 @@ export function Sidebar() {
       </nav>
 
       {/* Full-width, taller hover zone for the menu editor; blank clicks still collapse the sidebar. */}
-      <div className={"group relative flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
+      <div className={"group relative z-10 flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
+        {menuCanScrollFurther && !isCollapsed && (
+          <>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-12 z-0 h-[75px] bg-gradient-to-b from-transparent via-sidebar/90 to-sidebar" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[27px] z-0 border-t border-sidebar-border" />
+          </>
+        )}
         {!isCollapsed && (
           <button
             type="button"
             onClick={isEditingMenu ? saveMenuEditing : beginMenuEditing}
             disabled={savingMenu}
             className={
-              "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-wait " +
+              "relative z-10 inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-medium text-muted-foreground shadow-sm transition-all duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-wait " +
               (isEditingMenu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100")
             }
           >
