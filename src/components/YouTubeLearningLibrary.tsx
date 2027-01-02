@@ -912,12 +912,12 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
         
       </div>}
 
-      {!selectedChannel && createPortal(<div className="fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+      {!selectedChannel && createPortal(<div className="grutto-ai-action-island fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-muted p-1 shadow-sm backdrop-blur">
           <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${headerSearchExpanded ? "w-[220px]" : "w-9"}`}>
             {headerSearchExpanded && <input autoFocus value={headerSearchQuery} onChange={(event) => setHeaderSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); }} placeholder="Zoek lesmateriaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Zoek lesmateriaal" onClick={() => { if (headerSearchExpanded && headerSearchQuery.trim()) navigate("/zoeken?q=" + encodeURIComponent(headerSearchQuery.trim())); else setHeaderSearchExpanded((open) => !open); }}><Search className="h-4 w-4" /></Button>
           </div>
-          <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${showFavoriteVideos ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Favoriete video’s" onClick={() => setShowFavoriteVideos((current) => !current)}><Filter className="h-4 w-4" /></Button>
+          <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${showFavoriteVideos ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground"}`} aria-label="Filter favoriete video’s" title="Favoriete video’s" onClick={() => setShowFavoriteVideos((current) => !current)}><Filter className="h-4 w-4" /></Button>
         </div>, document.body)}
 
       {Object.values(channelErrors).some((message) => message.includes("YOUTUBE_API_KEY")) && (
@@ -1085,9 +1085,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   {currentMeta?.thumbnailUrl && <img src={currentMeta.thumbnailUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
                   <h1 className="min-w-0 truncate text-lg font-semibold">{currentMeta?.title || selectedChannel.name}</h1>
                 </div>
-                {createPortal(<div className="fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur transition-[width] duration-300 ease-out">
+                {createPortal(<div className="grutto-ai-action-island fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 overflow-hidden rounded-full border bg-muted p-1 shadow-sm backdrop-blur transition-[width] duration-300 ease-out">
 
-                  <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-muted text-foreground" : "text-muted-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" className={`h-9 w-9 shrink-0 rounded-full ${channelFavoritesOnly ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground"}`} aria-label="Filter favoriete video’s" title="Alleen favoriete video’s" onClick={() => setChannelFavoritesOnly((value) => !value)}><Filter className="h-4 w-4" /></Button>
                   <div className={`flex items-center overflow-hidden transition-[width] duration-300 ease-out ${channelSearchOpen ? "w-[220px]" : "w-9"}`}>
                     {channelSearchOpen && <input autoFocus value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Zoek binnen dit kanaal…" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" />}
                     <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label={channelSearchOpen ? "Zoeken sluiten" : "Zoeken binnen kanaal"} onClick={() => {
@@ -1105,9 +1105,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               {topicOptions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5" /> Thema</span>
-                  <button type="button" onClick={() => setActiveTopic(null)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${!activeTopic ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}>Alle</button>
+                  <button type="button" onClick={() => setActiveTopic(null)} className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${!activeTopic ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:bg-background/70 hover:text-foreground"}`}>Alle</button>
                   {topicOptions.map((topic) => (
-                    <button key={topic} type="button" onClick={() => setActiveTopic(activeTopic === topic ? null : topic)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${activeTopic === topic ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}>{topic}</button>
+                    <button key={topic} type="button" onClick={() => setActiveTopic(activeTopic === topic ? null : topic)} className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${activeTopic === topic ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:bg-background/70 hover:text-foreground"}`}>{topic}</button>
                   ))}
                 </div>
               )}
@@ -1142,7 +1142,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
 
               {(searchText.trim() ? searchNextPageToken : nextPageToken) && (
                 <div className="flex justify-center">
-                  <Button type="button" variant="outline" className="rounded-full" disabled={searchText.trim() ? searchLoadingMore || searchLoading : loadingMore || loadingVideos} onClick={() => {
+                  <Button type="button" variant="ghost" className="h-9 rounded-full px-4 text-muted-foreground hover:bg-background/70 hover:text-foreground" disabled={searchText.trim() ? searchLoadingMore || searchLoading : loadingMore || loadingVideos} onClick={() => {
                     if (searchText.trim()) void loadMoreSearchResults();
                     else if (currentMeta && nextPageToken) void loadVideos(currentMeta, nextPageToken, true);
                   }}>
@@ -1162,7 +1162,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <h1 className="min-w-0 truncate text-base font-semibold">{selectedVideo.title}</h1>
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
                 </div>
-                {createPortal(<div className="fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-[0_6px_24px_rgba(15,23,42,0.10)] backdrop-blur">
+                {createPortal(<div className="grutto-ai-action-island fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-muted p-1 shadow-sm backdrop-blur">
                   
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>, document.body)}
