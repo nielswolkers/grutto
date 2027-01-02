@@ -61,6 +61,14 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
   const [saving, setSaving] = useState(false);
   const [savingCopy, setSavingCopy] = useState(false);
 
+  // Resolve permissions from the authoritative owner id, with isOwner as a
+  // compatibility fallback for sets produced by older data paths.
+  const ownsSet = !!set && (
+    set.isOwner === true || (!!user?.id && set.ownerId === user.id)
+  );
+  const canEditSet = ownsSet || set?.canEdit === true;
+  const canRemoveSet = ownsSet || set?.isInLibrary === true;
+
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
 
   useEffect(() => {
@@ -175,7 +183,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
   async function handleDelete() {
     if (!set) return;
     try {
-      if (set.isOwner) {
+      if (ownsSet) {
         await deleteStudySetAsOwner(set.id);
         toast.success("Studieset verwijderd");
       } else {
@@ -236,7 +244,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
   );
 
   function startMode(mode: "quiz" | "learn" | "match") {
-    if (!set.isOwner && !set.isPublic && !set.subjectId) {
+    if (!ownsSet && !set.isPublic && !set.subjectId) {
       toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
@@ -245,7 +253,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
     setViewMode(mode);
   }
   function startFlashcards() {
-    if (!set.isOwner && !set.isPublic && !set.subjectId) {
+    if (!ownsSet && !set.isPublic && !set.subjectId) {
       toast.error("Deze gedeelde studieset wordt nog aan een vak gekoppeld.");
       return;
     }
@@ -307,7 +315,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
             </div>
           </div>
 
-          {set.isPublic && !set.isOwner ? (
+          {set.isPublic && !ownsSet ? (
             <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
               <Button
                 type="button"
@@ -327,7 +335,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
               <StudySetLiveParticipants
                 participants={set.liveParticipants || []}
                 size="detail"
-                canManage={!!set.isOwner}
+                canManage={ownsSet}
                 onPermissionRevoked={async (userId) => {
                   const { error } = await supabase.rpc("revoke_study_set_live_edit", {
                     p_set_id: set.id,
@@ -338,7 +346,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
                 }}
               />
               {!!set.liveParticipants?.length && <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />}
-              {set.isOwner && (
+              {ownsSet && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -351,7 +359,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
                   <Share2 className="h-4 w-4" />
                 </Button>
               )}
-              {(set.isOwner || set.canEdit) && (
+              {canEditSet && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -364,15 +372,15 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
                   <Pencil className="h-4 w-4" />
                 </Button>
               )}
-              {(set.isOwner || set.isInLibrary) && (
+              {canRemoveSet && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setShowDeleteDialog(true)}
-                  title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
-                  aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+                  title={ownsSet ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+                  aria-label={ownsSet ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -411,16 +419,16 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
           <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{set.isOwner ? `"${set.title}" definitief verwijderen?` : `"${set.title}" uit je bibliotheek verwijderen?`}</AlertDialogTitle>
+                <AlertDialogTitle>{ownsSet ? `"${set.title}" definitief verwijderen?` : `"${set.title}" uit je bibliotheek verwijderen?`}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {set.isOwner
+                  {ownsSet
                     ? `Dit verwijdert de studieset en alle ${set.cards.length} kaarten permanent voor iedereen.`
                     : "Dit verwijdert de studieset alleen uit jouw bibliotheek."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel className="rounded-full">Annuleren</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">{set.isOwner ? "Set verwijderen" : "Uit bibliotheek verwijderen"}</AlertDialogAction>
+                <AlertDialogAction onClick={handleDelete} className="rounded-full bg-destructive text-destructive-foreground">{ownsSet ? "Set verwijderen" : "Uit bibliotheek verwijderen"}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -492,7 +500,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
           setEditTextbookId(nextTextbookId);
         }} />
 
-        {set.isOwner && (
+        {ownsSet && (
           <div className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="edit-study-set-public" className="cursor-pointer font-semibold">Openbare studieset</Label>
