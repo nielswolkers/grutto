@@ -45,9 +45,10 @@ export function youtubeVideoDestination(video: Record<string, unknown> | null | 
   }
   if (!rawSlug && typeof video?.channel_name === "string") rawSlug = video.channel_name;
 
-  const channelSlug = rawSlug
-    .replace(/^\/@?/, "")
-    .replace(/^@/, "")
+  let normalizedSlug = rawSlug.trim();
+  if (normalizedSlug.startsWith("/")) normalizedSlug = normalizedSlug.slice(1);
+  if (normalizedSlug.startsWith("@")) normalizedSlug = normalizedSlug.slice(1);
+  const channelSlug = normalizedSlug
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
