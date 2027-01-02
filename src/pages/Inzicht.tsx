@@ -933,7 +933,8 @@ export default function Inzicht() {
     <div className="mx-auto w-full max-w-[1440px] space-y-7 pb-10">
       <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
         <PageTitle>Inzicht</PageTitle>
-        <div className="relative inline-flex min-w-[220px] sm:min-w-[240px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out sm:mr-24">
+        <div className="flex flex-col items-end sm:mr-24">
+          <div className="relative inline-flex min-w-[220px] sm:min-w-[240px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out">
           <div
             className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
             style={{
@@ -959,7 +960,8 @@ export default function Inzicht() {
               {label}
             </button>
           ))}
-          <p className="pointer-events-none absolute right-0 top-[calc(100%+0.3rem)] whitespace-nowrap text-xs text-muted-foreground">
+          </div>
+          <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
             {currentPeriod.label} · {formatDate(currentPeriod.start)} – {formatDate(currentPeriod.end)}
           </p>
         </div>
