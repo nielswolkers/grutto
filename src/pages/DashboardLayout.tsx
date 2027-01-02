@@ -30,6 +30,15 @@ export default function DashboardLayout() {
   const [aiEnableAnimationId, setAiEnableAnimationId] = useState(0);
   const [showAiEnableBorderGlow, setShowAiEnableBorderGlow] = useState(false);
 
+  // The Lesmateriaal action islands are rendered through portals outside <main>.
+  // Mirror the AI preference on <html> so their alignment can react immediately too.
+  useMagEffect(() => {
+    const root = document.documentElement;
+    if (gruttoAiEnabled) root.removeAttribute("data-grutto-ai-disabled");
+    else root.setAttribute("data-grutto-ai-disabled", "true");
+    return () => root.removeAttribute("data-grutto-ai-disabled");
+  }, [gruttoAiEnabled]);
+
   const {
     currentTrack,
     isPlaying,
