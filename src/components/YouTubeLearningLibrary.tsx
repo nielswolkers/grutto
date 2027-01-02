@@ -1164,7 +1164,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                 </div>
                 {createPortal(<div className="grutto-ai-action-island fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-muted p-1 shadow-sm backdrop-blur">
                   
-                  <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>, document.body)}
               </div>
                 <div className="space-y-0">
@@ -1206,7 +1206,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                 <h3 id="youtube-topic-title" className="font-semibold">Thema toewijzen</h3>
                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{assignmentDraft.video.title}</p>
               </div>
-              <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={() => setAssignmentDraft(null)}>×</Button>
+              <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => setAssignmentDraft(null)}>×</Button>
             </div>
             <label className="mb-1 block text-sm font-medium" htmlFor="youtube-topic-keyword">Thema / trefwoord</label>
             <input id="youtube-topic-keyword" autoFocus value={assignmentDraft.keyword} onChange={(event) => setAssignmentDraft((draft) => draft ? { ...draft, keyword: event.target.value } : draft)} placeholder="Bijv. differentiëren, elektriciteit…" className="mb-4 h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
@@ -1228,8 +1228,8 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               ))}
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="ghost" className="rounded-full" onClick={() => setAssignmentDraft(null)}>Annuleren</Button>
-              <Button type="button" className="rounded-full" disabled={savingRule} onClick={() => void saveAssignment()}>{savingRule ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />} Toepassen</Button>
+              <Button type="button" variant="ghost" className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => setAssignmentDraft(null)}>Annuleren</Button>
+              <Button type="button" className="h-9 rounded-full px-4 shadow-sm" disabled={savingRule} onClick={() => void saveAssignment()}>{savingRule ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />} Toepassen</Button>
             </div>
           </div>
         </div>
