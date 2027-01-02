@@ -50,9 +50,10 @@ export default function DashboardLayout() {
 
   // Hide playbar on account, meldingen, and bestanden pages
   const hiddenPlaybarRoutes = ['/account', '/meldingen', '/materialen'];
-  const shouldShowPlaybar = currentTrack && !hiddenPlaybarRoutes.some(route => 
+  const shouldShowPlaybar = currentTrack && !hiddenPlaybarRoutes.some(route =>
     location.pathname === route || location.pathname.startsWith(route + '/')
   );
+  const isFullHeightToolRoute = ["/whiteboard", "/taken"].includes(location.pathname);
 
   useMagEffect(() => {
     autoSync();
@@ -106,15 +107,15 @@ export default function DashboardLayout() {
         data-grutto-ai-disabled={gruttoAiEnabled ? undefined : "true"}
         className={"min-h-[100dvh] min-w-0 flex-1 px-3 pt-4 sm:px-5 sm:pt-6 md:p-8 " + (
           shouldShowPlaybar && !isExpanded
-            ? "pb-[calc(13rem+env(safe-area-inset-bottom))] md:pb-8"
-            : ["/whiteboard", "/taken"].includes(location.pathname)
-              ? "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-8"
+            ? "pb-[calc(13rem+env(safe-area-inset-bottom))] " + (isFullHeightToolRoute ? "md:pb-0" : "md:pb-8")
+            : isFullHeightToolRoute
+              ? "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
               : "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8"
         )}
         style={{
           "--mobile-bottom-reserve": shouldShowPlaybar && !isExpanded
             ? "calc(13rem + env(safe-area-inset-bottom))"
-            : ["/whiteboard", "/taken"].includes(location.pathname)
+            : isFullHeightToolRoute
               ? "calc(4rem + env(safe-area-inset-bottom))"
               : "calc(7rem + env(safe-area-inset-bottom))",
         } as React.CSSProperties}
