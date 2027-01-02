@@ -1,21 +1,34 @@
-# Grutto school login — Microsoft Entra setup
+# Grutto Microsoft sign-in and Outlook calendar connection
 
-The desktop UI and the Tauri OAuth popup are implemented. The St. Nicolaaslyceum record (DUO BRIN 14SE) is seeded in `school_directory` and its Microsoft 365 provider is intentionally `pending_setup`.
+## Separate permissions
 
-## Why sign-in cannot be switched on by code alone
+Microsoft is a standalone sign-in option in Grutto. Signing in requests only the basic identity scopes:
 
-Supabase Azure Auth requires a Grutto-owned Microsoft Entra app registration. The app registration is owned by a Microsoft tenant administrator; GitHub, Supabase database access and Cloudflare access cannot create it. Do not reuse a Microsoft first-party client ID.
+- `email`
+- `openid`
+- `profile`
 
-## One-time Microsoft Entra registration
+This does not request Outlook calendar access.
 
-Ask the SVOAZ Microsoft administrator to create an app registration named **Grutto School Login**:
+When a signed-in user later chooses **Account → Integraties → Microsoft 365 Agenda → Agenda koppelen**, Grutto separately requests:
 
-1. Supported account types: **Accounts in any Microsoft Entra directory (multitenant)**, so Grutto can support other schools later.
+- `User.Read`
+- `Calendars.Read`
+
+The calendar flow checks that the Microsoft account matches the Azure identity linked to the active Grutto account, reads the calendar events, and stores the events in Grutto. Microsoft access tokens are not stored. Calendar connection metadata (Microsoft subject ID, email/display name and sync timestamps) is stored in `microsoft_calendar_connections`. Users can trigger a new sync or disconnect and remove imported Microsoft events.
+
+Delegated permissions can generally be granted by users only where their organization's Entra consent policy allows it. Some tenants restrict user consent or require administrator approval; Grutto cannot override that policy.
+
+## Entra application
+
+Register one Grutto app in Microsoft Entra:
+
+1. Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts** (or multitenant organizational accounts if personal Microsoft accounts should be excluded).
 2. Platform: **Web**.
 3. Redirect URI:
    `https://xkdzglssefrlzkbnzerd.supabase.co/auth/v1/callback`
-4. Create a client secret and securely provide its **Value** to the Grutto administrator. Do not commit the secret to GitHub.
-5. Microsoft Graph delegated permissions: `User.Read` and `Calendars.Read`. The latter is only used for the optional Outlook import.
+4. Create a client secret and store its **Value** securely in Supabase. Never commit it to GitHub.
+5. Microsoft Graph delegated permissions: `User.Read` and `Calendars.Read`. These are requested in the relevant account-link/calendar flows, not on ordinary sign-in.
 
 ## Supabase Auth provider
 
@@ -23,20 +36,18 @@ In Supabase Authentication → Sign In / Providers → Azure:
 
 - Enable Azure.
 - Client ID: the Entra Application (client) ID.
-- Client Secret: the secret Value created above.
-- Azure Tenant URL: `https://login.microsoftonline.com/common` for the multitenant app.
-
-The Supabase Auth provider must request `email openid profile offline_access User.Read Calendars.Read`. Supabase requires the `email` scope.
+- Client Secret: the secret Value.
+- Azure Tenant URL: `https://login.microsoftonline.com/common`.
 
 Add this application return URL to the Supabase Auth URL allowlist:
 
 `https://gruttostudy.pages.dev/auth`
 
-## Verify SVOAZ school tenancy
+## School verification
 
-The SVOAZ Microsoft administrator must provide the SVOAZ tenant ID (GUID). Never guess it from the school email domain.
+The St. Nicolaaslyceum directory record (DUO BRIN 14SE) has a separate Azure school-provider row. Its status remains `pending_setup` until the SVOAZ tenant ID has been confirmed. This school-specific verification is not required for the general Microsoft sign-in button; it is required to mark a selected school identity as verified.
 
-After verifying the Entra registration and tenant ID, update only the St. Nicolaaslyceum provider row:
+After the school's tenant ID has been confirmed, update only the St. Nicolaaslyceum provider row:
 
 ```sql
 update public.school_auth_methods
@@ -50,8 +61,8 @@ where school_id = (
 and provider = 'azure';
 ```
 
-The login handler checks the selected school's configured provider. The Microsoft token's `tid` claim is compared against the stored tenant ID before the school can be marked verified. The Graph import also validates the token with Microsoft.
+Never guess a tenant ID from an email domain.
 
 ## Desktop flow
 
-The desktop app asks Supabase for its OAuth URL, opens it in a dedicated Tauri webview window, intercepts the Grutto callback, and exchanges the authorization code in the main Grutto webview using the PKCE verifier already held by Supabase. The window never reads or stores the user's password. The OAuth URL and authorization code are not written to logs or Supabase tables.
+The desktop app uses a dedicated Tauri OAuth popup for Microsoft sign-in. The popup returns the authorization code to the main Grutto webview; it does not read or store the user's password.
