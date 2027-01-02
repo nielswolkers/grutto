@@ -675,13 +675,14 @@ export async function searchStudySetsForUser(
   const publicResults = await Promise.all(publicQueries);
   for (const result of publicResults) if (result.error) throw result.error;
 
+  const personalSetIds = new Set(librarySets.map((set) => set.id));
   const savedSourceIds = new Set(
     librarySets.map((set) => set.copiedFromSetId).filter((id): id is string => !!id)
   );
   const publicRowsById = new Map<string, any>();
   for (const result of publicResults) {
     for (const row of result.data || []) {
-      if (!savedSourceIds.has(row.id)) publicRowsById.set(row.id, row);
+      if (!personalSetIds.has(row.id) && !savedSourceIds.has(row.id)) publicRowsById.set(row.id, row);
     }
   }
 
