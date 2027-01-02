@@ -219,8 +219,13 @@ export function Sidebar() {
     if (!nav) return;
 
     const updateScrollAffordance = () => {
-      const hasMoreBelow = nav.scrollHeight > nav.clientHeight + 1
-        && nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1;
+      // The editor control overlays the bottom 64px of the scroll viewport.
+      // Exclude that reserved area so short menus never show a false fade.
+      const reservedBottomSpace = isCollapsed ? 8 : 64;
+      const visibleMenuHeight = Math.max(0, nav.clientHeight - reservedBottomSpace);
+      const menuContentHeight = Math.max(0, nav.scrollHeight - reservedBottomSpace);
+      const hasMoreBelow = menuContentHeight > visibleMenuHeight + 1
+        && nav.scrollTop + visibleMenuHeight < menuContentHeight - 1;
       setMenuCanScrollFurther((current) => current === hasMoreBelow ? current : hasMoreBelow);
     };
 
@@ -413,10 +418,21 @@ export function Sidebar() {
         />
       </div>
 
-      {/* Main menu; unpinned apps are installed again from Discover. */}
+      {/* Main menu and editor control share one viewport so the fade can extend behind the button. */}
+      <div className="relative min-h-0 flex-1">
       <nav
         ref={menuNavRef}
-        className="min-h-0 flex-1 overflow-y-auto px-3"
+        className={"absolute inset-0 overflow-y-auto px-3 " + (isCollapsed ? "pb-2" : "pb-16")}
+        style={{
+          // Match HorizontalScrollFade: mask the menu content itself, never paint a solid overlay.
+          // The 96px fade ends in the lower third of the overlaid Edit button.
+          maskImage: menuCanScrollFurther && !isCollapsed
+            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 122px), transparent calc(100% - 26px), transparent 100%)"
+            : undefined,
+          WebkitMaskImage: menuCanScrollFurther && !isCollapsed
+            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 122px), transparent calc(100% - 26px), transparent 100%)"
+            : undefined,
+        }}
         aria-busy={!orderLoaded}
       >
         <div className="mb-2 h-6" />
@@ -453,14 +469,8 @@ export function Sidebar() {
         )}
       </nav>
 
-      {/* Full-width, taller hover zone for the menu editor; blank clicks still collapse the sidebar. */}
-      <div className={"group relative z-10 flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
-        {menuCanScrollFurther && !isCollapsed && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 -top-14 bottom-6 z-0 bg-gradient-to-b from-transparent via-sidebar/75 to-sidebar"
-          />
-        )}
+      {/* The editor button sits above the masked scroll content and stays fully sharp. */}
+      <div className={"group absolute inset-x-0 bottom-0 z-10 flex w-full items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
         {!isCollapsed && (
           <button
             type="button"
@@ -475,6 +485,7 @@ export function Sidebar() {
             {isEditingMenu ? (savingMenu ? 'Opslaan…' : 'Opslaan') : 'Bewerken'}
           </button>
         )}
+      </div>
       </div>
 
       {/* Bottom Section stays fixed, separate from the reorderable main menu. */}
