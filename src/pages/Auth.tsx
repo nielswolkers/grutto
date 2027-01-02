@@ -190,7 +190,7 @@ export default function Auth() {
             }
           }
 
-          if (nextPath) window.location.href = nextPath;
+          if (destination) window.location.href = destination;
           else navigate('/dashboard');
         } catch (error) {
           console.error('Could not prepare Grutto profile after sign-in:', error);
