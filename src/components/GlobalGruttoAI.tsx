@@ -405,7 +405,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
 
   // Show the video-specific launcher hint during the first three player visits per account.
   useEffect(() => {
-    const isVideoPlayer = /^\\/video\\/[^/]+\\/[^/]+\\/?$/.test(location.pathname);
+    const videoPathSegments = location.pathname.split("/").filter(Boolean);
+    const isVideoPlayer = videoPathSegments[0] === "video" && videoPathSegments.length >= 3;
     if (!isVideoPlayer) {
       lastVideoTipVisitRef.current = null;
       setShowVideoAiTip(false);
