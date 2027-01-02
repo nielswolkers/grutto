@@ -110,6 +110,7 @@ function rowToSet(row: any, cards: any[], currentUserId?: string): StudySet {
     isOwner: currentUserId ? row.owner_id === currentUserId : false,
     canEdit: currentUserId ? row.owner_id === currentUserId : false,
     isPublic: row.is_public === true,
+    copiedFromSetId: row.copied_from_set_id || null,
     methodId: row.method_id || null,
     textbookId: row.textbook_id || null,
     methodName: row.study_textbook_methods?.method_name || row.method_name || null,
@@ -200,7 +201,7 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
     visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
   }
 
-  const [{ data: cards }, editResult, participantResult, directShareResult] = await Promise.all([
+  const [{ data: cards }, editResult, participantResult, directShareResult, savedCopyResult] = await Promise.all([
     supabase.from("study_cards").select("*").eq("set_id", id),
     supabase.rpc("can_edit_study_set", { p_set_id: id }),
     supabase.rpc("get_study_set_live_participants", { p_set_ids: [id] }),
@@ -212,6 +213,9 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
           .eq("shared_with_user_id", currentUserId)
           .eq("share_mode", "live")
           .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    currentUserId && set.is_public === true && set.owner_id !== currentUserId
+      ? supabase.from("study_sets").select("id").eq("owner_id", currentUserId).eq("copied_from_set_id", id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
 
@@ -231,6 +235,7 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
       : true,
     liveParticipants,
     isInLibrary,
+    savedCopyId: savedCopyResult.data?.id ?? null,
   };
 }
 
@@ -343,6 +348,18 @@ export async function updateStudySet(
       if (insertError) throw insertError;
     }
   }
+
+  // The original owner's edits flow down to saved copies, never the other way around.
+  const { data: { user: editor } } = await supabase.auth.getUser();
+  if (editor) {
+    const { data: updatedSet, error: ownerLookupError } = await supabase
+      .from("study_sets").select("owner_id").eq("id", id).maybeSingle();
+    if (ownerLookupError) throw ownerLookupError;
+    if (updatedSet?.owner_id === editor.id) {
+      const { error: syncError } = await supabase.rpc("sync_study_set_copies", { p_source_set_id: id });
+      if (syncError) throw syncError;
+    }
+  }
 }
 
 /** Deletes the set entirely (owner only). */
@@ -375,6 +392,16 @@ export async function addToLibrary(setId: string, subjectId: string) {
       { onConflict: "user_id,set_id" },
     );
   if (error) throw error;
+}
+
+/** Saves a public source as a separate editable set in the current user's library. */
+export async function savePublicStudySetCopy(sourceSetId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("save_public_study_set_copy", {
+    p_source_set_id: sourceSetId,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("De kopie kon niet worden opgeslagen.");
+  return data;
 }
 
 export async function touchLastStudied(setId: string) {
@@ -417,7 +444,7 @@ export async function searchStudySetsForUser(
   const selection = "id, owner_id, title, description, emoji, is_public, method_id, textbook_id, updated_at, study_textbook_methods(method_name), study_textbooks(title, education_level, grade_scope, edition)";
 
   const [{ data: libraryRows, error: libraryError }, matchingTitle, matchingDescription, matchingTerms, matchingDefinitions] = await Promise.all([
-    supabase.from("study_set_library").select("set_id").eq("user_id", userId),
+    supabase.from("study_set_library").select("set_id, study_sets(copied_from_set_id)").eq("user_id", userId),
     // RLS already limits this to owned, shared-with-me and public sets.
     supabase.from("study_sets").select(selection).ilike("title", pattern),
     supabase.from("study_sets").select(selection).ilike("description", pattern),
@@ -429,6 +456,7 @@ export async function searchStudySetsForUser(
     if (result.error) throw result.error;
   }
   const personalLibrarySetIds = new Set((libraryRows || []).map((row) => row.set_id));
+  const savedPublicSourceIds = new Set((libraryRows || []).map((row: any) => row.study_sets?.copied_from_set_id).filter((id: string | null | undefined): id is string => !!id));
 
   const cardSetIds = [...new Set([
     ...(matchingTerms.data || []).map((card) => card.set_id),
@@ -446,7 +474,7 @@ export async function searchStudySetsForUser(
   const addSet = (row: any) => {
     if (!row) return;
     if (row.owner_id === userId || personalLibrarySetIds.has(row.id)) ownedMap.set(row.id, row);
-    else if (row.is_public === true) publicMap.set(row.id, row);
+    else if (row.is_public === true && !savedPublicSourceIds.has(row.id)) publicMap.set(row.id, row);
   };
   [...(matchingTitle.data || []), ...(matchingDescription.data || []), ...cardMatchedSets].forEach(addSet);
 
