@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, MessageCircle, Youtube } from "lucide-react";
+import { ArrowLeft, Loader2, MessageCircle } from "lucide-react";
+import YouTubeLogo from "@/components/YouTubeLogo";
 import { toast } from "sonner";
 
 type SharedRow = {
@@ -83,7 +84,7 @@ export default function SharedResource() {
       <Button variant="ghost" className="rounded-full px-3" onClick={() => navigate(-1)}><ArrowLeft className="mr-2 h-4 w-4" /> Terug</Button>
       <div className="flex items-center gap-3">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-muted">
-          {row.resource_type === "youtube_video" ? <Youtube className="h-5 w-5 text-red-600" /> : <MessageCircle className="h-5 w-5" />}
+          {row.resource_type === "youtube_video" ? <YouTubeLogo className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
         </div>
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold">{row.title}</h1>
@@ -98,7 +99,7 @@ export default function SharedResource() {
             </div>
           ) : <p className="rounded-xl bg-muted p-4 text-sm">De videolink ontbreekt in deze gedeelde post.</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="rounded-full" onClick={askAboutVideo}><Youtube className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
+            <Button className="rounded-full" onClick={askAboutVideo}><YouTubeLogo className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
             {video.transcript_file_name && <span className="text-xs text-muted-foreground">Transcript: {video.transcript_file_name}</span>}
           </div>
         </div>
@@ -109,7 +110,7 @@ export default function SharedResource() {
               <div className="aspect-video overflow-hidden rounded-2xl bg-black">
                 <iframe title={conversationVideo.title || row.title} src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(conversationVideo.video_id)}?autoplay=0&controls=1&rel=0`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               </div>
-              <Button className="rounded-full" onClick={askAboutVideo}><Youtube className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
+              <Button className="rounded-full" onClick={askAboutVideo}><YouTubeLogo className="mr-2 h-4 w-4" /> Vraag Grutto AI over deze video</Button>
             </div>
           )}
           {messages.map((message: any, index: number) => (
