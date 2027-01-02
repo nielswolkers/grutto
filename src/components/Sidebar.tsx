@@ -418,14 +418,6 @@ export function Sidebar() {
         ref={menuNavRef}
         className="min-h-0 flex-1 overflow-y-auto px-3"
         aria-busy={!orderLoaded}
-        style={{
-          maskImage: menuCanScrollFurther
-            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 36px), transparent 100%)"
-            : undefined,
-          WebkitMaskImage: menuCanScrollFurther
-            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 36px), transparent 100%)"
-            : undefined,
-        }}
       >
         <div className="mb-2 h-6" />
         {orderLoaded ? (
@@ -463,6 +455,12 @@ export function Sidebar() {
 
       {/* Full-width, taller hover zone for the menu editor; blank clicks still collapse the sidebar. */}
       <div className={"group relative z-10 flex w-full shrink-0 items-center justify-center " + (isCollapsed ? "h-2" : "h-16")}>
+        {menuCanScrollFurther && !isCollapsed && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-14 bottom-6 z-0 bg-gradient-to-b from-transparent via-sidebar/75 to-sidebar"
+          />
+        )}
         {!isCollapsed && (
           <button
             type="button"
