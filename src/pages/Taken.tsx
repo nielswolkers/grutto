@@ -358,7 +358,7 @@ const Taken = () => {
   if (!user) return null;
 
   return (
-    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] min-h-0 w-full max-w-full flex-col overflow-hidden md:h-[calc(100vh-7rem)]">
+    <div className="flex h-[calc(100dvh-1rem-var(--mobile-bottom-reserve))] min-h-0 w-full max-w-full flex-col overflow-hidden md:h-[calc(100vh-4rem)]">
       {/* Header with navigation */}
       <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
         <div className="min-w-0">
@@ -406,7 +406,7 @@ const Taken = () => {
       </div>
 
       {/* Tasks list */}
-      <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden pb-6">
+      <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden pb-2">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
