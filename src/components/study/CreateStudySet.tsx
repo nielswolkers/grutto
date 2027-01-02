@@ -112,7 +112,7 @@ export default function CreateStudySet({ onBack, onCreated, subjects, defaultSub
         />
       </div>
 
-      <StudyTextbookFields methodId={methodId} textbookId={textbookId} onChange={(nextMethodId, nextTextbookId) => {
+      <StudyTextbookFields subjectId={subjectId || null} methodId={methodId} textbookId={textbookId} onChange={(nextMethodId, nextTextbookId) => {
         setMethodId(nextMethodId);
         setTextbookId(nextTextbookId);
       }} />

@@ -382,8 +382,8 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                 onExpandedChange={setSearchExpanded}
                 onSubmit={() => {}}
                 closeOnSubmit={false}
-                placeholder="Zoek je eigen en openbare flashcards..."
-                ariaLabel="Zoek studiesets"
+                placeholder="Zoek op titel, kaart, vak, lesmethode of lesboek..."
+                ariaLabel="Zoek flashcards en lesstof"
                 expandedWidth="min(380px, calc(100vw - 110px))"
               />
               {searchExpanded && searchQuery.trim().length >= 2 && (
@@ -394,7 +394,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                 >
                   {liveSearchLoading ? (
                     <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in je eigen en openbare studiesets...
+                      <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in sets, kaarten en gekoppelde lesboeken...
                     </div>
                   ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 ? (
                     <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende studiesets gevonden.</div>
@@ -414,7 +414,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                                   <span className="text-xl">{item.emoji}</span>
                                   <span className="truncate text-sm font-semibold">{item.title}</span>
                                 </div>
-                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.subjectName ? " · " + item.subjectName : ""}{item.methodName ? " · " + item.methodName : ""}</p>
                                 {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
                               </button>
                             ))}
@@ -435,7 +435,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                                   <span className="text-xl">{item.emoji}</span>
                                   <span className="truncate text-sm font-semibold">{item.title}</span>
                                 </div>
-                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.subjectName ? " · " + item.subjectName : ""}{item.methodName ? " · " + item.methodName : ""}</p>
                                 {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
                               </button>
                             ))}

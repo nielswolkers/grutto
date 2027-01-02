@@ -495,7 +495,7 @@ export default function StudySetDetail({ setId, onBack, onOpenSet, defaultSubjec
           />
         </div>
 
-        <StudyTextbookFields methodId={editMethodId} textbookId={editTextbookId} onChange={(nextMethodId, nextTextbookId) => {
+        <StudyTextbookFields subjectId={editSubjectId || null} methodId={editMethodId} textbookId={editTextbookId} onChange={(nextMethodId, nextTextbookId) => {
           setEditMethodId(nextMethodId);
           setEditTextbookId(nextTextbookId);
         }} />
