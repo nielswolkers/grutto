@@ -202,6 +202,7 @@ export function Sidebar() {
   const [savingMenu, setSavingMenu] = useState(false);
   const menuNavRef = useRef<HTMLElement | null>(null);
   const [menuCanScrollFurther, setMenuCanScrollFurther] = useState(false);
+  const [menuHasScrolledAbove, setMenuHasScrolledAbove] = useState(false);
 
   const activeOrder = isEditingMenu ? draftOrder : itemOrder;
 
@@ -226,7 +227,9 @@ export function Sidebar() {
       const menuContentHeight = Math.max(0, nav.scrollHeight - reservedBottomSpace);
       const hasMoreBelow = menuContentHeight > visibleMenuHeight + 1
         && nav.scrollTop + visibleMenuHeight < menuContentHeight - 1;
+      const hasItemsAbove = !isCollapsed && nav.scrollTop > 1;
       setMenuCanScrollFurther((current) => current === hasMoreBelow ? current : hasMoreBelow);
+      setMenuHasScrolledAbove((current) => current === hasItemsAbove ? current : hasItemsAbove);
     };
 
     updateScrollAffordance();
@@ -368,6 +371,16 @@ export function Sidebar() {
 
   const textOpacity = Math.max(0, (currentWidth - COLLAPSED_WIDTH) / (EXPANDED_WIDTH - COLLAPSED_WIDTH));
   const iconOpacity = 1 - textOpacity;
+  // 64px fade: start at the upper third of the last visible menu item.
+  // The top edge uses the exact same mask mirrored vertically.
+  const menuMask = !isCollapsed && (menuHasScrolledAbove || menuCanScrollFurther)
+    ? [
+        menuHasScrolledAbove ? "transparent 0px, transparent 26px, #000 90px" : "#000 0px",
+        menuCanScrollFurther
+          ? "#000 calc(100% - 90px), transparent calc(100% - 26px), transparent 100%"
+          : "#000 100%",
+      ].join(", ")
+    : undefined;
 
   return (
     <>
@@ -424,14 +437,9 @@ export function Sidebar() {
         ref={menuNavRef}
         className={"absolute inset-0 overflow-y-auto px-3 " + (isCollapsed ? "pb-2" : "pb-16")}
         style={{
-          // Match HorizontalScrollFade: mask the menu content itself, never paint a solid overlay.
-          // The 96px fade ends in the lower third of the overlaid Edit button.
-          maskImage: menuCanScrollFurther && !isCollapsed
-            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 122px), transparent calc(100% - 26px), transparent 100%)"
-            : undefined,
-          WebkitMaskImage: menuCanScrollFurther && !isCollapsed
-            ? "linear-gradient(to bottom, #000 0, #000 calc(100% - 122px), transparent calc(100% - 26px), transparent 100%)"
-            : undefined,
+          // Mask the menu items themselves; the editor button remains sharp above this layer.
+          maskImage: menuMask ? `linear-gradient(to bottom, ${menuMask})` : undefined,
+          WebkitMaskImage: menuMask ? `linear-gradient(to bottom, ${menuMask})` : undefined,
         }}
         aria-busy={!orderLoaded}
       >
