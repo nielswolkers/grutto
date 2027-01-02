@@ -418,7 +418,6 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
             </Button>
             </div>
           </div>
-        </div>
         {searchExpanded && searchQuery.trim().length >= 2 && (
           <div className="mb-5 rounded-2xl border bg-card p-4 shadow-sm">
             {liveSearchLoading ? (
@@ -475,6 +474,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
             )}
           </div>
         )}
+        </div>
       ) : section === "bestanden" ? (
         <PageTitle className="mb-6">Bestanden</PageTitle>
       ) : null}
