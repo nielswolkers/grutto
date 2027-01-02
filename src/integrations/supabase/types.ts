@@ -2387,6 +2387,7 @@ export type Database = {
         Row: {
           color: string | null
           created_at: string
+          copied_from_set_id: string | null
           description: string | null
           emoji: string | null
           id: string
@@ -2402,6 +2403,7 @@ export type Database = {
         Insert: {
           color?: string | null
           created_at?: string
+          copied_from_set_id?: string | null
           description?: string | null
           emoji?: string | null
           id?: string
@@ -2416,6 +2418,7 @@ export type Database = {
         Update: {
           color?: string | null
           created_at?: string
+          copied_from_set_id?: string | null
           description?: string | null
           emoji?: string | null
           id?: string
@@ -2428,6 +2431,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "study_sets_copied_from_set_id_fkey"
+            columns: ["copied_from_set_id"]
+            isOneToOne: false
+            referencedRelation: "study_sets"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "study_sets_method_id_fkey"
             columns: ["method_id"]
@@ -2719,6 +2729,8 @@ export type Database = {
     }
     Functions: {
       can_edit_study_set: { Args: { p_set_id: string }; Returns: boolean }
+      save_public_study_set_copy: { Args: { p_source_set_id: string }; Returns: string }
+      sync_study_set_copies: { Args: { p_source_set_id: string }; Returns: number }
       can_view_profile: {
         Args: { p_profile_user_id: string }
         Returns: boolean
