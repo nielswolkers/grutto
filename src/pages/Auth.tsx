@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -281,18 +282,39 @@ export default function Auth() {
   
   const handleMicrosoftSignIn = async () => {
     setMicrosoftLoading(true);
+    const desktop = isTauri();
+    const desktopCallback = "https://gruttostudy.pages.dev/auth?schoolLogin=1&desktop=1";
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "azure",
         options: {
-          redirectTo: new URL("/auth", window.location.origin).toString(),
+          redirectTo: desktop
+            ? desktopCallback
+            : new URL("/auth", window.location.origin).toString(),
           // Basic identity scopes only. Outlook calendar permission is requested separately
           // when the user explicitly connects Microsoft 365 in Account → Integrations.
           scopes: "email openid profile",
           queryParams: { prompt: "select_account" },
+          skipBrowserRedirect: desktop,
         },
       });
       if (error) throw error;
+
+      if (desktop) {
+        if (!data.url) throw new Error("Microsoft heeft geen aanmeldlink teruggegeven.");
+        const returnedUrl = await invoke<string>("open_school_oauth_window", {
+          oauthUrl: data.url,
+          callbackUrl: desktopCallback,
+        });
+        const callback = new URL(returnedUrl);
+        const oauthError = callback.searchParams.get("error_description") || callback.searchParams.get("error");
+        if (oauthError) throw new Error(oauthError);
+        const code = callback.searchParams.get("code")
+          || new URLSearchParams(callback.hash.replace(/^#/, "")).get("code");
+        if (!code) throw new Error("Microsoft heeft geen geldige aanmeldcode teruggegeven.");
+        const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
+        if (sessionError) throw sessionError;
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Microsoft-inloggen is niet gelukt.";
       toast({ title: "Microsoft-inloggen mislukt", description: message, variant: "destructive" });
