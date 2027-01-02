@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,7 +45,7 @@ import type { StudySetSearchMatch } from "@/lib/studySets";
 import { Loader2 } from "lucide-react";
 
 const MAIN_TABS = [
-  { key: "recent" as const, label: "Studiesets" },
+  { key: "recent" as const, label: "Flashcards" },
   { key: "bestanden" as const, label: "Bestanden" },
   { key: "studiegroep" as const, label: "Studiegroep" },
 ];
@@ -106,7 +106,8 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
   // Study sets state (beam-mind-tool integration)
   const [studySets, setStudySets] = useState<StudySet[]>([]);
-  const [selectedStudySetId, setSelectedStudySetId] = useState<string | null>(null);
+  const { setId: routeSetId } = useParams<{ setId: string }>();
+  const selectedStudySetId = section === "recent" ? routeSetId ?? null : null;
   const [showCreateStudySet, setShowCreateStudySet] = useState(false);
   const [showEditSubjects, setShowEditSubjects] = useState(false);
   const [showImportStudySet, setShowImportStudySet] = useState(false);
@@ -405,7 +406,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                             {liveSearchResults.owned.map((item) => (
                               <button type="button" key={item.id} onClick={() => {
-                                setSelectedStudySetId(item.id);
+                                navigate(`/flashcards/${item.id}`);
                                 setSearchQuery("");
                                 setSearchExpanded(false);
                               }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
@@ -426,7 +427,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                             {liveSearchResults.publicSets.map((item) => (
                               <button type="button" key={item.id} onClick={() => {
-                                setSelectedStudySetId(item.id);
+                                navigate(`/flashcards/${item.id}`);
                                 setSearchQuery("");
                                 setSearchExpanded(false);
                               }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
@@ -488,8 +489,8 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {activeTab === "recent" && selectedStudySetId && (
         <StudySetDetail
           setId={selectedStudySetId}
-          onBack={() => { setSelectedStudySetId(null); reloadStudySets(); }}
-          onOpenSet={(id) => { setSelectedStudySetId(id); void reloadStudySets(); }}
+          onBack={() => { navigate("/flashcards"); reloadStudySets(); }}
+          onOpenSet={(id) => { navigate(`/flashcards/${id}`); void reloadStudySets(); }}
           defaultSubjectId={selectedSubjectId}
         />
       )}
@@ -499,7 +500,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           subjects={subjects}
           defaultSubjectId={selectedSubjectId}
           onBack={() => setShowCreateStudySet(false)}
-          onCreated={(id) => { setShowCreateStudySet(false); reloadStudySets(); setSelectedStudySetId(id); }}
+          onCreated={(id) => { setShowCreateStudySet(false); reloadStudySets(); navigate(`/flashcards/${id}`); }}
         />
       )}
 
@@ -571,7 +572,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                         >
                           <Card
                             className="relative w-full min-w-0 cursor-pointer rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
-                            onClick={() => setSelectedStudySetId(set.id)}
+                            onClick={() => navigate(`/flashcards/${set.id}`)}
                           >
                             {!selectedSubjectId && (() => {
                               const subject = subjects.find((item) => item.id === set.subjectId);
@@ -810,7 +811,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         onClose={() => setShowImportStudySet(false)}
         subjects={subjects}
         defaultSubjectId={selectedSubjectId}
-        onImported={(id) => { reloadStudySets(); setSelectedStudySetId(id); }}
+        onImported={(id) => { reloadStudySets(); navigate(`/flashcards/${id}`); }}
       />
 
     </div>
