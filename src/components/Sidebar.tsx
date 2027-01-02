@@ -31,7 +31,7 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'home', to: '/dashboard', label: 'Home', Icon: Home },
   { id: 'insights', to: '/inzicht', label: 'Inzicht', Icon: Lightbulb },
   { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: Calendar },
-  { id: 'study', to: '/studie', label: 'Studie', Icon: GraduationCap },
+  { id: 'study', to: '/studie', label: 'Leren', Icon: GraduationCap },
   { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3 },
   { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare },
   { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
