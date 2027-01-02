@@ -489,14 +489,60 @@ function normalizeCatalogSearch(value: string | null | undefined): string {
     .trim();
 }
 
+type StudyCatalogSearchCache = {
+  methods: Array<{ id: string; method_name: string; subject_name: string }>;
+  books: Array<{
+    id: string;
+    method_id: string;
+    title: string;
+    edition: string | null;
+    education_level: string | null;
+    grade_scope: string | null;
+    cover_url: string | null;
+  }>;
+};
+
+let studyCatalogSearchCache: Promise<StudyCatalogSearchCache> | null = null;
+
+async function getStudyCatalogSearchData(): Promise<StudyCatalogSearchCache> {
+  if (!studyCatalogSearchCache) {
+    studyCatalogSearchCache = (async () => {
+      const db = supabase as any;
+      const [methodsResult, booksResult] = await Promise.all([
+        db.from("study_textbook_methods")
+          .select("id,method_name,subject_name")
+          .eq("is_active", true)
+          .order("sort_order")
+          .order("method_name"),
+        db.from("study_textbooks")
+          .select("id,method_id,title,edition,education_level,grade_scope,cover_url")
+          .eq("is_active", true)
+          .order("sort_order")
+          .order("title"),
+      ]);
+      if (methodsResult.error) throw methodsResult.error;
+      if (booksResult.error) throw booksResult.error;
+      return {
+        methods: (methodsResult.data || []) as StudyCatalogSearchCache["methods"],
+        books: (booksResult.data || []) as StudyCatalogSearchCache["books"],
+      };
+    })().catch((error) => {
+      studyCatalogSearchCache = null;
+      throw error;
+    });
+  }
+  return studyCatalogSearchCache;
+}
+
 /**
- * Search the user's visible study sets and the complete active StudyGo catalog.
- * The catalog is deliberately loaded independently of linked study sets: a book
- * or method must remain discoverable even when nobody has created a set for it yet.
+ * Searches the already-loaded personal library in memory and reuses a cached
+ * StudyGo catalog. Only a small public-set lookup remains network-bound.
  */
 export async function searchStudySetsForUser(
   userId: string,
   rawQuery: string,
+  librarySets: StudySet[] = [],
+  userSubjects: Array<{ id: string; name: string }> = [],
 ): Promise<StudySetSearchResults> {
   const query = rawQuery.trim();
   if (query.length < 2) return { owned: [], publicSets: [], methods: [], books: [] };
@@ -507,47 +553,13 @@ export async function searchStudySetsForUser(
   const safeQuery = query.replace(/[%_]/g, "\\$&");
   const pattern = "%" + safeQuery + "%";
   const db = supabase as any;
-  const setSelection = "id, owner_id, title, description, emoji, is_public, method_id, textbook_id, subject_id, updated_at, copied_from_set_id";
 
-  const [
-    libraryResult,
-    titleResult,
-    descriptionResult,
-    termResult,
-    definitionResult,
-    subjectResult,
-    methodsResult,
-    booksResult,
-  ] = await Promise.all([
-    db.from("study_set_library")
-      .select("set_id, subject_id, study_sets(copied_from_set_id)")
-      .eq("user_id", userId),
-    db.from("study_sets").select(setSelection).ilike("title", pattern),
-    db.from("study_sets").select(setSelection).ilike("description", pattern),
-    db.from("study_cards").select("set_id").ilike("term", pattern),
-    db.from("study_cards").select("set_id").ilike("definition", pattern),
-    db.from("subjects").select("id, name").eq("user_id", userId),
-    db.from("study_textbook_methods").select("id, method_name, subject_name")
-      .eq("is_active", true).order("sort_order").order("method_name"),
-    db.from("study_textbooks").select("id, method_id, title, edition, education_level, grade_scope, cover_url")
-      .eq("is_active", true).order("sort_order").order("title"),
-  ]);
-
-  for (const result of [
-    libraryResult, titleResult, descriptionResult, termResult, definitionResult,
-    subjectResult, methodsResult, booksResult,
-  ]) {
-    if (result.error) throw result.error;
-  }
-
-  const methodRows = (methodsResult.data || []) as any[];
-  const bookRows = (booksResult.data || []) as any[];
-  const methodById = new Map<string, any>(methodRows.map((row) => [row.id, row]));
-
-  const directMethods = methodRows.filter((method) =>
+  const catalog = await getStudyCatalogSearchData();
+  const methodById = new Map(catalog.methods.map((row) => [row.id, row]));
+  const directMethods = catalog.methods.filter((method) =>
     matches([method.method_name, method.subject_name])
   );
-  const directBookRows = bookRows.filter((book) => {
+  const directBooks = catalog.books.filter((book) => {
     const method = methodById.get(book.method_id);
     return matches([
       book.title, book.edition, book.education_level, book.grade_scope,
@@ -555,27 +567,23 @@ export async function searchStudySetsForUser(
     ]);
   });
 
-  // Searching by a subject or method also exposes its book editions; searching
-  // a specific book exposes the parent method as a navigable result.
+  // Search by subject or method also exposes the book editions in that series.
   const matchedMethodIds = new Set<string>([
     ...directMethods.map((method) => method.id),
-    ...directBookRows.map((book) => book.method_id).filter(Boolean),
+    ...directBooks.map((book) => book.method_id).filter(Boolean),
   ]);
-  const matchedBookRows = bookRows.filter((book) =>
-    directBookRows.some((match) => match.id === book.id) || matchedMethodIds.has(book.method_id)
+  const matchedBookIds = new Set<string>(directBooks.map((book) => book.id));
+  const matchedBooks = catalog.books.filter((book) =>
+    matchedBookIds.has(book.id) || matchedMethodIds.has(book.method_id)
   );
-  const matchedBookMethodIds = new Set<string>(matchedBookRows.map((book) => book.method_id).filter(Boolean));
-  const matchedMethodRows = methodRows.filter((method) =>
-    matchedMethodIds.has(method.id) || matchedBookMethodIds.has(method.id)
-  );
+  const matchedMethods = catalog.methods.filter((method) => matchedMethodIds.has(method.id));
 
-  const methods: StudyCatalogMethodMatch[] = matchedMethodRows.map((row) => ({
+  const methods: StudyCatalogMethodMatch[] = matchedMethods.map((row) => ({
     id: row.id,
     methodName: row.method_name,
     subjectName: row.subject_name,
   }));
-
-  const books: StudyCatalogBookMatch[] = matchedBookRows.map((row) => {
+  const books: StudyCatalogBookMatch[] = matchedBooks.map((row) => {
     const method = methodById.get(row.method_id);
     return {
       id: row.id,
@@ -599,114 +607,115 @@ export async function searchStudySetsForUser(
     || (a.edition || "").localeCompare(b.edition || "", "nl")
   );
 
-  const libraryRows = libraryResult.data || [];
-  const librarySetIds = new Set<string>(libraryRows.map((row: any) => row.set_id));
-  const savedPublicSourceIds = new Set<string>(
-    libraryRows
-      .map((row: any) => row.study_sets?.copied_from_set_id)
-      .filter((id: string | null | undefined): id is string => !!id)
+  const subjectById = new Map(userSubjects.map((subject) => [subject.id, subject.name]));
+  const localMatches = librarySets.filter((set) => {
+    const linkedToCatalog = (!!set.methodId && matchedMethodIds.has(set.methodId))
+      || (!!set.textbookId && matchedBookIds.has(set.textbookId));
+    return linkedToCatalog || matches([
+      set.title,
+      set.description,
+      set.methodName,
+      set.textbookLabel,
+      set.subjectId ? subjectById.get(set.subjectId) : null,
+      ...(set.cards || []).flatMap((card) => [card.term, card.definition]),
+    ]);
+  });
+
+  const toMatch = (set: StudySet): StudySetSearchMatch => ({
+    id: set.id,
+    title: set.title || "Naamloze studieset",
+    description: set.description || "",
+    emoji: set.emoji || "📚",
+    ownerId: set.ownerId || "",
+    isPublic: set.isPublic === true,
+    cardsCount: set.cards?.length || 0,
+    methodName: set.methodName || null,
+    textbookLabel: set.textbookLabel || null,
+    subjectName: (set.methodId ? methodById.get(set.methodId)?.subject_name : null)
+      || (set.subjectId ? subjectById.get(set.subjectId) : null)
+      || null,
+    updatedAt: set.lastStudied || set.createdAt || 0,
+  });
+
+  const owned = localMatches.map(toMatch).sort((a, b) =>
+    b.updatedAt - a.updatedAt || a.title.localeCompare(b.title, "nl")
   );
-  const librarySubjectBySet = new Map<string, string>(
-    libraryRows.filter((row: any) => !!row.subject_id).map((row: any) => [row.set_id, row.subject_id])
+
+  // Public sets are searched separately, with small bounded result sets. No
+  // full library/card-table scan is repeated for each keystroke.
+  const publicQueries: PromiseLike<any>[] = [
+    db.from("study_sets")
+      .select("id,owner_id,title,description,emoji,is_public,method_id,textbook_id,subject_id,updated_at")
+      .eq("is_public", true)
+      .ilike("title", pattern)
+      .order("updated_at", { ascending: false })
+      .limit(30),
+  ];
+  if (matchedMethodIds.size) {
+    publicQueries.push(
+      db.from("study_sets")
+        .select("id,owner_id,title,description,emoji,is_public,method_id,textbook_id,subject_id,updated_at")
+        .eq("is_public", true)
+        .in("method_id", [...matchedMethodIds])
+        .order("updated_at", { ascending: false })
+        .limit(30)
+    );
+  }
+  if (matchedBookIds.size) {
+    publicQueries.push(
+      db.from("study_sets")
+        .select("id,owner_id,title,description,emoji,is_public,method_id,textbook_id,subject_id,updated_at")
+        .eq("is_public", true)
+        .in("textbook_id", [...matchedBookIds])
+        .order("updated_at", { ascending: false })
+        .limit(30)
+    );
+  }
+
+  const publicResults = await Promise.all(publicQueries);
+  for (const result of publicResults) if (result.error) throw result.error;
+
+  const savedSourceIds = new Set(
+    librarySets.map((set) => set.copiedFromSetId).filter((id): id is string => !!id)
   );
-
-  const subjectRows = (subjectResult.data || []) as Array<{ id: string; name: string }>;
-  const matchedSubjectIds = subjectRows.filter((subject) => matches([subject.name])).map((subject) => subject.id);
-  const librarySubjectSetIds = libraryRows
-    .filter((row: any) => row.subject_id && matchedSubjectIds.includes(row.subject_id))
-    .map((row: any) => row.set_id);
-
-  const lookupQueries: Array<PromiseLike<any>> = [];
-  if (matchedMethodRows.length) {
-    lookupQueries.push(
-      db.from("study_sets").select("id").in("method_id", matchedMethodRows.map((row) => row.id))
-    );
-  }
-  if (matchedBookRows.length) {
-    lookupQueries.push(
-      db.from("study_sets").select("id").in("textbook_id", matchedBookRows.map((row) => row.id))
-    );
-  }
-  if (matchedSubjectIds.length) {
-    lookupQueries.push(
-      db.from("study_sets").select("id").in("subject_id", matchedSubjectIds)
-    );
-  }
-
-  const lookupResults = await Promise.all(lookupQueries);
-  const candidateIds = new Set<string>(librarySubjectSetIds);
-  for (const result of lookupResults) {
-    if (result.error) throw result.error;
-    for (const row of result.data || []) candidateIds.add(row.id);
-  }
-  for (const row of [...(termResult.data || []), ...(definitionResult.data || [])]) {
-    candidateIds.add(row.set_id);
-  }
-
-  const rowsById = new Map<string, any>();
-  for (const row of [...(titleResult.data || []), ...(descriptionResult.data || [])]) {
-    rowsById.set(row.id, row);
-  }
-  const idsToFetch = [...candidateIds].filter((id) => !rowsById.has(id));
-  if (idsToFetch.length) {
-    const { data, error } = await db.from("study_sets").select(setSelection).in("id", idsToFetch);
-    if (error) throw error;
-    for (const row of data || []) rowsById.set(row.id, row);
-  }
-
-  const ownedMap = new Map<string, any>();
-  const publicMap = new Map<string, any>();
-  for (const row of rowsById.values()) {
-    if (row.owner_id === userId || librarySetIds.has(row.id)) {
-      ownedMap.set(row.id, row);
-    } else if (row.is_public === true && !savedPublicSourceIds.has(row.id)) {
-      publicMap.set(row.id, row);
+  const publicRowsById = new Map<string, any>();
+  for (const result of publicResults) {
+    for (const row of result.data || []) {
+      if (!savedSourceIds.has(row.id)) publicRowsById.set(row.id, row);
     }
   }
 
-  const allRows = [...ownedMap.values(), ...publicMap.values()];
-  if (!allRows.length) return { owned: [], publicSets: [], methods, books };
+  const publicRows = [...publicRowsById.values()];
+  const publicSetIds = publicRows.map((row) => row.id);
+  const cardCounts = new Map<string, number>();
+  if (publicSetIds.length) {
+    const { data: cardRows, error } = await db.from("study_cards")
+      .select("set_id")
+      .in("set_id", publicSetIds);
+    if (error) throw error;
+    for (const card of cardRows || []) cardCounts.set(card.set_id, (cardCounts.get(card.set_id) || 0) + 1);
+  }
 
-  const setIds = allRows.map((row) => row.id);
-  const { data: cards, error: cardsError } = await db
-    .from("study_cards").select("set_id").in("set_id", setIds);
-  if (cardsError) throw cardsError;
-
-  const counts = new Map<string, number>();
-  for (const card of cards || []) counts.set(card.set_id, (counts.get(card.set_id) || 0) + 1);
-  const subjectById = new Map(subjectRows.map((subject) => [subject.id, subject.name]));
-
-  const toMatch = (row: any): StudySetSearchMatch => {
+  const publicSets = publicRows.map((row): StudySetSearchMatch => {
     const method = methodById.get(row.method_id);
-    const book = bookRows.find((candidate) => candidate.id === row.textbook_id);
-    const subjectId = librarySubjectBySet.get(row.id) || row.subject_id;
+    const book = catalog.books.find((candidate) => candidate.id === row.textbook_id);
     return {
       id: row.id,
       title: row.title || "Naamloze studieset",
       description: row.description || "",
       emoji: row.emoji || "📚",
-      ownerId: row.owner_id,
-      isPublic: row.is_public === true,
-      cardsCount: counts.get(row.id) || 0,
+      ownerId: row.owner_id || "",
+      isPublic: true,
+      cardsCount: cardCounts.get(row.id) || 0,
       methodName: method?.method_name || null,
       textbookLabel: book
         ? [book.title, book.edition, book.education_level, book.grade_scope].filter(Boolean).join(" · ")
         : null,
-      subjectName: method?.subject_name || subjectById.get(subjectId) || null,
+      subjectName: method?.subject_name || (row.subject_id ? subjectById.get(row.subject_id) : null) || null,
       updatedAt: new Date(row.updated_at || 0).getTime(),
     };
-  };
-  const score = (item: StudySetSearchMatch) => {
-    const title = normalizeCatalogSearch(item.title);
-    return title === needle ? 0 : title.startsWith(needle) ? 1 : title.includes(needle) ? 2 : 3;
-  };
-  const sortMatches = (a: StudySetSearchMatch, b: StudySetSearchMatch) =>
-    score(a) - score(b) || b.updatedAt - a.updatedAt || a.title.localeCompare(b.title, "nl");
+  }).sort((a, b) => b.updatedAt - a.updatedAt || a.title.localeCompare(b.title, "nl"));
 
-  return {
-    owned: [...ownedMap.values()].map(toMatch).sort(sortMatches),
-    publicSets: [...publicMap.values()].map(toMatch).sort(sortMatches),
-    methods,
-    books,
-  };
+  return { owned, publicSets, methods, books };
 }
+

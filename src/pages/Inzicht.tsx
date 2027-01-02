@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowRight, ArrowUpRight, Award,
   BookOpen, CalendarDays, CheckCircle2, ChevronRight, Clock3, Flame,
-  GraduationCap, Loader2, RefreshCw, Target, TrendingDown, TrendingUp,
+  GraduationCap, Loader2, Target, TrendingDown, TrendingUp,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, ComposedChart, Line,
@@ -931,30 +931,38 @@ export default function Inzicht() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-7 pb-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <PageTitle>Inzicht</PageTitle>
-          <p className="mt-1 text-sm text-muted-foreground">Jouw studieprestaties, gewoontes en vooruitblik op één plek.</p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={refresh} disabled={loading} className="h-9 w-fit rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground">
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          Vernieuwen
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex min-h-[46px] flex-wrap items-center gap-1 rounded-full border bg-muted p-1">
+      <div className="mb-3 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+        <PageTitle>Inzicht</PageTitle>
+        <div className="relative inline-flex min-w-[220px] sm:min-w-[240px] max-w-full overflow-hidden rounded-full border bg-muted p-1 transition-all duration-300 ease-out sm:mr-24">
+          <div
+            className="absolute bottom-1 top-1 rounded-full bg-background shadow-sm transition-all duration-300 ease-out"
+            style={{
+              width: "calc((100% - 8px) / 3)",
+              left: "4px",
+              transform: "translateX(" + (["week", "month", "school"] as PeriodKey[]).indexOf(period) * 100 + "%)",
+            }}
+          />
           {([
             ["week", "Week"],
             ["month", "Maand"],
             ["school", "Schooljaar"],
           ] as Array<[PeriodKey, string]>).map(([key, label]) => (
-            <Button key={key} size="sm" variant="ghost" onClick={() => setPeriod(key)} className={"h-9 rounded-full px-4 " + (period === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground")}>
+            <button
+              key={key}
+              type="button"
+              aria-pressed={period === key}
+              onClick={() => setPeriod(key)}
+              className={"relative z-10 flex-1 rounded-full px-3 py-2 text-sm font-medium transition-colors " + (
+                period === key ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
               {label}
-            </Button>
+            </button>
           ))}
+          <p className="pointer-events-none absolute right-0 top-[calc(100%+0.3rem)] whitespace-nowrap text-xs text-muted-foreground">
+            {currentPeriod.label} · {formatDate(currentPeriod.start)} – {formatDate(currentPeriod.end)}
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">{currentPeriod.label} · {formatDate(currentPeriod.start)} – {formatDate(currentPeriod.end)}</p>
       </div>
 
       {errorMessage && (
