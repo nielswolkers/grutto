@@ -425,7 +425,7 @@ export async function touchLastStudied(setId: string) {
 }
 
 export function studySetShareUrl(id: string): string {
-  return `${window.location.origin}/studieset/${id}`;
+  return `${window.location.origin}/flashcards/${id}`;
 }
 
 
