@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { getCurrentMagisterCourses, inferExamLevelFromMagisterYears } from "@/lib/magister";
@@ -204,6 +204,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const [headerSearchQuery, setHeaderSearchQuery] = useState("");
   const [headerSearchExpanded, setHeaderSearchExpanded] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -558,7 +559,6 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const openChannel = async (channel: YouTubeChannel, updateUrl = true) => {
     setSelectedChannelId(channel.id);
     setSelectedVideo(null);
-    if (updateUrl) navigate("/" + channelSlug(channel, channelMeta[channel.id]));
     setSearchedVideos([]); setSearchNextPageToken(null);
     setChannelSearchOpen(false);
     setSearchText("");
@@ -695,6 +695,25 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
   const clearVideoContext = useCallback(() => {
     window.dispatchEvent(new CustomEvent("grutto-ai-context", { detail: null }));
   }, []);
+
+  useEffect(() => {
+    if (location.pathname !== "/lesmateriaal" || navigationType !== "POP") return;
+
+    // Returning to the Lesmateriaal root through browser history must also
+    // reset the channel detail state, otherwise the URL and view can diverge.
+    deepLinkOpened.current = "";
+    setSelectedChannelId(null);
+    setSelectedVideo(null);
+    setPlayerStarted(false);
+    setVideos([]);
+    setSearchedVideos([]);
+    setNextPageToken(null);
+    setSearchNextPageToken(null);
+    setSearchText("");
+    setChannelSearchOpen(false);
+    setChannelFavoritesOnly(false);
+    clearVideoContext();
+  }, [location.pathname, navigationType, clearVideoContext]);
 
   useEffect(() => {
     if (location.pathname !== "/lesmateriaal" || !videoOpenedFromFavorites || !selectedVideo) return;
@@ -1110,7 +1129,9 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
               <div className="flex min-w-0 items-center gap-3">
                 <div className="inline-flex min-h-[46px] shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
                   <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => {
-                    setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setSearchedVideos([]); setSearchNextPageToken(null); setChannelSearchOpen(false); clearVideoContext();
+                    deepLinkOpened.current = "";
+                    setSelectedChannelId(null); setSelectedVideo(null); setPlayerStarted(false); setVideos([]); setSearchText(""); setSearchedVideos([]); setSearchNextPageToken(null); setNextPageToken(null); setChannelSearchOpen(false); clearVideoContext();
+                    navigate("/lesmateriaal", { replace: true });
                   }} aria-label="Terug naar kanalen"><ArrowLeft className="h-4 w-4" /></Button>
                 </div>
                 <div className="flex min-w-0 items-center gap-3">
