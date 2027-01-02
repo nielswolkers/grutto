@@ -128,7 +128,7 @@ type PageContext = {
 const PAGE_NAMES: Array<[string, string]> = [
   ["/dashboard", "Home"],
   ["/agenda", "Agenda"],
-  ["/studie", "Studie"],
+  ["/studie", "Leren"],
   ["/cijfers", "Cijfers"],
   ["/taken", "Taken"],
   ["/studiesets", "Studiesets en flashcards"],
