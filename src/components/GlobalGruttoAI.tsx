@@ -341,6 +341,8 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [youtubeMode, setYoutubeMode] = useState(false);
+  const [showVideoAiTip, setShowVideoAiTip] = useState(false);
+  const lastVideoTipVisitRef = useRef<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareTitle, setShareTitle] = useState("Gesprek met Grutto AI");
   const [sharePayload, setSharePayload] = useState<Record<string, unknown>>({ messages: [] });
@@ -400,6 +402,33 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
   useEffect(() => {
     if (!youtubeVideoIdRef.current) setPageContext({ pathname: location.pathname, page: pageName(location.pathname) });
   }, [location.pathname]);
+
+  // Show the video-specific launcher hint during the first three player visits per account.
+  useEffect(() => {
+    const isVideoPlayer = /^\\/video\\/[^/]+\\/[^/]+\\/?$/.test(location.pathname);
+    if (!isVideoPlayer) {
+      lastVideoTipVisitRef.current = null;
+      setShowVideoAiTip(false);
+      return;
+    }
+    if (!user?.id) return;
+
+    const visitKey = user.id + ":" + location.pathname;
+    if (lastVideoTipVisitRef.current === visitKey) return;
+    lastVideoTipVisitRef.current = visitKey;
+
+    const storageKey = "grutto_video_ai_tip_visits:" + user.id;
+    try {
+      const storedVisits = Number(window.localStorage.getItem(storageKey) || "0");
+      const visits = Number.isFinite(storedVisits) && storedVisits > 0 ? storedVisits : 0;
+      const shouldShowTip = visits < 3;
+      setShowVideoAiTip(shouldShowTip);
+      if (shouldShowTip) window.localStorage.setItem(storageKey, String(visits + 1));
+    } catch {
+      // Keep the hint available if browser storage is blocked.
+      setShowVideoAiTip(true);
+    }
+  }, [location.pathname, user?.id]);
 
   const isCommunityOrPersonProfilePage =
     location.pathname.startsWith("/community/") ||
@@ -914,6 +943,22 @@ export default function GlobalGruttoAI({ activationKey = 0 }: { activationKey?: 
 
   return (
     <>
+      <AnimatePresence>
+        {showVideoAiTip && !open && !launcherHidden && (
+          <motion.div
+            key="video-ai-tip"
+            initial={{ opacity: 0, x: 8, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 8, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="pointer-events-none fixed right-[calc(2rem+63px+12px)] top-[calc(1.5rem+31.5px)] z-40 -translate-y-1/2 max-sm:right-[calc(env(safe-area-inset-right)+12px+63px+8px)] max-sm:top-[calc(env(safe-area-inset-top)+12px+31.5px)]"
+          >
+            <span className="block whitespace-nowrap rounded-full border border-border/70 bg-background/95 px-3.5 py-2 text-xs font-medium text-foreground shadow-lg backdrop-blur-md">
+              Vraag Grutto AI over deze video
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <motion.button
         type="button"
         aria-label="Open Grutto AI"
