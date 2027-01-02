@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle } from "lucide-react";
-import { notificationDestination } from "@/lib/notificationLinks";
+import { notificationDestination, youtubeVideoDestination } from "@/lib/notificationLinks";
 import YouTubeLogo from "@/components/YouTubeLogo";
 import { toast } from "sonner";
 import { formatRelativeDate } from "@/lib/dateUtils";
@@ -26,6 +26,8 @@ interface Notification {
   files?: { id: string; filename: string; file_size: number; deleted_at: string | null };
   group_id?: string | null;
   group_message_id?: string | null;
+  resource_share_id?: string | null;
+  sharedVideoDestination?: string | null;
   groupPost?: {
     id: string;
     group_id: string;
@@ -414,6 +416,11 @@ const Meldingen = () => {
       const rows = notifData || [];
       const senderIds = [...new Set(rows.map((notification) => notification.sender_id))];
       const fileIds = [...new Set(rows.map((notification) => notification.file_id).filter((id): id is string => !!id))];
+      const resourceShareIds = [...new Set(rows
+        .filter((notification) => notification.type === "grutto_resource_share")
+        .map((notification) => (notification as any).resource_share_id
+          || notification.message.match(/\\[grutto_share:([0-9a-f-]{36})\\]/i)?.[1])
+        .filter((id): id is string => !!id))];
       const groupPostRefs = rows
         .filter((notification) => notification.type === "group_post")
         .map((notification) => getGroupPostReference(notification));
@@ -421,7 +428,7 @@ const Meldingen = () => {
         .map((reference) => reference.postId)
         .filter((id): id is string => !!id))];
 
-      const [profilesResult, filesResult, groupPostsResult] = await Promise.all([
+      const [profilesResult, filesResult, groupPostsResult, resourceSharesResult] = await Promise.all([
         senderIds.length > 0
           ? supabase.from("profiles").select("user_id, username, display_name, full_name").in("user_id", senderIds)
           : Promise.resolve({ data: [], error: null }),
@@ -433,6 +440,9 @@ const Meldingen = () => {
               .from("group_messages")
               .select("id, group_id, content, image_url, video_url, file_name, study_set_id")
               .in("id", groupPostIds)
+          : Promise.resolve({ data: [], error: null }),
+        resourceShareIds.length > 0
+          ? (supabase as any).from("grutto_resource_shares").select("id, resource_type, payload").in("id", resourceShareIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (profilesResult.error) throw profilesResult.error;
@@ -459,8 +469,12 @@ const Meldingen = () => {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
+      if (resourceSharesResult.error) {
+        console.warn("Gedeelde videogegevens voor meldingen konden niet worden geladen:", resourceSharesResult.error);
+      }
       const profileMap = new Map((profilesResult.data || []).map((profile) => [profile.user_id, profile]));
       const fileMap = new Map((filesResult.data || []).map((file) => [file.id, file]));
+      const resourceShareMap = new Map((resourceSharesResult.data || []).map((share: any) => [share.id, share]));
       const groupMap = new Map((groupsResult.data || []).map((group) => [group.id, group]));
       const sharedSetMap = new Map((sharedSetsResult.data || []).map((set) => [set.id, set]));
       const postMap = new Map(postRows.map((post) => [post.id, {
@@ -488,11 +502,19 @@ const Meldingen = () => {
               study_set: undefined,
             } : undefined)
           : undefined;
+        const sharedResourceId = (notification as any).resource_share_id
+          || notification.message.match(/\\[grutto_share:([0-9a-f-]{36})\\]/i)?.[1]
+          || null;
+        const sharedResource = sharedResourceId ? resourceShareMap.get(sharedResourceId) as any : null;
+        const sharedVideo = sharedResource?.resource_type === "youtube_video"
+          ? sharedResource.payload?.video || sharedResource.payload?.youtube_video || {}
+          : null;
         return {
           ...notification,
           profiles: profileMap.get(notification.sender_id),
           files: notification.file_id ? fileMap.get(notification.file_id) : undefined,
           groupPost,
+          sharedVideoDestination: sharedVideo ? youtubeVideoDestination(sharedVideo) : null,
         };
       });
 
@@ -1039,7 +1061,11 @@ const Meldingen = () => {
                 {sharedResourceId && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/delen/${sharedResourceId}`)}
+                    onClick={() => navigate(
+                      sharedResourceIsVideo
+                        ? notification.sharedVideoDestination || `/delen/${sharedResourceId}`
+                        : `/delen/${sharedResourceId}`
+                    )}
                     className="mb-3 flex w-full items-center gap-3 rounded-xl border bg-secondary/40 p-3 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={sharedResourceIsVideo ? "Open gedeelde YouTube-video" : "Open gedeeld Grutto AI-gesprek"}
                   >
