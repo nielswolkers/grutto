@@ -419,7 +419,7 @@ const Meldingen = () => {
       const resourceShareIds = [...new Set(rows
         .filter((notification) => notification.type === "grutto_resource_share")
         .map((notification) => (notification as any).resource_share_id
-          || notification.message.match(/\\[grutto_share:([0-9a-f-]{36})\\]/i)?.[1])
+          || notification.message.split("[grutto_share:")[1]?.split("]")[0])
         .filter((id): id is string => !!id))];
       const groupPostRefs = rows
         .filter((notification) => notification.type === "group_post")
@@ -503,7 +503,7 @@ const Meldingen = () => {
             } : undefined)
           : undefined;
         const sharedResourceId = (notification as any).resource_share_id
-          || notification.message.match(/\\[grutto_share:([0-9a-f-]{36})\\]/i)?.[1]
+          || notification.message.split("[grutto_share:")[1]?.split("]")[0]
           || null;
         const sharedResource = sharedResourceId ? resourceShareMap.get(sharedResourceId) as any : null;
         const sharedVideo = sharedResource?.resource_type === "youtube_video"
@@ -997,7 +997,7 @@ const Meldingen = () => {
             const sharedGrade = notification.type === "grade_share" ? parseGradeShareMessage(notification.message) : null;
             const canOpenFile = notification.file_id && notification.files && !notification.files.deleted_at;
             const sharedResourceId = notification.type === "grutto_resource_share"
-              ? notification.message.match(/\[grutto_share:([0-9a-f-]{36})\]/i)?.[1] || null
+              ? notification.message.split("[grutto_share:")[1]?.split("]")[0] || null
               : null;
             const sharedResourceIsVideo = notification.message.includes("YouTube-video");
             const studySetDestination = notification.type === 'studyset_share'
