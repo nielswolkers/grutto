@@ -85,8 +85,8 @@ function FlashcardProgress({ good, repeat, total }: { good: number; repeat: numb
       aria-valuenow={reviewed}
       data-testid="flashcard-progress"
     >
-      <div className="h-full bg-primary transition-all duration-500" style={{ width: `${total ? (good / total) * 100 : 0}%` }} />
-      <div className="h-full bg-[hsl(var(--warning))] transition-all duration-500" style={{ width: `${total ? (repeat / total) * 100 : 0}%` }} />
+      <div className="h-full bg-green-500 transition-all duration-500" style={{ width: `${total ? (good / total) * 100 : 0}%` }} />
+      <div className="h-full bg-orange-500 transition-all duration-500" style={{ width: `${total ? (repeat / total) * 100 : 0}%` }} />
     </div>
   );
 }
@@ -102,8 +102,8 @@ function FlashcardSummary({ good, repeat, onRetry, onRestart, onBack }: {
     <div className="animate-rise rounded-3xl border bg-card p-8 text-center shadow-sm">
       <h2 className="text-2xl font-bold">Ronde afgerond</h2>
       <div className="mt-5 flex justify-center gap-8">
-        <div><p className="text-3xl font-bold text-primary">{good}</p><p className="text-sm text-muted-foreground">geleerd</p></div>
-        <div><p className="text-3xl font-bold text-[hsl(var(--warning))]">{repeat}</p><p className="text-sm text-muted-foreground">te herhalen</p></div>
+        <div><p className="text-3xl font-bold text-green-600 dark:text-green-400">{good}</p><p className="text-sm text-muted-foreground">geleerd</p></div>
+        <div><p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{repeat}</p><p className="text-sm text-muted-foreground">te herhalen</p></div>
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {repeat > 0 && (
@@ -224,7 +224,7 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
   ) : (
     <div className="select-none">
       <div className="mb-6"><FlashcardProgress good={summary.good} repeat={summary.repeat} total={deck.length} /></div>
-      <div className="perspective">
+      <div className="perspective relative">
         <button
           type="button"
           data-flashcard-surface
@@ -236,8 +236,8 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
             flipped && "rotate-y-180",
             anim === "left" && "-translate-x-16 opacity-0",
             anim === "right" && "translate-x-16 opacity-0",
-            glow === "good" && "shadow-[0_18px_50px_hsl(var(--primary)/0.25)]",
-            glow === "repeat" && "shadow-[0_18px_50px_hsl(var(--warning)/0.25)]",
+            glow === "good" && "shadow-[0_18px_50px_rgba(34,197,94,0.28)]",
+            glow === "repeat" && "shadow-[0_18px_50px_rgba(249,115,22,0.28)]",
           )}
           style={{ transformStyle: "preserve-3d" }}
         >
@@ -247,8 +247,8 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
               className={cn(
                 "absolute inset-0 grid select-none place-items-center rounded-3xl border bg-card p-8 pb-12 shadow-sm backface-hidden",
                 side === 1 && "rotate-y-180",
-                glow === "good" && "border-primary/50 bg-primary/5",
-                glow === "repeat" && "border-[hsl(var(--warning)/0.45)] bg-[hsl(var(--warning)/0.07)]",
+                glow === "good" && "border-green-500/50 bg-green-500/5",
+                glow === "repeat" && "border-orange-500/50 bg-orange-500/5",
               )}
             >
               <span className="absolute left-5 top-4 text-xs font-semibold uppercase text-muted-foreground">{side === 0 ? "Term" : "Definitie"}</span>
@@ -257,6 +257,28 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
             </div>
           ))}
         </button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="absolute left-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 rounded-full border bg-background/90 shadow-md backdrop-blur-sm"
+          onClick={() => go(-1)}
+          disabled={i === 0 || !!anim}
+          aria-label="Vorige kaart"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="absolute right-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 rounded-full border bg-background/90 shadow-md backdrop-blur-sm"
+          onClick={() => go(1)}
+          disabled={!!anim}
+          aria-label="Volgende kaart"
+        >
+          <ArrowRight className="h-4 w-4" />
+        </Button>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
@@ -270,14 +292,12 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
           )}
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(-1)} disabled={i === 0 || !!anim} aria-label="Vorige kaart"><ArrowLeft className="w-4 h-4" /></Button>
           <span className="font-semibold tabular-nums">{i + 1} / {deck.length}</span>
-          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(1)} disabled={!!anim} aria-label="Volgende kaart"><ArrowRight className="w-4 h-4" /></Button>
         </div>
         <div className="flex gap-2">
           <Button
             size="sm"
-            className="rounded-full gap-2 bg-[hsl(var(--warning)/0.12)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.2)]"
+            className="rounded-full gap-2 bg-orange-500/10 text-orange-600 hover:bg-orange-500/20 dark:text-orange-400"
             onClick={() => review("repeat")}
             disabled={!!anim}
           >
