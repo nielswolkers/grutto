@@ -555,8 +555,19 @@
 }
 
 /* Reclaim the floating Grutto AI button's reserved header space when it is disabled. */
-main[data-grutto-ai-disabled="true"] .mr-24 {
+main[data-grutto-ai-disabled="true"] :is(.mr-24, .sm\\:mr-24) {
   margin-right: 0 !important;
+}
+
+/* Portalled Lesmateriaal toolbars sit outside <main>; align them to the page edge
+   when the floating AI launcher is disabled. */
+:root[data-grutto-ai-disabled="true"] .grutto-ai-action-island {
+  right: 2rem !important;
+}
+@media (max-width: 639px) {
+  :root[data-grutto-ai-disabled="true"] .grutto-ai-action-island {
+    right: calc(env(safe-area-inset-right) + 12px) !important;
+  }
 }
 
 
