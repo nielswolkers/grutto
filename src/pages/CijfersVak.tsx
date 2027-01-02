@@ -522,9 +522,6 @@ export default function CijfersVak() {
             result={projectedDisplay}
             resultNote={projectedNote}
           />
-          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-            Beide berekeningen gebruiken alle bestaande cijfers met hun eigen weging. Ook lagere PTA-wegingsfactoren worden meegenomen; een weging van 0 telt niet mee.
-          </p>
         </aside>
       </div>
 
