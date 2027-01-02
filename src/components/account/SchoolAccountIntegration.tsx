@@ -3,6 +3,7 @@ import { CheckCircle2, GraduationCap, Link2, Loader2, Search, School, ArrowLeft 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Input } from "@/components/ui/input";
 
 type SchoolAuthMethod = {
@@ -155,15 +156,35 @@ export default function SchoolAccountIntegration() {
         "https://graph.microsoft.com/User.Read",
         ...(azure.scopes || []).filter((scope) => scope !== "https://graph.microsoft.com/Calendars.Read"),
       ])].join(" ");
-      const { error } = await supabase.auth.linkIdentity({
+      const desktop = isTauri();
+      const desktopCallback = "https://gruttostudy.pages.dev/auth?schoolLogin=1&desktop=1";
+      const { data, error } = await supabase.auth.linkIdentity({
         provider: "azure",
         options: {
-          redirectTo: new URL("/auth?schoolLink=1&next=%2Faccount", window.location.origin).toString(),
+          redirectTo: desktop
+            ? "https://gruttostudy.pages.dev/auth?schoolLink=1&next=%2Faccount"
+            : new URL("/auth?schoolLink=1&next=%2Faccount", window.location.origin).toString(),
           scopes,
           queryParams: { prompt: "select_account" },
+          skipBrowserRedirect: desktop,
         },
       });
       if (error) throw error;
+      if (desktop) {
+        if (!data.url) throw new Error("Microsoft heeft geen koppelingslink teruggegeven.");
+        const returnedUrl = await invoke<string>("open_school_oauth_window", {
+          oauthUrl: data.url,
+          callbackUrl: desktopCallback,
+        });
+        const callback = new URL(returnedUrl);
+        const oauthError = callback.searchParams.get("error_description") || callback.searchParams.get("error");
+        if (oauthError) throw new Error(oauthError);
+        const code = callback.searchParams.get("code")
+          || new URLSearchParams(callback.hash.replace(/^#/, "")).get("code");
+        if (!code) throw new Error("Microsoft heeft geen geldige koppelingscode teruggegeven.");
+        const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
+        if (sessionError) throw sessionError;
+      }
     } catch (error) {
       localStorage.removeItem("grutto_pending_school_link");
       const message = error instanceof Error ? error.message : "Schoolaccount koppelen is mislukt.";
