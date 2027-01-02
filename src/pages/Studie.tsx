@@ -1801,7 +1801,7 @@ export default function Studie() {
   return (
     <div className="w-full max-w-full min-w-0">
       <div className="flex items-start justify-between mb-6 flex-shrink-0">
-        <PageTitle>Studie</PageTitle>
+        <PageTitle>Leren</PageTitle>
 
         <div className="mr-24 flex items-center gap-2">
           <div className="inline-flex h-[46px] w-[46px] flex-shrink-0 items-center justify-center rounded-full border bg-muted p-1">
