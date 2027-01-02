@@ -416,17 +416,19 @@ export async function searchStudySetsForUser(
   const pattern = "%" + safeQuery + "%";
   const selection = "id, owner_id, title, description, emoji, is_public, method_id, textbook_id, updated_at, study_textbook_methods(method_name), study_textbooks(title, education_level, grade_scope, edition)";
 
-  const [ownedTitle, ownedDescription, publicTitle, publicDescription, matchingTerms, matchingDefinitions] = await Promise.all([
-    supabase.from("study_sets").select(selection).eq("owner_id", userId).ilike("title", pattern),
-    supabase.from("study_sets").select(selection).eq("owner_id", userId).ilike("description", pattern),
-    supabase.from("study_sets").select(selection).eq("is_public", true).neq("owner_id", userId).ilike("title", pattern),
-    supabase.from("study_sets").select(selection).eq("is_public", true).neq("owner_id", userId).ilike("description", pattern),
+  const [{ data: libraryRows, error: libraryError }, matchingTitle, matchingDescription, matchingTerms, matchingDefinitions] = await Promise.all([
+    supabase.from("study_set_library").select("set_id").eq("user_id", userId),
+    // RLS already limits this to owned, shared-with-me and public sets.
+    supabase.from("study_sets").select(selection).ilike("title", pattern),
+    supabase.from("study_sets").select(selection).ilike("description", pattern),
     supabase.from("study_cards").select("set_id").ilike("term", pattern),
     supabase.from("study_cards").select("set_id").ilike("definition", pattern),
   ]);
-  for (const result of [ownedTitle, ownedDescription, publicTitle, publicDescription, matchingTerms, matchingDefinitions]) {
+  if (libraryError) throw libraryError;
+  for (const result of [matchingTitle, matchingDescription, matchingTerms, matchingDefinitions]) {
     if (result.error) throw result.error;
   }
+  const personalLibrarySetIds = new Set((libraryRows || []).map((row) => row.set_id));
 
   const cardSetIds = [...new Set([
     ...(matchingTerms.data || []).map((card) => card.set_id),
@@ -443,11 +445,10 @@ export async function searchStudySetsForUser(
   const publicMap = new Map<string, any>();
   const addSet = (row: any) => {
     if (!row) return;
-    if (row.owner_id === userId) ownedMap.set(row.id, row);
+    if (row.owner_id === userId || personalLibrarySetIds.has(row.id)) ownedMap.set(row.id, row);
     else if (row.is_public === true) publicMap.set(row.id, row);
   };
-  [...(ownedTitle.data || []), ...(ownedDescription.data || []), ...cardMatchedSets].forEach(addSet);
-  [...(publicTitle.data || []), ...(publicDescription.data || []), ...cardMatchedSets].forEach(addSet);
+  [...(matchingTitle.data || []), ...(matchingDescription.data || []), ...cardMatchedSets].forEach(addSet);
 
   const allRows = [...ownedMap.values(), ...publicMap.values()];
   if (!allRows.length) return { owned: [], publicSets: [] };
