@@ -28,3 +28,33 @@ export function notificationDestination(notification: {
 
   return null;
 }
+
+
+/** Builds the canonical Grutto video-player route for a shared YouTube resource. */
+export function youtubeVideoDestination(video: Record<string, unknown> | null | undefined) {
+  const videoId = typeof video?.video_id === "string" ? video.video_id.trim() : "";
+  if (!videoId) return null;
+
+  let rawSlug = typeof video?.channel_slug === "string" ? video.channel_slug.trim() : "";
+  if (!rawSlug && typeof video?.channel_url === "string") {
+    try {
+      rawSlug = new URL(video.channel_url).pathname.split("/").filter(Boolean).pop() || "";
+    } catch {
+      rawSlug = "";
+    }
+  }
+  if (!rawSlug && typeof video?.channel_name === "string") rawSlug = video.channel_name;
+
+  const channelSlug = rawSlug
+    .replace(/^\/@?/, "")
+    .replace(/^@/, "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  // A fallback slug is valid: the video player resolves the video by ID when
+  // a legacy or shared channel slug does not match the catalog exactly.
+  return "/video/" + encodeURIComponent(videoId) + "/" + (channelSlug || "video");
+}
