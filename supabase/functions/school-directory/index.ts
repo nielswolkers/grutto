@@ -79,8 +79,13 @@ function sectorFromRio(row: Record<string, unknown>): string {
 }
 
 function mapRecord(row: Record<string, unknown>) {
-  const institutionCode = asText(row.code);
+  const rawInstitutionCode = asText(row.code);
   const institutionName = asText(row.volledigeNaam) || asText(row.verkorteNaam);
+  // RIO can publish a BRIN main-institution code with a two-digit location
+  // suffix. Keep the main four-character code for school lookup and login mapping.
+  const institutionCode = rawInstitutionCode
+    ? (rawInstitutionCode.toUpperCase().match(/^(\\d{2}[A-Z]{2})(?:\\d{2})?$/)?.[1] || rawInstitutionCode.toUpperCase())
+    : null;
   if (!institutionCode || !institutionName) return null;
 
   const formalAddress = getFormalAddress(row);

@@ -265,7 +265,9 @@ export default function SchoolAccountIntegration() {
                   </>
                 ) : (
                   <p className="rounded-lg border border-dashed p-3 text-xs leading-relaxed text-muted-foreground">
-                    {method?.notes || "De officiële loginprovider voor deze school is nog niet beschikbaar in Grutto."}
+                    {method?.notes || ((selectedSchool.sector === "VO" || selectedSchool.sector === "MBO")
+                      ? "Veel scholen in het VO en MBO gebruiken Kennisnet Entree. Grutto heeft de aansluiting van deze school nog niet bevestigd en moet eerst als serviceprovider worden geregistreerd."
+                      : "De instelling staat in het DUO RIO-register, maar Grutto heeft de officiële loginprovider voor deze school nog niet vastgesteld.")}
                   </p>
                 );
               })()}

@@ -617,10 +617,14 @@ export default function Auth() {
                         ) : (
                           <div className="rounded-xl border border-dashed p-3">
                             <p className="text-sm font-semibold">
-                              {method?.display_name || "Schoollogin nog niet gekoppeld"}
+                              {method?.display_name || ((selectedSchool.sector === "VO" || selectedSchool.sector === "MBO")
+                                ? "Kennisnet Entree (mogelijke route)"
+                                : "Schoollogin nog niet gekoppeld")}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                              {method?.notes || "De school staat in de DUO-schooldirectory, maar Grutto heeft de officiële loginprovider voor deze instelling nog niet aangesloten."}
+                              {method?.notes || ((selectedSchool.sector === "VO" || selectedSchool.sector === "MBO")
+                                ? "Veel scholen in het VO en MBO gebruiken Kennisnet Entree. Grutto heeft de aansluiting van deze school nog niet bevestigd en moet eerst als serviceprovider worden geregistreerd."
+                                : "De instelling staat in het DUO RIO-register, maar Grutto heeft de officiële loginprovider voor deze school nog niet vastgesteld.")}
                             </p>
                             <p className="mt-2 text-xs font-medium text-muted-foreground">Schoollogin nog niet actief</p>
                           </div>
