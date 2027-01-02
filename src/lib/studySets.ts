@@ -190,13 +190,20 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
 
   let visibleSet = set;
   let isInLibrary = set.owner_id === currentUserId;
+  let libraryLookupFailed = false;
   if (currentUserId && set.owner_id !== currentUserId) {
-    const { data: libraryEntry } = await supabase
+    const { data: libraryEntry, error: libraryError } = await supabase
       .from("study_set_library")
       .select("subject_id")
       .eq("user_id", currentUserId)
       .eq("set_id", id)
       .maybeSingle();
+    if (libraryError) {
+      // A transient library lookup failure must not hide the recipient's
+      // remove action when their Live share is still valid.
+      console.warn("Could not verify study-set library membership:", libraryError);
+      libraryLookupFailed = true;
+    }
     isInLibrary = !!libraryEntry;
     visibleSet = { ...set, subject_id: libraryEntry?.subject_id ?? null };
   }
@@ -228,13 +235,18 @@ export async function getStudySet(id: string, currentUserId?: string): Promise<S
     can_edit: participant.can_edit,
   }));
 
+  const isLiveRecipient = !!directShareResult.data;
+  const canEditThroughLiveShare = !!editResult.data || directShareResult.data?.can_edit === true;
+  const effectiveLibraryMembership = isInLibrary
+    || (libraryLookupFailed && (isLiveRecipient || canEditThroughLiveShare));
+
   return {
     ...rowToSet(visibleSet, cards || [], currentUserId),
     canEdit: currentUserId
-      ? (set.owner_id === currentUserId || !!editResult.data || directShareResult.data?.can_edit === true)
+      ? (set.owner_id === currentUserId || canEditThroughLiveShare)
       : true,
     liveParticipants,
-    isInLibrary,
+    isInLibrary: effectiveLibraryMembership,
     savedCopyId: savedCopyResult.data?.id ?? null,
   };
 }
