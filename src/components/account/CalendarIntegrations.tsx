@@ -155,6 +155,20 @@ const CalendarIntegrations = () => {
         if (!code) throw new Error("Microsoft heeft geen geldige agenda-autorisatiecode teruggegeven.");
         const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
         if (sessionError) throw sessionError;
+
+        const { data: sessionData, error: readSessionError } = await supabase.auth.getSession();
+        if (readSessionError) throw readSessionError;
+        const providerToken = (sessionData.session as (typeof sessionData.session & { provider_token?: string | null }))?.provider_token;
+        if (!providerToken) throw new Error("Microsoft heeft geen toegang tot je agenda teruggegeven.");
+        const { data: syncData, error: syncError } = await supabase.functions.invoke("microsoft-calendar-sync", {
+          body: { access_token: providerToken },
+        });
+        if (syncError || syncData?.error) {
+          throw new Error(syncData?.error || syncError?.message || "Outlook-agenda synchroniseren is mislukt.");
+        }
+        localStorage.removeItem("grutto_pending_microsoft_calendar_sync");
+        await loadMicrosoftCalendarConnection();
+        toast.success(String(syncData.imported_events || 0) + " Outlook-afspraken gesynchroniseerd");
       }
     } catch (error) {
       localStorage.removeItem("grutto_pending_microsoft_calendar_sync");
