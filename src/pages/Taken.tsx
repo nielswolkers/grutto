@@ -402,6 +402,15 @@ const Taken = () => {
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
+          <Button
+            variant="default"
+            size="icon"
+            className="ml-1 h-9 w-9 flex-shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
+            onClick={() => setIsDialogOpen(true)}
+            aria-label="Nieuwe taak toevoegen"
+          >
+            <Plus className="w-4 h-4" />
+          </Button>
         </div>
       </div>
 
@@ -483,15 +492,17 @@ const Taken = () => {
           ))
         )}
 
-        {/* Add task button */}
-        <Button
-          variant="outline"
-          className="w-full rounded-2xl h-14 border-dashed justify-start gap-3 text-muted-foreground hover:text-foreground"
-          onClick={() => setIsDialogOpen(true)}
-        >
-          <Plus className="w-5 h-5" />
-          Nieuwe taak toevoegen
-        </Button>
+        {/* Show the inline add button only when the selected day has no tasks */}
+        {!loading && tasks.length === 0 && (
+          <Button
+            variant="outline"
+            className="w-full rounded-2xl h-14 border-dashed justify-start gap-3 text-muted-foreground hover:text-foreground"
+            onClick={() => setIsDialogOpen(true)}
+          >
+            <Plus className="w-5 h-5" />
+            Nieuwe taak toevoegen
+          </Button>
+        )}
       </div>
 
       <TaskCreateDialog
