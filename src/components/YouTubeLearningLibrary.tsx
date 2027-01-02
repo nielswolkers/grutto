@@ -786,6 +786,38 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
     });
   }, [videos, searchedVideos, searchText, selectedSubjectId, selectedSubject, activeTopic, selectedChannel, assignedSubjectForVideo, examLevel, channelFavoritesOnly, favoriteVideos]);
 
+  const selectedVideoIsFavorite = Boolean(
+    selectedVideo && favoriteVideos.some((video) => video.videoId === selectedVideo.videoId),
+  );
+
+  const toggleSelectedVideoFavorite = () => {
+    if (!selectedVideo || !selectedChannel) return;
+
+    const alreadySaved = favoriteVideos.some((video) => video.videoId === selectedVideo.videoId);
+    const nextFavorites = alreadySaved
+      ? favoriteVideos.filter((video) => video.videoId !== selectedVideo.videoId)
+      : [{
+          videoId: selectedVideo.videoId,
+          title: selectedVideo.title,
+          description: selectedVideo.description || "",
+          publishedAt: selectedVideo.publishedAt || null,
+          thumbnailUrl: selectedVideo.thumbnailUrl || `https://i.ytimg.com/vi/${selectedVideo.videoId}/hqdefault.jpg`,
+          channelId: selectedChannel.id,
+          channel: currentMeta?.title || selectedChannel.name,
+          subjectName: selectedSubject?.name || "",
+        }, ...favoriteVideos];
+
+    try {
+      window.localStorage.setItem("grutto_saved_youtube_videos", JSON.stringify(nextFavorites));
+    } catch {
+      toast.error("Je video kon niet bij Favorieten worden opgeslagen.");
+      return;
+    }
+
+    setFavoriteVideos(nextFavorites);
+    toast.success(alreadySaved ? "Video uit Favorieten verwijderd." : "Video bewaard bij Favorieten.");
+  };
+
   const topicOptions = useMemo(() => {
     const unique = new Set<string>();
     for (const rule of topicRules) {
@@ -1163,7 +1195,20 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                   <span className="max-w-[42%] shrink-0 truncate rounded-full border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">{currentMeta?.title || selectedChannel.name}</span>
                 </div>
                 {createPortal(<div className="grutto-ai-action-island fixed right-[112px] top-[55.5px] -translate-y-1/2 z-40 max-sm:right-[calc(env(safe-area-inset-right)+87px)] max-sm:top-[calc(env(safe-area-inset-top)+43.5px)] flex shrink-0 items-center gap-1 rounded-full border bg-muted p-1 shadow-sm backdrop-blur">
-                  
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={`h-9 rounded-full px-3 ${selectedVideoIsFavorite ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/70 hover:text-foreground"}`}
+                    onClick={toggleSelectedVideoFavorite}
+                    aria-label={selectedVideoIsFavorite ? "Verwijder video uit Favorieten" : "Bewaar video"}
+                    aria-pressed={selectedVideoIsFavorite}
+                    title={selectedVideoIsFavorite ? "Bewaard bij Favorieten" : "Bewaar video"}
+                  >
+                    <Star className={`mr-1.5 h-4 w-4 ${selectedVideoIsFavorite ? "fill-current" : ""}`} />
+                    {selectedVideoIsFavorite ? "Bewaard" : "Bewaar"}
+                  </Button>
+                  <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-border/80" />
                   <Button type="button" variant="ghost" size="sm" className="h-9 rounded-full px-3 text-muted-foreground hover:bg-background/70 hover:text-foreground" onClick={() => setShareOpen(true)}><Share2 className="mr-1.5 h-4 w-4" /> Deel</Button>
                 </div>, document.body)}
               </div>
