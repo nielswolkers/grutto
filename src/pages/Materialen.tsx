@@ -372,108 +372,114 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
       {section === "recent" && !selectedStudySetId && !showCreateStudySet ? (
         <div className="mb-6 flex flex-shrink-0 items-start justify-between">
           <PageTitle>Flashcards</PageTitle>
-          <div className="mr-24 flex flex-shrink-0 items-center gap-2">
-            <ExpandableSearch
-              value={searchQuery}
-              onChange={setSearchQuery}
-              expanded={searchExpanded}
-              onExpandedChange={setSearchExpanded}
-              onSubmit={() => {}}
-              closeOnSubmit={false}
-              placeholder="Zoek je eigen en openbare flashcards..."
-              ariaLabel="Zoek studiesets"
-              expandedWidth="min(460px, calc(100vw - 120px))"
-            />
+          <div className="mr-24 relative z-50 flex flex-shrink-0 items-center gap-2">
+            <div className="relative z-50 shrink-0">
+              <ExpandableSearch
+                value={searchQuery}
+                onChange={setSearchQuery}
+                expanded={searchExpanded}
+                onExpandedChange={setSearchExpanded}
+                onSubmit={() => {}}
+                closeOnSubmit={false}
+                placeholder="Zoek je eigen en openbare flashcards..."
+                ariaLabel="Zoek studiesets"
+                expandedWidth="min(380px, calc(100vw - 110px))"
+              />
+              {searchExpanded && searchQuery.trim().length >= 2 && (
+                <div
+                  role="region"
+                  aria-label="Zoekresultaten voor studiesets"
+                  className="absolute right-0 top-[calc(100%+0.65rem)] z-[100] max-h-[min(70vh,640px)] w-[min(760px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border bg-popover p-4 text-popover-foreground shadow-2xl ring-1 ring-border/60"
+                >
+                  {liveSearchLoading ? (
+                    <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in je eigen en openbare studiesets...
+                    </div>
+                  ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 ? (
+                    <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende studiesets gevonden.</div>
+                  ) : (
+                    <div className="space-y-5">
+                      {liveSearchResults.owned.length > 0 && (
+                        <section className="space-y-2">
+                          <h3 className="text-sm font-semibold">Jouw studiesets ({liveSearchResults.owned.length})</h3>
+                          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {liveSearchResults.owned.map((item) => (
+                              <button type="button" key={item.id} onClick={() => {
+                                setSelectedStudySetId(item.id);
+                                setSearchQuery("");
+                                setSearchExpanded(false);
+                              }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span className="text-xl">{item.emoji}</span>
+                                  <span className="truncate text-sm font-semibold">{item.title}</span>
+                                </div>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                                {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+                      {liveSearchResults.publicSets.length > 0 && (
+                        <section className="space-y-2">
+                          <h3 className="text-sm font-semibold">Openbare studiesets ({liveSearchResults.publicSets.length})</h3>
+                          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {liveSearchResults.publicSets.map((item) => (
+                              <button type="button" key={item.id} onClick={() => {
+                                setSelectedStudySetId(item.id);
+                                setSearchQuery("");
+                                setSearchExpanded(false);
+                              }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span className="text-xl">{item.emoji}</span>
+                                  <span className="truncate text-sm font-semibold">{item.title}</span>
+                                </div>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
+                                {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="inline-flex min-h-[46px] flex-shrink-0 items-center overflow-visible rounded-full border bg-muted p-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-              onClick={() => setShowEditSubjects(true)}
-              title="Vakken bewerken of toevoegen"
-              aria-label="Vakken bewerken of toevoegen"
-            >
-              <Pencil className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-              onClick={() => setShowImportStudySet(true)}
-              title="Maak flashcards met AI"
-              aria-label="Maak flashcards met AI"
-              disabled={subjects.length === 0}
-            >
-              <Sparkles className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              className="h-9 flex-shrink-0 gap-2 rounded-full px-3"
-              onClick={() => setShowCreateStudySet(true)}
-              disabled={subjects.length === 0}
-            >
-              <Plus className="w-4 h-4" />
-              Nieuw
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                onClick={() => setShowEditSubjects(true)}
+                title="Vakken bewerken of toevoegen"
+                aria-label="Vakken bewerken of toevoegen"
+              >
+                <Pencil className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 flex-shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                onClick={() => setShowImportStudySet(true)}
+                title="Maak flashcards met AI"
+                aria-label="Maak flashcards met AI"
+                disabled={subjects.length === 0}
+              >
+                <Sparkles className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                className="h-9 flex-shrink-0 gap-2 rounded-full px-3"
+                onClick={() => setShowCreateStudySet(true)}
+                disabled={subjects.length === 0}
+              >
+                <Plus className="w-4 h-4" />
+                Nieuw
+              </Button>
             </div>
           </div>
-        {searchExpanded && searchQuery.trim().length >= 2 && (
-          <div className="mb-5 rounded-2xl border bg-card p-4 shadow-sm">
-            {liveSearchLoading ? (
-              <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in je eigen en openbare studiesets...
-              </div>
-            ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 ? (
-              <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende studiesets gevonden.</div>
-            ) : (
-              <div className="space-y-5">
-                {liveSearchResults.owned.length > 0 && (
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold">Jouw studiesets ({liveSearchResults.owned.length})</h3>
-                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                      {liveSearchResults.owned.map((item) => (
-                        <button type="button" key={item.id} onClick={() => {
-                          setSelectedStudySetId(item.id);
-                          setSearchQuery("");
-                          setSearchExpanded(false);
-                        }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="text-xl">{item.emoji}</span>
-                            <span className="truncate text-sm font-semibold">{item.title}</span>
-                          </div>
-                          <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
-                          {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-                {liveSearchResults.publicSets.length > 0 && (
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold">Openbare studiesets ({liveSearchResults.publicSets.length})</h3>
-                    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                      {liveSearchResults.publicSets.map((item) => (
-                        <button type="button" key={item.id} onClick={() => {
-                          setSelectedStudySetId(item.id);
-                          setSearchQuery("");
-                          setSearchExpanded(false);
-                        }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="text-xl">{item.emoji}</span>
-                            <span className="truncate text-sm font-semibold">{item.title}</span>
-                          </div>
-                          <p className="mt-1 truncate text-xs text-muted-foreground">{item.cardsCount} kaarten{item.methodName ? " · " + item.methodName : ""}</p>
-                          {item.textbookLabel && <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.textbookLabel}</p>}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-              </div>
-            )}
-          </div>
-        )}
         </div>
       ) : section === "bestanden" ? (
         <PageTitle className="mb-6">Bestanden</PageTitle>
@@ -483,6 +489,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         <StudySetDetail
           setId={selectedStudySetId}
           onBack={() => { setSelectedStudySetId(null); reloadStudySets(); }}
+          onOpenSet={(id) => { setSelectedStudySetId(id); void reloadStudySets(); }}
         />
       )}
 
