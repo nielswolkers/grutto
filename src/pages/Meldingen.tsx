@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle, Youtube } from "lucide-react";
+import { FileIcon, Undo2, Trash2, Bell, Calendar, Users, Check, X, BookOpen, ChevronRight, MessageCircle } from "lucide-react";
 import { notificationDestination } from "@/lib/notificationLinks";
+import YouTubeLogo from "@/components/YouTubeLogo";
 import { toast } from "sonner";
 import { formatRelativeDate } from "@/lib/dateUtils";
 import { useAuth } from "@/hooks/useAuth";
@@ -711,7 +712,7 @@ const Meldingen = () => {
             size="sm" 
             variant="secondary" 
             onClick={markAllAsRead}
-            className="rounded-full px-4 h-9 bg-muted hover:bg-muted/80"
+            className="mr-20 rounded-full px-4 h-9 bg-muted hover:bg-muted/80"
           >
             Wis alles
           </Button>
@@ -1043,7 +1044,7 @@ const Meldingen = () => {
                     aria-label={sharedResourceIsVideo ? "Open gedeelde YouTube-video" : "Open gedeeld Grutto AI-gesprek"}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      {sharedResourceIsVideo ? <Youtube className="h-5 w-5 text-red-600" /> : <MessageCircle className="h-5 w-5" />}
+                      {sharedResourceIsVideo ? <YouTubeLogo className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{notification.message.replace(/\s*\[grutto_share:[0-9a-f-]{36}\]/i, "").replace(/^heeft\s+/i, "").replace(/\s+met je gedeeld\.?$/i, "")}</span>
