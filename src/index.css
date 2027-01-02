@@ -29,6 +29,16 @@
   --grutto-ai-glow-b: rgba(20, 184, 166, 0.84);
   --grutto-ai-glow-c: rgba(59, 130, 246, 0.9);
 }
+:root[data-theme-color="red"] {
+  --grutto-ai-glow-a: rgba(239, 68, 68, 0.94);
+  --grutto-ai-glow-b: rgba(249, 115, 22, 0.9);
+  --grutto-ai-glow-c: rgba(251, 146, 60, 0.88);
+}
+:root[data-theme-color="pink"] {
+  --grutto-ai-glow-a: rgba(236, 72, 153, 0.94);
+  --grutto-ai-glow-b: rgba(168, 85, 247, 0.9);
+  --grutto-ai-glow-c: rgba(217, 70, 239, 0.88);
+}
 :root[data-theme-color="purple"] {
   --grutto-ai-glow-a: rgba(59, 130, 246, 0.9);
   --grutto-ai-glow-b: rgba(124, 58, 237, 0.88);

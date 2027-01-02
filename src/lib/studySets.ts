@@ -441,6 +441,31 @@ export function studySetShareUrl(id: string): string {
 }
 
 
+export interface StudyCatalogMethodMatch {
+  id: string;
+  methodName: string;
+  subjectName: string;
+}
+
+export interface StudyCatalogBookMatch {
+  id: string;
+  methodId: string;
+  title: string;
+  edition: string | null;
+  educationLevel: string | null;
+  gradeScope: string | null;
+  coverUrl: string | null;
+  methodName: string;
+  subjectName: string;
+}
+
+export interface StudySetSearchResults {
+  owned: StudySetSearchMatch[];
+  publicSets: StudySetSearchMatch[];
+  methods: StudyCatalogMethodMatch[];
+  books: StudyCatalogBookMatch[];
+}
+
 export interface StudySetSearchMatch {
   id: string;
   title: string;
@@ -459,9 +484,9 @@ export interface StudySetSearchMatch {
 export async function searchStudySetsForUser(
   userId: string,
   rawQuery: string,
-): Promise<{ owned: StudySetSearchMatch[]; publicSets: StudySetSearchMatch[] }> {
+): Promise<StudySetSearchResults> {
   const query = rawQuery.trim();
-  if (query.length < 2) return { owned: [], publicSets: [] };
+  if (query.length < 2) return { owned: [], publicSets: [], methods: [], books: [] };
   const safeQuery = query.replace(/[%_]/g, "\\$&");
   const pattern = "%" + safeQuery + "%";
   const db = supabase as any;
@@ -487,12 +512,12 @@ export async function searchStudySetsForUser(
     db.from("study_sets").select(selection).ilike("description", pattern),
     db.from("study_cards").select("set_id").ilike("term", pattern),
     db.from("study_cards").select("set_id").ilike("definition", pattern),
-    db.from("study_textbook_methods").select("id").eq("is_active", true).ilike("method_name", pattern),
-    db.from("study_textbook_methods").select("id").eq("is_active", true).ilike("subject_name", pattern),
-    db.from("study_textbooks").select("id").eq("is_active", true).ilike("title", pattern),
-    db.from("study_textbooks").select("id").eq("is_active", true).ilike("edition", pattern),
-    db.from("study_textbooks").select("id").eq("is_active", true).ilike("education_level", pattern),
-    db.from("study_textbooks").select("id").eq("is_active", true).ilike("grade_scope", pattern),
+    db.from("study_textbook_methods").select("id, method_name, subject_name").eq("is_active", true).ilike("method_name", pattern),
+    db.from("study_textbook_methods").select("id, method_name, subject_name").eq("is_active", true).ilike("subject_name", pattern),
+    db.from("study_textbooks").select("id, method_id, title, edition, education_level, grade_scope, cover_url, study_textbook_methods(method_name, subject_name)").eq("is_active", true).ilike("title", pattern),
+    db.from("study_textbooks").select("id, method_id, title, edition, education_level, grade_scope, cover_url, study_textbook_methods(method_name, subject_name)").eq("is_active", true).ilike("edition", pattern),
+    db.from("study_textbooks").select("id, method_id, title, edition, education_level, grade_scope, cover_url, study_textbook_methods(method_name, subject_name)").eq("is_active", true).ilike("education_level", pattern),
+    db.from("study_textbooks").select("id, method_id, title, edition, education_level, grade_scope, cover_url, study_textbook_methods(method_name, subject_name)").eq("is_active", true).ilike("grade_scope", pattern),
     db.from("subjects").select("id").eq("user_id", userId).ilike("name", pattern),
   ]);
   if (libraryError) throw libraryError;
@@ -570,8 +595,36 @@ export async function searchStudySetsForUser(
     ...catalogMatchedSets,
   ].forEach(addSet);
 
+  const methodMap = new Map<string, StudyCatalogMethodMatch>();
+  for (const row of [...(matchingMethodNames.data || []), ...(matchingMethodSubjects.data || [])] as any[]) {
+    methodMap.set(row.id, { id: row.id, methodName: row.method_name, subjectName: row.subject_name });
+  }
+  const methods = [...methodMap.values()].sort((a, b) =>
+    a.subjectName.localeCompare(b.subjectName, "nl") || a.methodName.localeCompare(b.methodName, "nl")
+  );
+
+  const bookMap = new Map<string, StudyCatalogBookMatch>();
+  for (const row of [
+    ...(matchingBookTitles.data || []),
+    ...(matchingBookEditions.data || []),
+    ...(matchingBookLevels.data || []),
+    ...(matchingBookGrades.data || []),
+  ] as any[]) {
+    const method = Array.isArray(row.study_textbook_methods) ? row.study_textbook_methods[0] : row.study_textbook_methods;
+    bookMap.set(row.id, {
+      id: row.id, methodId: row.method_id, title: row.title,
+      edition: row.edition || null, educationLevel: row.education_level || null,
+      gradeScope: row.grade_scope || null, coverUrl: row.cover_url || null,
+      methodName: method?.method_name || row.title, subjectName: method?.subject_name || "",
+    });
+  }
+  const books = [...bookMap.values()].sort((a, b) =>
+    a.subjectName.localeCompare(b.subjectName, "nl") || a.title.localeCompare(b.title, "nl") ||
+    (a.edition || "").localeCompare(b.edition || "", "nl")
+  );
+
   const allRows = [...ownedMap.values(), ...publicMap.values()];
-  if (!allRows.length) return { owned: [], publicSets: [] };
+  if (!allRows.length) return { owned: [], publicSets: [], methods, books };
   const { data: cards, error: cardsError } = await db
     .from("study_cards")
     .select("set_id")
@@ -609,5 +662,7 @@ export async function searchStudySetsForUser(
   return {
     owned: [...ownedMap.values()].map(toMatch).sort(sortMatches),
     publicSets: [...publicMap.values()].map(toMatch).sort(sortMatches),
+    methods,
+    books,
   };
 }

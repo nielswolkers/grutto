@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot, GraduationCap, Palette } from "lucide-react";
+import { User, Mail, LogOut, Trash2, Camera, Clock, Image, Sparkles, Lock, Bot, GraduationCap, Palette, Sun, Moon } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { getStoredAccessToken, logout as spotifyLogout, refreshAccessToken, redirectToSpotifyAuth } from "@/auth/spotifyAuth";
 import { getUserProfile } from "@/api/spotifyApi";
@@ -74,6 +74,20 @@ const Account = () => {
     }
     document.documentElement.dataset.themeColor = color;
     window.dispatchEvent(new CustomEvent("grutto-theme-color-change", { detail: { color } }));
+  };
+
+  const [themeMode, setThemeMode] = useState<"light" | "dark">(() => {
+    try { return localStorage.getItem("grutto_theme_mode") === "dark" ? "dark" : "light"; }
+    catch { return "light"; }
+  });
+
+  const handleThemeModeChange = (mode: "light" | "dark") => {
+    setThemeMode(mode);
+    try { localStorage.setItem("grutto_theme_mode", mode); }
+    catch (error) { console.error("Weergavemodus kon niet worden opgeslagen:", error); }
+    document.documentElement.classList.toggle("dark", mode === "dark");
+    document.documentElement.dataset.themeMode = mode;
+    window.dispatchEvent(new CustomEvent("grutto-theme-mode-change", { detail: { mode } }));
   };
 
   // Grutto AI preference
@@ -621,6 +635,19 @@ const Account = () => {
             <p className="text-xs text-muted-foreground">
               Geselecteerd: {({green:"Grutto groen",red:"Rood",pink:"Roze",blue:"Blauw",purple:"Paars",yellow:"Donkergeel",orange:"Oranje"} as Record<string, string>)[themeColor]}
             </p>
+            <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+              <div className="min-w-0">
+                <p className="font-medium">Modus</p>
+                <p className="text-sm text-muted-foreground">Kies tussen de lichte en donkere weergave van Grutto.</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Sun className={`h-4 w-4 ${themeMode === "light" ? "text-primary" : "text-muted-foreground"}`} />
+                <span className="text-xs text-muted-foreground">Licht</span>
+                <Switch checked={themeMode === "dark"} onCheckedChange={(checked) => handleThemeModeChange(checked ? "dark" : "light")} aria-label="Donkere modus" />
+                <span className="text-xs text-muted-foreground">Donker</span>
+                <Moon className={`h-4 w-4 ${themeMode === "dark" ? "text-primary" : "text-muted-foreground"}`} />
+              </div>
+            </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-border p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">

@@ -15,6 +15,7 @@ import Dashboard from "./pages/Dashboard";
 import Inzicht from "./pages/Inzicht";
 import Settings from "./pages/Settings";
 import Materialen from "./pages/Materialen";
+import StudyMaterialPage from "./pages/StudyMaterialPage";
 import Scholar from "./pages/Scholar";
 import Examentraining from "./pages/Examentraining";
 import StudySetCopyView from "./pages/StudySetCopyView";
@@ -105,6 +106,8 @@ function AppRoutes() {
         <Route path="/cijfers/vak/:course" element={<PlusRoute><CijfersVak /></PlusRoute>} />
         <Route path="/taken" element={<PlusRoute><Taken /></PlusRoute>} />
         <Route path="/flashcards" element={<Materialen section="recent" />} />
+        <Route path="/flashcards/boeken/:bookId" element={<StudyMaterialPage type="book" />} />
+        <Route path="/flashcards/lesmethoden/:methodId" element={<StudyMaterialPage type="method" />} />
         <Route path="/flashcards/:setId" element={<Materialen section="recent" />} />
         <Route path="/studiesets" element={<Navigate to="/flashcards" replace />} />
         <Route path="/bestanden" element={<Materialen section="bestanden" />} />
@@ -159,6 +162,26 @@ const ThemeColorSync = () => {
   return null;
 };
 
+const ThemeModeSync = () => {
+  useEffect(() => {
+    const applyThemeMode = (mode?: string) => {
+      const stored = mode || localStorage.getItem("grutto_theme_mode") || "light";
+      const safeMode = stored === "dark" ? "dark" : "light";
+      document.documentElement.classList.toggle("dark", safeMode === "dark");
+      document.documentElement.dataset.themeMode = safeMode;
+      document.documentElement.style.colorScheme = safeMode;
+    };
+    applyThemeMode();
+    const handleChange = (event: Event) => {
+      const customEvent = event as CustomEvent<{ mode?: string }>;
+      applyThemeMode(customEvent.detail?.mode);
+    };
+    window.addEventListener("grutto-theme-mode-change", handleChange);
+    return () => window.removeEventListener("grutto-theme-mode-change", handleChange);
+  }, []);
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -171,6 +194,7 @@ const App = () => (
             <GlobalAppErrorBoundary>
               <BrowserRouter>
                 <ThemeColorSync />
+                <ThemeModeSync />
                 <AppRoutes />
               </BrowserRouter>
             </GlobalAppErrorBoundary>

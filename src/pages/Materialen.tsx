@@ -41,7 +41,7 @@ import { nl } from "date-fns/locale";
 import { PageTitle } from "@/components/PageTitle";
 import { ExpandableSearch } from "@/components/ExpandableSearch";
 import { searchStudySetsForUser } from "@/lib/studySets";
-import type { StudySetSearchMatch } from "@/lib/studySets";
+import type { StudySetSearchResults } from "@/lib/studySets";
 import { Loader2 } from "lucide-react";
 
 const MAIN_TABS = [
@@ -89,7 +89,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
   const activeTab = section as "recent" | "bestanden" | "studiegroep";
   const [searchQuery, setSearchQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
-  const [liveSearchResults, setLiveSearchResults] = useState<{ owned: StudySetSearchMatch[]; publicSets: StudySetSearchMatch[] }>({ owned: [], publicSets: [] });
+  const [liveSearchResults, setLiveSearchResults] = useState<StudySetSearchResults>({ owned: [], publicSets: [], methods: [], books: [] });
   const [liveSearchLoading, setLiveSearchLoading] = useState(false);
   const activeTabIndex = MAIN_TABS.findIndex(t => t.key === activeTab);
 
@@ -120,7 +120,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
 
   useEffect(() => {
     if (!user || !searchExpanded || searchQuery.trim().length < 2) {
-      setLiveSearchResults({ owned: [], publicSets: [] });
+      setLiveSearchResults({ owned: [], publicSets: [], methods: [], books: [] });
       setLiveSearchLoading(false);
       return;
     }
@@ -132,7 +132,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
         if (active) setLiveSearchResults(results);
       } catch (error) {
         console.error("Flashcard search failed:", error);
-        if (active) setLiveSearchResults({ owned: [], publicSets: [] });
+        if (active) setLiveSearchResults({ owned: [], publicSets: [], methods: [], books: [] });
       } finally {
         if (active) setLiveSearchLoading(false);
       }
@@ -396,10 +396,45 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
                     <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" /> Zoeken in sets, kaarten en gekoppelde lesboeken...
                     </div>
-                  ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 ? (
-                    <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende studiesets gevonden.</div>
+                  ) : liveSearchResults.owned.length === 0 && liveSearchResults.publicSets.length === 0 && liveSearchResults.methods.length === 0 && liveSearchResults.books.length === 0 ? (
+                    <div className="py-3 text-sm text-muted-foreground">Geen overeenkomende sets, boeken of lesmethoden gevonden.</div>
                   ) : (
                     <div className="space-y-5">
+                      {liveSearchResults.methods.length > 0 && (
+                        <section className="space-y-2">
+                          <h3 className="text-sm font-semibold">Lesmethoden ({liveSearchResults.methods.length})</h3>
+                          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {liveSearchResults.methods.map((item) => (
+                              <button type="button" key={item.id} onClick={() => {
+                                navigate(`/flashcards/lesmethoden/${encodeURIComponent(item.id)}`);
+                                setSearchQuery(""); setSearchExpanded(false);
+                              }} className="min-w-0 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                                <p className="truncate text-sm font-semibold">{item.methodName}</p>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">{item.subjectName} · Lesmethode</p>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+                      {liveSearchResults.books.length > 0 && (
+                        <section className="space-y-2">
+                          <h3 className="text-sm font-semibold">Boeken en edities ({liveSearchResults.books.length})</h3>
+                          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {liveSearchResults.books.map((item) => (
+                              <button type="button" key={item.id} onClick={() => {
+                                navigate(`/flashcards/boeken/${item.id}`);
+                                setSearchQuery(""); setSearchExpanded(false);
+                              }} className="flex min-w-0 items-center gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+                                {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" /> : <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"><BookOpen className="h-5 w-5" /></span>}
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-semibold">{item.title}</span>
+                                  <span className="mt-1 block truncate text-xs text-muted-foreground">{[item.subjectName, item.methodName, item.edition].filter(Boolean).join(" · ")}</span>
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
                       {liveSearchResults.owned.length > 0 && (
                         <section className="space-y-2">
                           <h3 className="text-sm font-semibold">Jouw studiesets ({liveSearchResults.owned.length})</h3>
