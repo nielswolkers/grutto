@@ -14,7 +14,7 @@ type SchoolAuthMethod = {
 };
 type SchoolSearchResult = {
   id: string;
-  sector: "VO" | "MBO";
+  sector: string;
   institution_code: string;
   institution_name: string;
   city: string | null;

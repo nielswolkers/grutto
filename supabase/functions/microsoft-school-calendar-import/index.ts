@@ -154,7 +154,6 @@ Deno.serve(async (req: Request) => {
     const { error: educationError } = await admin.from("profile_education").upsert({
       user_id: user.id,
       school_name: school.institution_name,
-      education_profile: school.sector,
       synced_at: linkedAt,
     }, { onConflict: "user_id" });
     if (educationError) console.warn("Schoolnaam kon niet aan het profiel worden toegevoegd:", educationError.message);

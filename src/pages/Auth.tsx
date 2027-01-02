@@ -19,7 +19,7 @@ type SchoolAuthMethod = {
 };
 type SchoolSearchResult = {
   id: string;
-  sector: "VO" | "MBO";
+  sector: string;
   institution_code: string;
   institution_name: string;
   city: string | null;
@@ -617,7 +617,7 @@ export default function Auth() {
                         ) : (
                           <div className="rounded-xl border border-dashed p-3">
                             <p className="text-sm font-semibold">
-                              {method?.display_name || "Schoollogin via Kennisnet Entree"}
+                              {method?.display_name || "Schoollogin nog niet gekoppeld"}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                               {method?.notes || "De school staat in de DUO-schooldirectory, maar Grutto heeft de officiële loginprovider voor deze instelling nog niet aangesloten."}
