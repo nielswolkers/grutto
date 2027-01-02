@@ -8,7 +8,7 @@ import Communities from "./pages/Ontdekken";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { SidebarProvider } from "./contexts/SidebarContext";
 import DashboardLayout from "./pages/DashboardLayout";
 import Dashboard from "./pages/Dashboard";
@@ -17,7 +17,6 @@ import Settings from "./pages/Settings";
 import Materialen from "./pages/Materialen";
 import Scholar from "./pages/Scholar";
 import Examentraining from "./pages/Examentraining";
-import StudySetView from "./pages/StudySetView";
 import StudySetCopyView from "./pages/StudySetCopyView";
 import SharedResource from "./pages/SharedResource";
 import FolderView from "./pages/FolderView";
@@ -74,6 +73,11 @@ function PlusRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function LegacyStudySetRedirect() {
+  const { setId } = useParams<{ setId: string }>();
+  return <Navigate to={setId ? `/flashcards/${setId}` : "/flashcards"} replace />;
+}
+
 function AppRoutes() {
   const desktopRuntime = isTauri();
   return (
@@ -100,7 +104,9 @@ function AppRoutes() {
         <Route path="/cijfers" element={<PlusRoute><Cijfers /></PlusRoute>} />
         <Route path="/cijfers/vak/:course" element={<PlusRoute><CijfersVak /></PlusRoute>} />
         <Route path="/taken" element={<PlusRoute><Taken /></PlusRoute>} />
-        <Route path="/studiesets" element={<Materialen section="recent" />} />
+        <Route path="/flashcards" element={<Materialen section="recent" />} />
+        <Route path="/flashcards/:setId" element={<Materialen section="recent" />} />
+        <Route path="/studiesets" element={<Navigate to="/flashcards" replace />} />
         <Route path="/bestanden" element={<Materialen section="bestanden" />} />
         <Route path="/materialen" element={<Navigate to="/bestanden" replace />} />
         <Route path="/materialen/folder/:folderId" element={<FolderView />} />
@@ -125,7 +131,7 @@ function AppRoutes() {
         <Route path="/grutto-ai" element={<PlusRoute><Scholar /></PlusRoute>} />
         <Route path="/apps" element={<Navigate to="/grutto-ai" replace />} />
         <Route path="/apps/scholar" element={<Navigate to="/grutto-ai" replace />} />
-        <Route path="/studieset/:setId" element={<StudySetView />} />
+        <Route path="/studieset/:setId" element={<LegacyStudySetRedirect />} />
         <Route path="/studieset-kopie/:shareId" element={<StudySetCopyView />} />
         <Route path="/delen/:shareId" element={<SharedResource />} />
         <Route path="/:channelSlug" element={<Lesmateriaal />} />
