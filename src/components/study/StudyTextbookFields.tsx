@@ -158,7 +158,7 @@ export default function StudyTextbookFields({ subjectId, methodId, textbookId, o
                   </span>
                 </SelectItem>
               ))}
-            </Select>
+            </SelectContent>
           </Select>
           {selectedMethod && textbooks.length === 0 && !loadingBooks && (
             <p className="text-xs text-muted-foreground">
