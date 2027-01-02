@@ -10,6 +10,7 @@ import GruttoResourceShareDialog from "@/components/GruttoResourceShareDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTitle } from "@/components/PageTitle";
+import YouTubeLogo from "@/components/YouTubeLogo";
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Clock3, Filter, Loader2, Play, Search,
   Share2, Sparkles, Star, Tag, Upload, Maximize2, Minimize2,
@@ -144,12 +145,7 @@ function videoMatchesRule(video: YouTubeVideo, rule: TopicRule) {
   return normalise(video.title + " " + video.description).includes(keyword);
 }
 
-function YouTubeMark({ className = "" }: { className?: string }) {
-  return <svg viewBox="0 0 24 24" className={className} aria-label="YouTube" role="img">
-    <path fill="#FF0033" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/>
-    <path fill="#fff" d="m9.6 15.8 6.2-3.8-6.2-3.8v7.6Z"/>
-  </svg>;
-}
+
 
 function ExamPracticeSiteCard({
   site,
@@ -943,7 +939,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
       {Object.values(channelErrors).length > 0 && (
         <Card className="rounded-2xl border-amber-500/30 bg-amber-500/[0.04]">
           <CardContent className="flex items-start gap-3 p-4 text-sm">
-            <YouTubeMark className="mt-0.5 h-5 w-5 shrink-0" />
+            <YouTubeLogo className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="min-w-0">
               <p className="font-medium">YouTube-kanalen konden niet volledig worden geladen</p>
               <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
@@ -1008,7 +1004,7 @@ export default function YouTubeLearningLibrary({ embedded = false, onDetailViewC
                         {meta?.thumbnailUrl ? (
                           <img src={meta.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                         ) : error ? (
-                          <YouTubeMark className="h-8 w-8" />
+                          <YouTubeLogo className="h-8 w-8" />
                         ) : (
                           <span className="text-sm font-semibold text-muted-foreground">{channel.name.slice(0, 2).toUpperCase()}</span>
                         )}
