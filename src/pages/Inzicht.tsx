@@ -964,7 +964,8 @@ export default function Inzicht() {
           <p className="pointer-events-none absolute right-0 top-[calc(100%+0.3rem)] whitespace-nowrap text-xs text-muted-foreground">
             {currentPeriod.label} · {formatDate(currentPeriod.start)} – {formatDate(currentPeriod.end)}
           </p>
-        </div></div>
+        </div>
+      </div>
 
       {errorMessage && (
         <Card className="rounded-2xl border-destructive/30">
