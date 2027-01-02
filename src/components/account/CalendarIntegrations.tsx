@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Link } from "lucide-react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { redirectToGoogleAuth, logoutGoogle } from "@/auth/googleAuth";
 import zermeloLogo from "@/assets/zermelo-logo.png";
 import outlookLogo from "@/assets/outlook-logo.png";
@@ -113,8 +114,12 @@ const CalendarIntegrations = () => {
       returnTo: window.location.pathname,
     }));
     try {
+      const desktop = isTauri();
+      const desktopCallback = "https://gruttostudy.pages.dev/auth?schoolLogin=1&desktop=1";
       const options = {
-        redirectTo: new URL("/auth?outlookSync=1&next=%2Faccount", window.location.origin).toString(),
+        redirectTo: desktop
+          ? "https://gruttostudy.pages.dev/auth?outlookSync=1&next=%2Faccount"
+          : new URL("/auth?outlookSync=1&next=%2Faccount", window.location.origin).toString(),
         scopes: [
           "email",
           "openid",
@@ -124,6 +129,7 @@ const CalendarIntegrations = () => {
           "https://graph.microsoft.com/Calendars.Read",
         ].join(" "),
         queryParams: { prompt: "select_account" },
+        skipBrowserRedirect: desktop,
       };
       const hasAzureIdentity = Boolean(
         user.app_metadata?.provider === "azure" ||
@@ -131,10 +137,25 @@ const CalendarIntegrations = () => {
       );
       // Link Microsoft to the current Grutto account when it is not already a login
       // method; otherwise re-authorize the existing Microsoft identity for calendar access.
-      const { error } = hasAzureIdentity
+      const { data, error } = hasAzureIdentity
         ? await supabase.auth.signInWithOAuth({ provider: "azure", options })
         : await supabase.auth.linkIdentity({ provider: "azure", options });
       if (error) throw error;
+      if (desktop) {
+        if (!data.url) throw new Error("Microsoft heeft geen agenda-autorisatielink teruggegeven.");
+        const returnedUrl = await invoke<string>("open_school_oauth_window", {
+          oauthUrl: data.url,
+          callbackUrl: desktopCallback,
+        });
+        const callback = new URL(returnedUrl);
+        const oauthError = callback.searchParams.get("error_description") || callback.searchParams.get("error");
+        if (oauthError) throw new Error(oauthError);
+        const code = callback.searchParams.get("code")
+          || new URLSearchParams(callback.hash.replace(/^#/, "")).get("code");
+        if (!code) throw new Error("Microsoft heeft geen geldige agenda-autorisatiecode teruggegeven.");
+        const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
+        if (sessionError) throw sessionError;
+      }
     } catch (error) {
       localStorage.removeItem("grutto_pending_microsoft_calendar_sync");
       const message = error instanceof Error ? error.message : "Microsoft Agenda koppelen is mislukt.";
