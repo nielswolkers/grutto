@@ -101,7 +101,7 @@ export default function StudySetCopyView() {
         cards: snapshot.cards,
       });
       toast.success("Onafhankelijke kopie toegevoegd aan jouw studiesets");
-      navigate(`/studieset/${newSetId}`, { replace: true });
+      navigate(`/flashcards/${newSetId}`, { replace: true });
     } catch (error: any) {
       toast.error(error?.message || "Kopie opslaan mislukt");
     } finally {
@@ -120,7 +120,7 @@ export default function StudySetCopyView() {
     return (
       <div className="mx-auto max-w-xl space-y-4 py-12 text-center">
         <p className="text-muted-foreground">{loadError || "Kopie niet gevonden."}</p>
-        <Button variant="outline" className="rounded-full" onClick={() => navigate("/studiesets")}>
+        <Button variant="outline" className="rounded-full" onClick={() => navigate("/flashcards")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Terug naar flashcards
         </Button>
       </div>
@@ -129,7 +129,7 @@ export default function StudySetCopyView() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-6">
-      <Button variant="ghost" size="sm" onClick={() => navigate("/studiesets")} className="rounded-full gap-2">
+      <Button variant="ghost" size="sm" onClick={() => navigate("/flashcards")} className="rounded-full gap-2">
         <ArrowLeft className="h-4 w-4" /> Terug
       </Button>
       <div className="rounded-2xl border bg-card p-6 shadow-sm">
