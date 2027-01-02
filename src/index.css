@@ -555,7 +555,7 @@
 }
 
 /* Reclaim the floating Grutto AI button's reserved header space when it is disabled. */
-main[data-grutto-ai-disabled="true"] :is(.mr-24, .sm\\:mr-24) {
+main[data-grutto-ai-disabled="true"] :is(.mr-24, [class~="sm:mr-24"]) {
   margin-right: 0 !important;
 }
 
