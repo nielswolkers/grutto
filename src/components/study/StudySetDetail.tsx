@@ -6,10 +6,11 @@ import {
   removeFromLibrary,
   updateStudySet,
   touchLastStudied,
+  savePublicStudySetCopy,
 } from "@/lib/studySets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, Loader2 } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Zap, Grid3X3, Pencil, Trash2, RotateCcw, Plus, Save, Share2, Loader2, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Kaarten, Leren, Oefentoets } from "./StudyModes";
 import MatchMode from "./MatchMode";
@@ -27,12 +28,12 @@ import { Label } from "@/components/ui/label";
 
 type ViewMode = "detail" | "flashcards" | "quiz" | "learn" | "match" | "edit" | "result";
 
-interface Props { setId: string; onBack: () => void; }
+interface Props { setId: string; onBack: () => void; onOpenSet?: (id: string) => void; }
 
 const EMOJIS = ["📚", "🧬", "🌍", "🇪🇸", "🔢", "⚛️", "🎨", "💡", "🏛️", "🌱", "🎵", "💻"];
 const genId = () => Math.random().toString(36).slice(2, 9);
 
-export default function StudySetDetail({ setId, onBack }: Props) {
+export default function StudySetDetail({ setId, onBack, onOpenSet }: Props) {
   const { user } = useAuth();
   const [set, setSet] = useState<StudySet | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +59,7 @@ export default function StudySetDetail({ setId, onBack }: Props) {
   const [availableSubjects, setAvailableSubjects] = useState<Array<{ id: string; name: string; emoji: string }>>([]);
   const [editCards, setEditCards] = useState<Flashcard[]>([]);
   const [saving, setSaving] = useState(false);
+  const [savingCopy, setSavingCopy] = useState(false);
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [setId, user?.id]);
 
@@ -186,6 +188,21 @@ export default function StudySetDetail({ setId, onBack }: Props) {
     }
   }
 
+  async function handleSavePublicCopy() {
+    if (!set || savingCopy) return;
+    setSavingCopy(true);
+    try {
+      const copyId = set.savedCopyId || await savePublicStudySetCopy(set.id);
+      toast.success(set.savedCopyId ? "Je bewaarde kopie wordt geopend." : "Opgeslagen als eigen kopie.");
+      if (onOpenSet) onOpenSet(copyId);
+      else await reload();
+    } catch (e: any) {
+      toast.error(e?.message || "Bewaren van de studieset is mislukt.");
+    } finally {
+      setSavingCopy(false);
+    }
+  }
+
   async function handleSaveEdit() {
     if (!set) return;
     const validCards = editCards.filter(c => c.term.trim() && c.definition.trim());
@@ -281,9 +298,8 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             <span className="shrink-0 text-2xl">{set.emoji}</span>
             <div className="min-w-0 flex-1">
               <h1 className="truncate whitespace-nowrap text-xl font-semibold" title={set.title}>{set.title}</h1>
-              {(set.isPublic || set.methodName || set.textbookLabel) && (
+              {(set.methodName || set.textbookLabel) && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  {set.isPublic && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">Openbaar</span>}
                   {set.methodName && <span>{set.methodName}</span>}
                   {set.textbookLabel && <span>· {set.textbookLabel}</span>}
                 </div>
@@ -291,61 +307,78 @@ export default function StudySetDetail({ setId, onBack }: Props) {
             </div>
           </div>
 
-          <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
-            <StudySetLiveParticipants
-              participants={set.liveParticipants || []}
-              size="detail"
-              canManage={!!set.isOwner}
-              onPermissionRevoked={async (userId) => {
-                const { error } = await supabase.rpc("revoke_study_set_live_edit", {
-                  p_set_id: set.id,
-                  p_user_id: userId,
-                });
-                if (error) throw error;
-                await reload();
-              }}
-            />
-            {!!set.liveParticipants?.length && <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />}
-            {set.isOwner && (
+          {set.isPublic && !set.isOwner ? (
+            <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-                onClick={() => setShowShare(true)}
-                title="Studieset delen"
-                aria-label="Studieset delen"
+                className="h-9 shrink-0 gap-2 rounded-full px-3 text-sm font-semibold text-foreground hover:bg-background/70 hover:text-primary"
+                onClick={() => void handleSavePublicCopy()}
+                disabled={savingCopy}
+                title={set.savedCopyId ? "Open je bewaarde kopie" : "Bewaar een eigen kopie"}
+                aria-label={set.savedCopyId ? "Open je bewaarde kopie" : "Bewaar studieset"}
               >
-                <Share2 className="h-4 w-4" />
+                <Star className={cn("h-4 w-4", set.savedCopyId && "fill-current text-primary")} />
+                {savingCopy ? "Bewaren..." : set.savedCopyId ? "Bewaard" : "Bewaar"}
               </Button>
-            )}
-            {(set.isOwner || set.canEdit) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
-                onClick={openEditor}
-                title="Studieset bewerken"
-                aria-label="Studieset bewerken"
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-            )}
-            {(set.isOwner || set.isInLibrary) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setShowDeleteDialog(true)}
-                title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
-                aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="mr-24 inline-flex min-h-[46px] flex-shrink-0 items-center gap-1 overflow-visible rounded-full border bg-muted p-1">
+              <StudySetLiveParticipants
+                participants={set.liveParticipants || []}
+                size="detail"
+                canManage={!!set.isOwner}
+                onPermissionRevoked={async (userId) => {
+                  const { error } = await supabase.rpc("revoke_study_set_live_edit", {
+                    p_set_id: set.id,
+                    p_user_id: userId,
+                  });
+                  if (error) throw error;
+                  await reload();
+                }}
+              />
+              {!!set.liveParticipants?.length && <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />}
+              {set.isOwner && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                  onClick={() => setShowShare(true)}
+                  title="Studieset delen"
+                  aria-label="Studieset delen"
+                >
+                  <Share2 className="h-4 w-4" />
+                </Button>
+              )}
+              {(set.isOwner || set.canEdit) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                  onClick={openEditor}
+                  title="Studieset bewerken"
+                  aria-label="Studieset bewerken"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
+              {(set.isOwner || set.isInLibrary) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setShowDeleteDialog(true)}
+                  title={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+                  aria-label={set.isOwner ? "Studieset verwijderen" : "Uit bibliotheek verwijderen"}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mx-auto w-full max-w-6xl space-y-8">
