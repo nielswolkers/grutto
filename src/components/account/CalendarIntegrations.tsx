@@ -168,6 +168,7 @@ const CalendarIntegrations = () => {
         }
         localStorage.removeItem("grutto_pending_microsoft_calendar_sync");
         await loadMicrosoftCalendarConnection();
+        setMicrosoftCalendarLoading(false);
         toast.success(String(syncData.imported_events || 0) + " Outlook-afspraken gesynchroniseerd");
       }
     } catch (error) {
