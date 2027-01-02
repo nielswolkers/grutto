@@ -1,5 +1,6 @@
 mod api;
 mod auth;
+mod oauth;
 
 use serde::Serialize;
 
@@ -59,9 +60,18 @@ async fn magister_login_and_fetch(app: tauri::AppHandle) -> Result<Vec<SchoolYea
     client.fetch_all(None).await
 }
 
+#[tauri::command]
+async fn open_school_oauth_window(
+    app: tauri::AppHandle,
+    oauth_url: String,
+    callback_url: String,
+) -> Result<String, String> {
+    oauth::open_school_login(&app, oauth_url, callback_url).await
+}
+
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![magister_login_and_fetch, magister_login, magister_fetch])
+        .invoke_handler(tauri::generate_handler![magister_login_and_fetch, magister_login, magister_fetch, open_school_oauth_window])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

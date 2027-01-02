@@ -211,8 +211,18 @@ export default function Auth() {
       setSchoolError("");
       if (!directorySyncStarted.current) {
         directorySyncStarted.current = true;
-        const { error: syncError } = await supabase.functions.invoke("school-directory", { body: { action: "sync" } });
-        if (syncError) console.warn("Schooldirectory kon niet worden bijgewerkt:", syncError.message);
+        // Never block the school picker on the first full RIO synchronization.
+        void supabase.functions.invoke("school-directory", { body: { action: "sync" } })
+          .then(({ data, error }) => {
+            if (error || data?.error) {
+              directorySyncStarted.current = false;
+              console.warn("Schooldirectory kon niet worden bijgewerkt:", data?.error || error?.message);
+            }
+          })
+          .catch((error) => {
+            directorySyncStarted.current = false;
+            console.warn("Schooldirectory sync failed:", error);
+          });
       }
 
       const db = supabase as any;
