@@ -93,7 +93,7 @@ const CalendarIntegrations = () => {
   const loadMicrosoftCalendarConnection = async () => {
     if (!user) return;
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("microsoft_calendar_connections")
         .select("user_id, external_email, display_name, connected_at, last_synced_at")
         .eq("user_id", user.id)
@@ -147,7 +147,7 @@ const CalendarIntegrations = () => {
     if (!user) return;
     setMicrosoftCalendarLoading(true);
     try {
-      const { error: connectionError } = await supabase
+      const { error: connectionError } = await (supabase as any)
         .from("microsoft_calendar_connections")
         .delete()
         .eq("user_id", user.id);
