@@ -153,7 +153,7 @@ export default function SchoolAccountIntegration() {
       const scopes = [...new Set([
         "email", "openid", "profile", "offline_access",
         "https://graph.microsoft.com/User.Read",
-        ...(azure.scopes || []),
+        ...(azure.scopes || []).filter((scope) => scope !== "https://graph.microsoft.com/Calendars.Read"),
       ])].join(" ");
       const { error } = await supabase.auth.linkIdentity({
         provider: "azure",
