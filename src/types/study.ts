@@ -32,6 +32,8 @@ export interface StudySet {
   textbookId?: string | null;
   methodName?: string | null;
   textbookLabel?: string | null;
+  copiedFromSetId?: string | null;
+  savedCopyId?: string | null;
   liveParticipants?: StudySetLiveParticipant[];
 }
 
