@@ -490,6 +490,7 @@ const Materialen = ({ section }: { section: "recent" | "bestanden" }) => {
           setId={selectedStudySetId}
           onBack={() => { setSelectedStudySetId(null); reloadStudySets(); }}
           onOpenSet={(id) => { setSelectedStudySetId(id); void reloadStudySets(); }}
+          defaultSubjectId={selectedSubjectId}
         />
       )}
 
