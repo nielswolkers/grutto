@@ -34,7 +34,7 @@ const SIDEBAR_ITEMS: SidebarMenuItem[] = [
   { id: 'study', to: '/studie', label: 'Leren', Icon: GraduationCap },
   { id: 'grades', to: '/cijfers', label: 'Cijfers', Icon: BarChart3 },
   { id: 'tasks', to: '/taken', label: 'Taken', Icon: CheckSquare },
-  { id: 'flashcards', to: '/studiesets', label: 'Flashcards', Icon: Layers },
+  { id: 'flashcards', to: '/flashcards', label: 'Flashcards', Icon: Layers },
   { id: 'files', to: '/bestanden', label: 'Bestanden', Icon: FileText },
   { id: 'lesmateriaal', to: '/lesmateriaal', label: 'Lesmateriaal', Icon: BookOpen, pinnedOnly: true },
   { id: 'notes', to: '/notities', label: 'Notities', Icon: BookOpen },
