@@ -257,30 +257,9 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
             </div>
           ))}
         </button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="absolute left-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 rounded-full border bg-background/90 shadow-md backdrop-blur-sm"
-          onClick={() => go(-1)}
-          disabled={i === 0 || !!anim}
-          aria-label="Vorige kaart"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="absolute right-3 top-1/2 z-20 h-10 w-10 -translate-y-1/2 rounded-full border bg-background/90 shadow-md backdrop-blur-sm"
-          onClick={() => go(1)}
-          disabled={!!anim}
-          aria-label="Volgende kaart"
-        >
-          <ArrowRight className="h-4 w-4" />
-        </Button>
+
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 [&>div:nth-child(2)]:translate-x-3">
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="rounded-full gap-2" onClick={() => restart(shuffle(order))} disabled={!!anim}>
             <Shuffle className="w-4 h-4" /> Shuffle
@@ -292,7 +271,9 @@ export function Kaarten({ cards, onBack, compact = false }: { cards: Card[]; onB
           )}
         </div>
         <div className="flex items-center gap-3">
+          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(-1)} disabled={i === 0 || !!anim} aria-label="Vorige kaart"><ArrowLeft className="w-4 h-4" /></Button>
           <span className="font-semibold tabular-nums">{i + 1} / {deck.length}</span>
+          <Button variant="outline" size="icon" className="rounded-full" onClick={() => go(1)} disabled={!!anim} aria-label="Volgende kaart"><ArrowRight className="w-4 h-4" /></Button>
         </div>
         <div className="flex gap-2">
           <Button
